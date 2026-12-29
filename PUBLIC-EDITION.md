@@ -1,0 +1,1 @@
+Base: TS-094 integrated runtime, 2026-12-14. This snapshot omits Git history, historical evidence, private artwork, old packaging, external UI skills and unneeded binary assets. Public substitutions are the four pointer PNGs and an original cactus example. Runtime source pins affected by substitutions have been reconciled; previous private versions and artifacts are not changed.

@@ -1,0 +1,301 @@
+/* TS-075. Presentation only: existing Studio controls keep their IDs and handlers. */
+.manual-studio.ts-workflow{font-size:14px}
+.manual-studio.ts-workflow .topbar{height:68px;gap:14px;border-bottom:1px solid var(--ui-border);background:var(--ui-panel)}
+.manual-studio.ts-workflow .brand{min-width:auto}
+.manual-studio.ts-workflow .brand-name{font-size:19px;font-weight:750;color:var(--ui-text)}
+.manual-studio.ts-workflow .top-divider{height:28px}
+.manual-studio.ts-workflow .project{min-width:0;max-width:230px}
+.manual-studio.ts-workflow .project>span{display:block;color:var(--ui-muted);font-size:11px}
+.manual-studio.ts-workflow #project-name{font-weight:700;font-size:14px;padding:3px 4px;max-width:220px}
+.manual-studio.ts-workflow .ts-file-actions{display:flex;gap:7px;align-items:center;flex:none}
+.manual-studio.ts-workflow .ts-file-actions button,.manual-studio.ts-workflow .ts-deliver-top{border:1px solid var(--ui-control-border);border-radius:7px;padding:10px 12px;background:var(--ui-panel);color:var(--ui-text);font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.manual-studio.ts-workflow .ts-file-actions #save-project{background:var(--ui-text);border-color:var(--ui-text);color:var(--ui-panel)}
+.manual-studio.ts-workflow .ts-file-actions button:hover:enabled{box-shadow:0 2px 9px var(--ui-shadow)}
+.manual-studio.ts-workflow .ts-file-actions button{width:44px;min-width:44px;min-height:44px;padding:0}
+.manual-studio.ts-workflow .ts-file-actions button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manual-studio.ts-workflow .ts-file-actions button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+.manual-studio.ts-workflow .theme-switch{padding:0;border:0;background:transparent}
+.manual-studio.ts-workflow .theme-toggle{display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ui-text);cursor:pointer}
+.manual-studio.ts-workflow .theme-toggle:hover{background:var(--ui-surface-hover)}
+.manual-studio.ts-workflow .theme-toggle:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+.manual-studio.ts-workflow .theme-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8}
+.manual-studio.ts-workflow .ts-deliver-top{background:var(--ui-accent);border-color:var(--ui-accent);color:var(--ui-on-accent);font-size:14px;padding-inline:16px}
+.manual-studio.ts-workflow .ts-deliver-top:hover{background:var(--ui-accent-hover)}
+.manual-studio.ts-workflow #open-top,.manual-studio.ts-workflow .local-label{display:none}
+.manual-studio.ts-workflow .editor-file-menu .editor-menu-items{max-height:min(65vh,420px);overflow:auto}
+.manual-studio.ts-workflow .ts-file-preferences{border-top:1px solid var(--ui-border);padding:8px 10px;white-space:normal}
+.manual-studio.ts-workflow .ts-file-preferences summary{font-weight:650;cursor:pointer}
+.manual-studio.ts-workflow .ts-file-preferences .playback-default-preference{display:block;margin:10px 0 0;font-size:12px;white-space:normal}
+.manual-studio.ts-workflow .workspace{height:calc(100dvh - 68px);--left-width:224px;--right-width:342px;grid-template-columns:var(--left-width) minmax(0,1fr) var(--right-width);transition:none}
+.manual-studio.ts-workflow .workspace.focus-mode{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.manual-studio.ts-workflow .workspace.focus-mode>.canvas-section{grid-column:1;grid-row:1;width:100%;height:100%}
+.manual-studio.ts-workflow .left-panel,.manual-studio.ts-workflow .settings-panel{padding:0;background:var(--ui-panel)}
+.manual-studio.ts-workflow .left-panel{border-right:1px solid var(--ui-border)}
+.manual-studio.ts-workflow .settings-panel{border-left:1px solid var(--ui-border)}
+.manual-studio.ts-workflow .left-panel-content{display:flex;padding:22px 14px 14px;overflow:auto;gap:0}
+.manual-studio.ts-workflow .settings-panel-content{display:flex;overflow:hidden}
+.manual-studio.ts-workflow .panel-toggle,.manual-studio.ts-workflow .side-mini{display:none!important}
+.manual-studio.ts-workflow .ts-flow-label{color:var(--ui-muted);font-size:12px;margin:20px 8px 10px}
+.manual-studio.ts-workflow .ts-stage-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:0}
+.manual-studio.ts-workflow .ts-stage-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:0 0 calc((100% - 16px)/3);min-width:44px;min-height:68px;padding:6px 1px;border:2px solid var(--ui-border);border-radius:14px;background:var(--ui-panel);color:var(--ui-text);box-shadow:0 2px 5px -2px var(--ui-shadow);cursor:pointer}
+.manual-studio.ts-workflow .ts-stage-button:hover{background:var(--ui-surface-hover)}
+.manual-studio.ts-workflow .ts-stage-button.active{border-color:#fff;background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:0 3px 8px -2px var(--ui-shadow)}
+.manual-studio.ts-workflow .ts-stage-button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+.manual-studio.ts-workflow .ts-stage-button svg{flex:none;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manual-studio.ts-workflow .ts-stage-label{font-size:11px;font-weight:650;line-height:1.1;white-space:nowrap}
+.manual-studio.ts-workflow .left-panel .panel-heading{margin:0 7px 8px}
+.manual-studio.ts-workflow .left-panel .panel-heading .eyebrow{display:block;font-size:11px;color:var(--ui-muted);margin-bottom:3px}
+.manual-studio.ts-workflow .left-panel .source-card{margin-top:0;box-shadow:0 2px 5px -2px var(--ui-shadow)}
+.manual-studio.ts-workflow .left-panel .project-actions:empty,.manual-studio.ts-workflow .left-panel .left-note{display:none}
+.manual-studio.ts-workflow .left-panel .panel-rule{margin:17px 6px}
+.manual-studio.ts-workflow .left-panel .layer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.manual-studio.ts-workflow .left-panel .layer{position:relative;display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:79px;padding:12px 5px 9px;border:2px solid var(--ui-border);border-radius:12px;background:var(--ui-panel);box-shadow:0 2px 5px -2px var(--ui-shadow);text-align:center}
+.manual-studio.ts-workflow .left-panel .layer.selected{border-color:#fff;background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:0 3px 8px -2px var(--ui-shadow)}
+.manual-studio.ts-workflow .left-panel .layer:not(.selected):not(.unavailable):hover{background:var(--ui-surface-hover)}
+.manual-studio.ts-workflow .left-panel .layer.selected:not(.unavailable):hover{background:var(--ui-accent-hover)}
+.manual-studio.ts-workflow .left-panel .layer.unavailable{opacity:.55}
+.manual-studio.ts-workflow .left-panel .layer-icon{height:28px;width:28px;background:transparent;color:var(--ui-text)}
+.manual-studio.ts-workflow .left-panel .layer.selected .layer-icon{color:var(--ui-on-accent)}
+.manual-studio.ts-workflow .left-panel .layer-icon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manual-studio.ts-workflow .left-panel .layer>div:nth-child(2){min-width:0}
+.manual-studio.ts-workflow .left-panel .layer>div:nth-child(2) strong{display:block;font-size:12px;line-height:1.2;color:var(--ui-text)}
+.manual-studio.ts-workflow .left-panel .layer.selected>div:nth-child(2) strong{color:var(--ui-on-accent)}
+.manual-studio.ts-workflow .left-panel .layer>div:nth-child(2) span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.manual-studio.ts-workflow .left-panel .layer .eye{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:12px;background:transparent;cursor:pointer}
+.manual-studio.ts-workflow .left-panel .layer.selected .eye{color:var(--ui-on-accent)}
+.manual-studio.ts-workflow .left-panel .layer .eye:disabled{cursor:not-allowed}
+.manual-studio.ts-workflow .left-panel .layer .eye:focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
+.manual-studio.ts-workflow .left-panel .layer .eye svg{position:absolute;top:7px;right:7px;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}
+.manual-studio.ts-workflow .ts-lab-button{display:flex;align-items:center;gap:9px;margin-top:auto;width:100%;min-height:64px;padding:10px;border:2px solid #fff;border-radius:10px;background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:0 3px 8px -2px var(--ui-shadow);text-align:left;cursor:pointer}
+.manual-studio.ts-workflow .ts-lab-button:hover{box-shadow:0 5px 10px -2px var(--ui-shadow);background:var(--ui-accent-hover)}
+.manual-studio.ts-workflow .ts-lab-button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+.manual-studio.ts-workflow .ts-lab-button>svg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manual-studio.ts-workflow .ts-lab-button strong,.manual-studio.ts-workflow .ts-lab-button small{display:block}
+.manual-studio.ts-workflow .ts-lab-button strong{font-size:13px;line-height:1.2}
+.manual-studio.ts-workflow .ts-lab-button small{margin-top:3px;color:var(--ui-on-accent);font-size:11px;line-height:1.2}
+.manual-studio.ts-workflow .ts-lab-arrow{margin-left:auto;color:var(--ui-on-accent);font-size:17px}
+.manual-studio.ts-workflow .canvas-section{padding:0;min-width:0;background:var(--ui-bg)}
+.manual-studio.ts-workflow .ts-stage-head{display:flex;align-items:center;justify-content:space-between;gap:22px;flex:none;padding:14px 25px;min-height:84px;border-bottom:1px solid var(--ui-border);background:var(--ui-bg)}
+.manual-studio.ts-workflow .ts-stage-index{font-size:12px;font-weight:750;color:var(--ui-canvas-selection)}
+.manual-studio.ts-workflow .ts-stage-head h1{font-size:25px;line-height:1.12;letter-spacing:-.035em;margin:3px 0;color:var(--ui-text)}
+.manual-studio.ts-workflow .ts-stage-head p{font-size:13px;margin:0;color:var(--ui-muted)}
+.manual-studio.ts-workflow .ts-task-nav{display:flex;align-items:end;gap:3px;flex:none;min-width:0;min-height:56px;margin-left:auto;overflow-x:auto;background:var(--ui-bg);scrollbar-width:thin}
+.manual-studio.ts-workflow .ts-task-button{flex:none;min-height:43px;padding:9px 10px;border:2px solid transparent;background:transparent;color:var(--ui-muted);font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+.manual-studio.ts-workflow .ts-task-button:hover{color:var(--ui-text);background:var(--ui-surface-hover)}
+.manual-studio.ts-workflow .ts-task-button[aria-selected=true]{border-color:#fff;background:var(--ui-accent);color:var(--ui-on-accent)}
+.manual-studio.ts-workflow .ts-task-button.ts-task-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:55px;min-height:54px;padding:5px 7px;border-radius:9px}
+.manual-studio.ts-workflow .ts-task-button.ts-task-tile svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.manual-studio.ts-workflow .ts-task-button.ts-task-tile .ts-task-label{font-size:11px;line-height:1.15;white-space:nowrap}
+.manual-studio.ts-workflow .ts-task-button.ts-task-tile[aria-selected=true]{border-color:#fff;background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:0 2px 6px -1px var(--ui-shadow)}
+.manual-studio.ts-workflow .ts-task-button.ts-task-tile:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-3px}
+.manual-studio.ts-workflow .ts-mobile-actions,.manual-studio.ts-workflow .ts-inspector-handle,.manual-studio.ts-workflow .ts-layers-close{display:none}
+.manual-studio.ts-workflow .canvas-toolbar{margin:10px 17px 0;min-height:45px;border-radius:7px 7px 0 0}
+.manual-studio.ts-workflow .canvas-area{margin:0 17px;min-height:160px;background:#EAEAE4;border:1px solid var(--ui-border);border-top:0}
+.manual-studio.ts-workflow .canvas-area.color-editor-docked{padding-right:0}
+.manual-studio.ts-workflow .canvas-area.color-editor-bottom{padding-bottom:0}
+.manual-studio.ts-workflow .artboard{box-shadow:0 12px 30px var(--ui-shadow)}
+.manual-studio.ts-workflow .canvas-footer{margin:0 17px 12px;padding:8px 11px;background:var(--ui-panel);border:1px solid var(--ui-border);border-top:0;border-radius:0 0 7px 7px;font-size:12px}
+.manual-studio.ts-workflow .editor-comparison{margin:0 17px;border-radius:0;min-height:40px;font-size:12px}
+.manual-studio.ts-workflow #editor-zones-toggle,.manual-studio.ts-workflow #editor-stroke-tools-toggle{display:none!important}
+.manual-studio.ts-workflow .ts-mask-compare{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;font-size:12px;color:var(--ui-text)}
+.manual-studio.ts-workflow .ts-mask-compare-help{color:var(--ui-muted);text-align:center}
+.manual-studio.ts-workflow:not([data-ts-stage=prepare]) .ts-mask-compare{display:none}
+.manual-studio.ts-workflow[data-ts-stage=prepare] .editor-comparison>*:not(.ts-mask-compare){display:none}
+.manual-studio.ts-workflow .artboard .ts-mask-master,.manual-studio.ts-workflow .artboard .ts-mask-divider{display:none}
+.manual-studio.ts-workflow[data-ts-stage=prepare] .canvas-area.mask-stage .ts-mask-master{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:fill;clip-path:inset(0 0 0 var(--ts-mask-cut));pointer-events:none;z-index:5}
+.manual-studio.ts-workflow[data-ts-stage=prepare] .canvas-area.mask-stage .ts-mask-divider{display:block;position:absolute;top:0;bottom:0;left:var(--ts-mask-cut);width:28px;transform:translateX(-50%);z-index:6;pointer-events:auto}
+.manual-studio.ts-workflow .settings-title{display:flex;align-items:center;justify-content:space-between;flex:none;padding:23px 20px 17px;margin:0;border-bottom:1px solid var(--ui-border)}
+.manual-studio.ts-workflow .settings-title h2{font-size:20px;letter-spacing:-.025em;line-height:1.2;margin:4px 0;color:var(--ui-text)}
+.manual-studio.ts-workflow .settings-title p{font-size:13px;line-height:1.45;color:var(--ui-muted);margin:0}
+.manual-studio.ts-workflow .ts-inspector-context{font-size:12px;font-weight:750;color:var(--ui-canvas-selection)}
+.manual-studio.ts-workflow .settings-content,.manual-studio.ts-workflow[data-editor-mode=traces] .settings-content{display:block;flex:1;min-height:0;overflow:auto;padding:0 19px 22px}
+.manual-studio.ts-workflow .settings-tabs,.manual-studio.ts-workflow .editor-modes{display:none!important}
+.manual-studio.ts-workflow .ts-task-pane{display:block;padding:18px 0 0}
+.manual-studio.ts-workflow .ts-task-pane[hidden]{display:none!important}
+.manual-studio.ts-workflow .ts-task-pane>p{font-size:13px;line-height:1.55;color:var(--ui-muted)}
+.manual-studio.ts-workflow .ts-task-pane>.ts-experiment-note,.manual-studio.ts-workflow .ts-task-pane>.ts-export-intro{padding:12px;border-left:3px solid var(--ui-accent);border-radius:3px;background:var(--ui-selected-bg);color:var(--ui-text)}
+.manual-studio.ts-workflow .ts-task-pane .editor-generation{border:0;margin:0;padding:0}
+.manual-studio.ts-workflow .ts-task-pane .editor-generation>summary{display:none}
+.manual-studio.ts-workflow .ts-task-pane .editor-generation .settings-tabs{display:none!important}
+.manual-studio.ts-workflow .ts-task-pane .settings-bottom{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--ui-border)}
+.manual-studio.ts-workflow .ts-task-pane .settings-bottom p{font-size:12px}
+.manual-studio.ts-workflow .ts-task-pane .settings-bottom #generate{font-size:14px;font-weight:750;min-height:43px}
+.manual-studio.ts-workflow .ts-task-pane .mask-preview-panel,.manual-studio.ts-workflow .ts-task-pane .color-groups-panel{position:static!important;display:block;width:auto!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.manual-studio.ts-workflow .ts-task-pane .mask-preview-panel[hidden],.manual-studio.ts-workflow .ts-task-pane .color-groups-panel[hidden]{display:none!important}
+.manual-studio.ts-workflow[data-ts-task=prepare-ink] #mask-panel>.ts-experiment-control{display:none!important}
+.manual-studio.ts-workflow[data-ts-task=prepare-lab] #mask-panel>:not(.ts-experiment-control):not(#mask-live-status){display:none!important}
+.manual-studio.ts-workflow[data-ts-task=traces-lab] #settings-strokes>:not(#stroke-advanced){display:none!important}
+.manual-studio.ts-workflow .ts-task-pane .mask-preview-panel label,.manual-studio.ts-workflow .ts-task-pane .color-groups-panel label,.manual-studio.ts-workflow .ts-task-pane .setting-section label{font-size:13px;font-weight:650}
+.manual-studio.ts-workflow .ts-task-pane .mask-preview-panel p,.manual-studio.ts-workflow .ts-task-pane .color-groups-panel p,.manual-studio.ts-workflow .ts-task-pane .setting-section p{font-size:12px;line-height:1.5}
+.manual-studio.ts-workflow .ts-task-pane .editor-sequence{height:auto;max-height:none;min-height:0;border:0;background:transparent;overflow:visible}
+.manual-studio.ts-workflow .ts-task-pane .editor-sequence-list{max-height:300px;overflow:auto}
+.manual-studio.ts-workflow .ts-task-pane .editor-properties,.manual-studio.ts-workflow .ts-task-pane .editor-zones-panel,.manual-studio.ts-workflow .ts-task-pane .editor-stroke-tools,.manual-studio.ts-workflow .ts-task-pane .editor-compaction{position:static!important;left:auto!important;top:auto!important;width:auto!important;max-width:none!important;max-height:none!important;margin:0 0 14px;box-shadow:none!important}
+.manual-studio.ts-workflow .ts-task-pane .flat-color-reviewer{position:static!important;width:auto!important;max-width:none!important;max-height:none!important;margin-top:12px;box-shadow:none}
+.manual-studio.ts-workflow .ts-task-pane .flat-color-workspace{font-size:13px}
+.manual-studio.ts-workflow .ts-task-pane .flat-color-workspace p,.manual-studio.ts-workflow .ts-task-pane .flat-color-reviewer p{font-size:12px}
+.manual-studio.ts-workflow .ts-task-pane .editor-export-menu{display:block;position:static;width:100%;margin-bottom:12px}
+.manual-studio.ts-workflow .ts-task-pane .editor-export-menu>summary{display:none}
+.manual-studio.ts-workflow .ts-task-pane .editor-export-menu .editor-menu-items{display:block;position:static;min-width:0;width:100%;padding:0;border:0;box-shadow:none;background:transparent}
+.manual-studio.ts-workflow .ts-task-pane .editor-export-menu .editor-menu-items button{white-space:normal;border:1px solid var(--ui-border);margin:5px 0;border-radius:6px;min-height:40px}
+.manual-studio.ts-workflow .ts-task-pane .editor-color-downloads{display:block;position:static}
+.manual-studio.ts-workflow .ts-task-pane #editor-export-professional-png,.manual-studio.ts-workflow .ts-task-pane #editor-export-professional-video,.manual-studio.ts-workflow .ts-task-pane #editor-export-animation{width:100%;min-height:44px;border-radius:7px;font-weight:750;font-size:13px}
+.manual-studio.ts-workflow .ts-task-pane:has(#professional-png-dialog[open])>#editor-export-professional-png,.manual-studio.ts-workflow .ts-task-pane:has(#professional-video-dialog[open])>#editor-export-professional-video{display:none}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true]{position:static;inset:auto;width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true]:not([open]),.manual-studio.ts-workflow #professional-video-dialog[data-inline=true]:not([open]){display:none}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] h2,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] h2{display:none}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form{display:block;font-size:13px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>label{display:block;margin:12px 0 5px;font-weight:700;line-height:1.35}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label select,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>label select{display:block;width:100%;min-height:38px;margin-top:5px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p{margin:12px 0;line-height:1.5}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p:has(input),.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p:has(input){display:flex;align-items:end;gap:6px;flex-wrap:wrap}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.4;font-weight:650}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:7px;flex-basis:100%}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] input[type=number],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] input[type=number]{width:92px;min-height:35px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] input[type=color],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] input[type=color]{height:35px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] fieldset{margin:14px 0;padding:8px 10px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] fieldset label{display:inline-flex;align-items:center;gap:5px;line-height:1.8}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] button[value=cancel],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] #video-cancel{display:none}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true]:has(#video-progress:not([hidden])) #video-cancel{display:inline-flex;margin-top:8px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] #png-start,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] #video-start{width:100%;min-height:43px;margin-top:11px;font-weight:750}
+.manual-studio.ts-workflow .ts-task-pane .ts-empty-message{display:none}
+.manual-studio.ts-workflow.ts-no-strokes .ts-task-pane .ts-empty-message{display:block;padding:10px 12px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:7px}
+.manual-studio.ts-workflow .ts-task-pane .editor-color-results{position:static!important;left:auto!important;top:auto!important;width:auto!important;max-height:none!important;box-shadow:none!important}
+.manual-studio.ts-workflow .ts-task-pane .editor-playback{display:none}
+.manual-studio.ts-workflow .ts-task-pane .editor-seek{display:block;width:100%}
+.manual-studio.ts-workflow .ts-task-pane #editor-play{display:block;width:100%;padding:12px;border:1px solid var(--ui-accent);border-radius:7px;background:var(--ui-accent);color:var(--ui-on-accent);font-weight:750;cursor:pointer}
+.manual-studio.ts-workflow .ts-task-pane:has(#editor-animation-player[open]) #editor-play{display:none}
+.manual-studio.ts-workflow .ts-task-pane #hand-option{display:flex!important;position:static;gap:8px;flex-wrap:wrap;margin-top:15px}
+.manual-studio.ts-workflow .ts-task-pane #hand-option.hidden{display:none!important}
+.manual-studio.ts-workflow[data-ts-task=animate-playback] .ts-task-pane #hand-option,.manual-studio.ts-workflow[data-ts-task=animate-playback] .ts-task-pane #editor-preview-toggle,.manual-studio.ts-workflow[data-ts-task=animate-playback] .ts-task-pane>.editor-seek{display:none!important}
+.manual-studio.ts-workflow[data-ts-task=animate-playback] .canvas-toolbar,.manual-studio.ts-workflow[data-ts-task=animate-playback] .editor-comparison,.manual-studio.ts-workflow[data-ts-task=animate-playback] .canvas-footer{display:none!important}
+.manual-studio.ts-workflow[data-ts-task=animate-playback] .canvas-area{margin-top:10px;margin-bottom:12px;border:0;border-radius:0}
+.manual-studio.ts-workflow[data-ts-task=animate-playback] .artboard,.manual-studio.ts-workflow[data-ts-task=animate-playback] .editor-tools,.manual-studio.ts-workflow[data-ts-task=animate-playback] .region-selection-toggle{display:none!important}
+.manual-studio.ts-workflow .canvas-area>.player-viewport{display:none}
+.manual-studio.ts-workflow[data-ts-task=animate-playback] .canvas-area>.player-viewport{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;padding:16px;background:var(--ui-surface)}
+.manual-studio.ts-workflow .canvas-area>.player-viewport .player-stage{position:relative;display:flex;flex:none;min-width:0;min-height:0;overflow:hidden;border:0;border-radius:0;background:white;box-shadow:none}
+.manual-studio.ts-workflow .canvas-area>.player-viewport .player-stage svg,.manual-studio.ts-workflow .canvas-area>.player-viewport .player-color,.manual-studio.ts-workflow .canvas-area>.player-viewport .player-shadows{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.manual-studio.ts-workflow .canvas-area>.player-viewport .player-color,.manual-studio.ts-workflow .canvas-area>.player-viewport .player-shadows{opacity:0}
+.manual-studio.ts-workflow .canvas-area>.player-viewport .player-stage.color-above .player-color{z-index:2}
+.manual-studio.ts-workflow .canvas-area>.player-viewport .player-hand{z-index:3}
+.manual-studio.ts-workflow .ts-task-pane .editor-animation-player.player-inline{position:static;inset:auto;display:flex;flex-direction:column;width:100%;height:auto;max-width:none;max-height:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+.manual-studio.ts-workflow .ts-task-pane .editor-animation-player.player-inline:not([open]){display:none}
+.manual-studio.ts-workflow .player-inline .player-header{padding:0 0 12px;gap:8px}
+.manual-studio.ts-workflow .player-inline .player-header h2{font-size:15px}
+.manual-studio.ts-workflow .player-inline .player-header p{display:none}
+.manual-studio.ts-workflow .player-inline .player-status{font-size:11px;white-space:normal}
+.manual-studio.ts-workflow .player-inline .player-close{min-width:28px;width:28px;min-height:28px;padding:0;font-size:19px}
+.manual-studio.ts-workflow .player-inline .player-console{padding:13px 0 0;border:0}
+.manual-studio.ts-workflow .player-inline .player-transport{flex-wrap:wrap;gap:8px}
+.manual-studio.ts-workflow .player-inline .player-play{min-width:105px;min-height:38px}
+.manual-studio.ts-workflow .player-inline .player-restart{min-height:38px;width:38px}
+.manual-studio.ts-workflow .player-inline .player-seek{order:3;flex:1 0 100%;margin:8px 0}
+.manual-studio.ts-workflow .player-inline .player-clock{margin-left:auto}
+.manual-studio.ts-workflow .player-inline .player-settings{display:grid;grid-template-columns:1fr;gap:13px;margin-top:10px;padding-top:12px}
+.manual-studio.ts-workflow .player-inline .player-microstroke-control,.manual-studio.ts-workflow .player-inline .player-speed-control,.manual-studio.ts-workflow .player-inline .player-duration-control,.manual-studio.ts-workflow .player-inline .player-color-control,.manual-studio.ts-workflow .player-inline .player-intro-control{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;font-size:12px}
+.manual-studio.ts-workflow .player-inline .player-microstroke-control select{width:100%;min-height:36px;font-size:12px}
+.manual-studio.ts-workflow .player-inline .player-intro-toggle{justify-self:start}
+.manual-studio.ts-workflow .player-inline .player-hand-controls{border:0;border-top:1px solid var(--ui-border);padding:12px 0 0;width:100%}
+.manual-studio.ts-workflow .player-inline .player-duration-summary{margin:0;text-align:left}
+.manual-studio.ts-workflow .canvas-section>.editor-sequence,.manual-studio.ts-workflow .canvas-section>.editor-comparison:not(:has(.ts-mask-compare)),.manual-studio.ts-workflow #mini-generate{display:none!important}
+.manual-studio.ts-workflow .ts-lab-dialog{width:min(510px,calc(100vw - 32px));max-height:80vh;border:1px solid var(--ui-border);border-radius:12px;padding:22px;background:var(--ui-panel);color:var(--ui-text);box-shadow:0 20px 70px var(--ui-shadow)}
+.manual-studio.ts-workflow .ts-lab-dialog::backdrop{background:var(--ui-backdrop)}
+.manual-studio.ts-workflow .ts-lab-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.manual-studio.ts-workflow .ts-lab-head h2{font-size:22px;margin:0}
+.manual-studio.ts-workflow .ts-lab-close{border:0;background:transparent;color:var(--ui-text);font-size:25px;cursor:pointer}
+.manual-studio.ts-workflow .ts-lab-dialog p{font-size:13px;line-height:1.6;color:var(--ui-muted)}
+.manual-studio.ts-workflow .ts-lab-links{display:grid;gap:8px;margin-top:18px}
+.manual-studio.ts-workflow .ts-lab-links button{border:1px solid var(--ui-border);border-radius:7px;padding:12px;background:var(--ui-surface);color:var(--ui-text);text-align:left;cursor:pointer}
+.manual-studio.ts-workflow .ts-lab-links button:hover{border-color:var(--ui-accent)}
+@media(max-width:1180px){
+ .manual-studio.ts-workflow .workspace{--left-width:198px;--right-width:302px}
+ .manual-studio.ts-workflow .topbar{gap:7px;padding-inline:10px}
+ .manual-studio.ts-workflow .top-actions{gap:5px}
+ .manual-studio.ts-workflow .ts-stage-head{padding-inline:17px}
+ .manual-studio.ts-workflow .ts-task-nav{padding-inline:14px}
+}
+@media(max-width:1300px){
+ .manual-studio.ts-workflow .ts-stage-head{flex-wrap:wrap;gap:0;min-height:0;padding:12px 17px 0}
+ .manual-studio.ts-workflow .ts-stage-head>div:first-child{width:100%}
+ .manual-studio.ts-workflow .ts-stage-head h1{font-size:23px}
+ .manual-studio.ts-workflow .ts-task-nav{width:100%;margin-left:0;min-height:56px;justify-content:space-between}
+ .manual-studio.ts-workflow .ts-task-button.ts-task-tile{flex:1 1 0;min-width:0;padding:5px 2px}
+}
+@media(max-width:900px){
+ .manual-studio.ts-workflow .workspace{--left-width:168px;--right-width:252px}
+ .manual-studio.ts-workflow .left-panel-content{padding-inline:7px}
+ .manual-studio.ts-workflow .settings-title{padding-inline:12px}
+ .manual-studio.ts-workflow .settings-content{padding-inline:11px}
+ .manual-studio.ts-workflow .ts-stage-head h1{font-size:24px}
+ .manual-studio.ts-workflow .project>span{display:none}
+}
+@media(max-width:900px){
+ .manual-studio.ts-workflow .topbar{height:66px;display:flex;flex-wrap:nowrap;gap:6px;padding:0 8px}
+ .manual-studio.ts-workflow .brand{min-width:32px;flex:none}
+ .manual-studio.ts-workflow .brand-name,.manual-studio.ts-workflow .top-divider,.manual-studio.ts-workflow .topbar .project,.manual-studio.ts-workflow .topbar .editor-history-actions,.manual-studio.ts-workflow .editor-file-menu,.manual-studio.ts-workflow #focus-mode{display:none}
+ .manual-studio.ts-workflow .ts-file-actions{margin-left:auto;gap:4px}
+ .manual-studio.ts-workflow .ts-file-actions button{padding:0}
+ .manual-studio.ts-workflow .ts-deliver-top{padding:9px;font-size:12px}
+ .manual-studio.ts-workflow .workspace{height:calc(100dvh - 66px);min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .manual-studio.ts-workflow .workspace>.left-panel{grid-row:1;grid-column:1;position:relative;top:auto;bottom:auto;width:100%;height:auto;min-height:0;overflow:visible;padding:0;border-right:0;border-bottom:1px solid var(--ui-border);box-shadow:none}
+ .manual-studio.ts-workflow .left-panel-content{display:block;overflow:visible;padding:0 7px}
+ .manual-studio.ts-workflow .left-panel .panel-heading,.manual-studio.ts-workflow .left-panel .source-card,.manual-studio.ts-workflow .left-panel .panel-rule,.manual-studio.ts-workflow .left-panel .layer-list,.manual-studio.ts-workflow .left-panel .ts-lab-button,.manual-studio.ts-workflow .left-panel .project-dirty,.manual-studio.ts-workflow .ts-flow-label{display:none}
+ .manual-studio.ts-workflow .ts-stage-nav{flex-wrap:nowrap;justify-content:space-between;gap:2px;margin:0;overflow-x:auto;scrollbar-width:thin}
+ .manual-studio.ts-workflow .ts-stage-button{flex:1 1 0;width:auto;min-width:44px;min-height:56px;padding:3px 0;border:2px solid transparent;border-radius:9px;background:transparent;box-shadow:none}
+ .manual-studio.ts-workflow .ts-stage-button.active{border-color:#fff;background:var(--ui-accent);color:var(--ui-on-accent);box-shadow:0 3px 8px -2px var(--ui-shadow)}
+ .manual-studio.ts-workflow .ts-stage-button svg{width:23px;height:23px}
+ .manual-studio.ts-workflow .workspace>.canvas-section{grid-row:2;grid-column:1;min-height:0;height:auto;padding:0;overflow:hidden}
+ .manual-studio.ts-workflow .ts-stage-head{min-height:0;padding:10px 12px 0}
+ .manual-studio.ts-workflow .ts-stage-head>div:first-child{width:auto;min-width:0;flex:1}
+ .manual-studio.ts-workflow .ts-stage-head h1{font-size:21px;margin:2px 0}
+ .manual-studio.ts-workflow .ts-stage-head p{font-size:12px}
+ .manual-studio.ts-workflow .ts-mobile-actions{display:flex;gap:4px;flex:none}
+ .manual-studio.ts-workflow .ts-mobile-inspector,.manual-studio.ts-workflow .ts-mobile-layers{display:block;border:1px solid var(--ui-control-border);border-radius:6px;background:var(--ui-panel);color:var(--ui-text);padding:8px 6px;font-size:11px;font-weight:700}
+ .manual-studio.ts-workflow .ts-task-nav{min-height:56px;padding:0}
+ .manual-studio.ts-workflow .ts-task-button.ts-task-tile{min-height:54px}
+ .manual-studio.ts-workflow .ts-task-button.ts-task-tile .ts-task-label{font-size:11px}
+ .manual-studio.ts-workflow .canvas-toolbar{margin:5px 6px 0;min-height:38px}
+ .manual-studio.ts-workflow .canvas-area{margin:0 6px;min-height:100px}
+ .manual-studio.ts-workflow .canvas-footer{margin:0 6px 5px;min-height:34px}
+ .manual-studio.ts-workflow .editor-comparison{margin:0 6px;min-height:35px}
+ .manual-studio.ts-workflow .editor-comparison>*:not(.ts-mask-compare){display:none}
+ .manual-studio.ts-workflow .ts-mask-compare{min-width:0;width:100%;font-size:11px}
+ .manual-studio.ts-workflow .workspace>.settings-panel{grid-row:2;grid-column:1;position:absolute;top:auto;bottom:0;left:0;right:0;width:100%;height:40px;min-height:0;overflow:hidden;padding:0;border:1px solid var(--ui-border);border-radius:12px 12px 0 0;box-shadow:0 -4px 16px var(--ui-shadow);z-index:7}
+ .manual-studio.ts-workflow[data-editor-mode=traces] .workspace>.settings-panel{height:40px}
+ .manual-studio.ts-workflow.ts-inspector-open .workspace>.settings-panel{height:min(53vh,530px)}
+ .manual-studio.ts-workflow.ts-inspector-open[data-editor-mode=traces] .workspace>.settings-panel{height:min(53vh,530px)}
+ .manual-studio.ts-workflow .settings-title{padding:7px 12px;min-height:40px}
+ .manual-studio.ts-workflow .settings-title h2{font-size:14px;margin:0}
+ .manual-studio.ts-workflow .settings-title p,.manual-studio.ts-workflow .ts-inspector-context{display:none}
+ .manual-studio.ts-workflow .ts-inspector-handle{display:block;border:0;background:transparent;color:var(--ui-text);font-size:18px;line-height:1;cursor:pointer}
+ .manual-studio.ts-workflow .settings-content{overflow:auto;padding:0 14px 20px}
+ .manual-studio.ts-workflow:not(.ts-inspector-open) .settings-content{visibility:hidden}
+ .manual-studio.ts-workflow .ts-lab-button{display:none}
+ .manual-studio.ts-workflow.ts-layers-open .workspace>.left-panel{position:fixed;top:66px;bottom:0;left:0;right:0;width:100%;height:auto;z-index:10;overflow:auto;box-shadow:0 12px 30px var(--ui-shadow)}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel-content{display:flex;overflow:auto;padding:18px 18px 24px}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .panel-heading,.manual-studio.ts-workflow.ts-layers-open .left-panel .source-card{display:flex}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .panel-rule,.manual-studio.ts-workflow.ts-layers-open .left-panel .project-dirty,.manual-studio.ts-workflow.ts-layers-open .ts-flow-label{display:block}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .layer-list{display:grid}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .ts-lab-button{display:flex}
+ .manual-studio.ts-workflow.ts-layers-open .ts-stage-nav{flex:none;margin-bottom:16px}
+ .manual-studio.ts-workflow.ts-layers-open .ts-layers-close{display:block;margin:10px 18px 0;padding:8px 10px;border:1px solid var(--ui-border);border-radius:6px;background:var(--ui-surface);color:var(--ui-text);font-size:12px;cursor:pointer}
+ .manual-studio.ts-workflow .left-panel .editor-file-menu{display:none}
+ .manual-studio.ts-workflow .left-panel .project{display:none}
+ .manual-studio.ts-workflow .left-panel .ts-mobile-utilities{display:none}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .ts-mobile-utilities{display:grid;grid-template-columns:1fr;gap:12px;width:100%;margin-bottom:18px}
+ .manual-studio.ts-workflow .ts-mobile-utility{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+ .manual-studio.ts-workflow .ts-mobile-utility>span{font-size:12px;color:var(--ui-muted)}
+ .manual-studio.ts-workflow .ts-mobile-utility .theme-switch,.manual-studio.ts-workflow .ts-mobile-utility .editor-history-actions{display:flex}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .project{display:block;width:100%;max-width:none;min-width:0;margin:6px 0 16px;padding:0 4px 14px;border-bottom:1px solid var(--ui-border)}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .project>span{display:block;font-size:12px;margin-bottom:5px}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel #project-name{width:100%;max-width:none;min-width:0;font-size:16px;padding:8px 10px;border-color:var(--ui-border);background:var(--ui-panel)}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .editor-file-menu{display:block;position:relative;margin:15px 0}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .editor-file-menu>summary{border:1px solid var(--ui-border)}
+ .manual-studio.ts-workflow.ts-layers-open .left-panel .editor-file-menu .editor-menu-items{position:static;min-width:0;width:100%;margin-top:5px;box-shadow:none}
+}
+@media(min-width:901px) and (max-width:1000px){
+ .manual-studio.ts-workflow .left-panel .project{display:block;width:auto;max-width:none;min-width:0;margin:0 6px 18px;padding:0 0 15px;border-bottom:1px solid var(--ui-border)}
+ .manual-studio.ts-workflow .left-panel .project>span{display:block;font-size:12px;margin-bottom:5px}
+ .manual-studio.ts-workflow .left-panel #project-name{width:100%;max-width:none;min-width:0;padding:7px 8px;border-color:var(--ui-border);background:var(--ui-panel)}
+}
+@media(max-width:360px){.manual-studio.ts-workflow .ts-deliver-top{display:none}}
+@media(prefers-reduced-motion:reduce){.manual-studio.ts-workflow *{scroll-behavior:auto!important}}

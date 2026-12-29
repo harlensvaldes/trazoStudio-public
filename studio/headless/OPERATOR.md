@@ -1,0 +1,301 @@
+# TrazoStudio Headless · HTTP operator manual
+
+`STORAGE_LIMIT` accounts for stored artifacts plus maximum-size reservations for
+active and incoming exports. Its message reports stored, reserved, requested and
+quota bytes. Two MP4 reservations consume the default 4 GiB quota even if their
+eventual files are small; existing artifacts can therefore prevent the second
+admission. Wait for active exports to finish and release unneeded terminal jobs.
+The quota and per-format protection remain unchanged.
+
+Read-only document queries transport a disposable projection of the committed
+Python snapshot. Undo/redo payloads and unrelated operational alternatives remain
+in the authority; the view preserves history counts, current document, full
+project, R0, archives and canonical identities. Writes transport the full state.
+RSS remains a 512 MiB soft post-operation guard, not a hard peak or service limit.
+Reconcile uncertain writes before repeating; renew preparations lost on recycle.
+
+Start at **GET /api/headless/discovery**. This describes the installed product,
+HTTP API version and discovery contract version separately. The service is
+intended for a controlled local environment. This contract does not add
+authentication, TLS, durable jobs or a public Internet deployment guarantee.
+
+## Find only what you need
+
+1. Read the service index for categories, links and resource discovery.
+2. Follow a category link. Follow `next_offset` while more results exist;
+   do not assume one page contains every operation.
+3. Follow the selected operation link for method, route template, preconditions,
+   effects, conditional rules and recovery codes. Request `include_schema=true`
+   for just its transitive OpenAPI schema components. These are keyed by name
+   in `schemas`; to resolve `#/components/schemas/X`, place them at
+   `components.schemas` in your local OpenAPI/JSON Schema resolver. The full
+   live OpenAPI document is also linked. Path parameters must be URL encoded.
+4. Unknown fields in additive responses can be ignored. Do not invent a
+   capability, substitute a guessed route, or infer compatibility from a product
+   version alone. An entry without an operation link cannot be executed.
+   Experimental options are flagged separately from the supported route.
+5. The options endpoints describe effective capabilities and resource policy;
+   use them with the request schema. Conditions across fields may be enforced
+   at runtime, even when individual field values are valid.
+
+## Hand motion and drawing resource
+
+Read `GET /api/headless/visual/options` and `GET /api/headless/exports/options`.
+A legacy project uses CLASSIC and pointer slot D. NATURAL-LITE is opt-in.
+The public edition uses original pointer artwork in slots A, B, C and D. A is a compact pen, B an illustrated hand, C a marker and D a classic illustrated hand. They intentionally differ from the historical private assets.
+
+Use the existing session visual configuration operation with `expected`,
+`request_id` and `playback` containing `hand_motion` and/or `hand_asset`.
+Save the resulting project to retain the choice. Undo and redo use session
+history. A top-level `hand_motion` or `hand_asset` on a visual request,
+preparation or MP4/GIF export overrides that request only. Static exports
+reject these fields. Inspect `evaluation.handAsset`, `handMotion`, `hand.tip`,
+`motion.contact` and `inkProgress` when available. Verify the selected PNG
+against `X-Visual-Hand-Sha256`. A timed transfer advances the clock with
+constant ink. Dense sequences may still have instantaneous changes.
+
+## Document, selection and versions
+
+- A session is an expiring operational container, not a document file. Create a
+  session, then create from a PNG/JPEG master, create a blank project, or open
+  a saved `.trazo` JSON envelope. The import operation requires raw base64
+  without a data-URL prefix. Keep image bytes out of status and error logs.
+- The authoritative optimistic concurrency key is the **current** object
+  `expected = {document_id, revision, fingerprint}`, not `project_fingerprint`.
+  Once an edit succeeds, read the returned identity or refresh session state.
+  A stale expected value never authorizes a second mutation. Request-scoped
+  replays, where advertised, require an identical body and original ID.
+- Use `document_readiness` for a small advisory snapshot. It does not evaluate
+  feasibility, allocate a worker/job, renew a preparation or preflight a format.
+  Geometry may exist while the extraction is stale. Use the linked mask,
+  color and audiovisual status, and exact export preflight when necessary.
+- Use `session_state`, paginated `inspect_organization` and
+  `color_status` instead of downloading the whole document for metadata.
+  Path data is opt-in in the organization inventory.
+- Save by exporting the `.trazo` artifact or reading the full project envelope.
+  Saved document state, content, applied configuration and provenance are
+  distinct from session-local simulations, request receipts, worker preparations,
+  jobs and server artifacts. On reopen use the identity the new session
+  returns. Do not transplant transient simulation IDs; where an accepted mask
+  is persisted, discover its status and freshness on the reopened project.
+- Close an unused session explicitly. Closing the session affects its jobs and
+  preparations; a process restart does not recover them. Local copies already
+  downloaded survive outside the service.
+
+## Operational route
+
+| Stage | Required or conditional work | Optional review or edit |
+|---|---|---|
+| Project | Start a session and import/open the project. | Inspect readiness and source digest. |
+| Prepare | For a new raster, simulate the mask, inspect the effective PNG, explicitly apply the chosen mask, then explicitly generate the traces/layers. | Try another detector, correct the mask in document pixels, or compare alternatives. |
+| Strokes | Inspect IDs; if changing order, simulate a proposal, review the receipt and apply on the matching identity. | Diagnostic evidence, repair, reversal, grouping or compaction. Verify integrity; the artistic sequence is the operator's decision. |
+| Color | Inspect current generated layers before delivery. | Configure or simulate color groups; review and apply explicitly. Reference transfer uses magenta structural ink and may require separate extraction. |
+| Animate | For a video, inspect and configure timing/hand where needed. | Evaluate by exactly one of time in ms or frame index; inspect an official PNG, bounded samples, or reuse a visual preparation. |
+| Deliver | Preflight the exact format and identity, start one export, poll status, download a successful result, verify bytes and digest. | Save the editable project separately; release terminal jobs after verification. |
+
+A simulation creates a proposal, not acceptance. It is scoped to the current
+session and dependencies. Read its status, agreement with current identity,
+warnings and image/metric evidence before selection/application. A rejected
+proposal is not a request to apply a different one. Color and compaction expose
+provisional selection; organization simulation can be followed by application
+of the same reviewed proposal. Some families report a verdict in a successful
+HTTP envelope. Inspect the returned status, not just HTTP 200.
+
+Compaction: distinguish transport failure, completed calculation with only state
+0, candidates with warnings, rejected apply and an applied edit. R0 is a
+reference, not an applicable candidate. Keeping state 0 is valid. Do not auto-
+accept warnings or treat numerical eligibility as artistic certification. In a
+comparison with non-consecutive states, the new-difference overlay may still
+represent the preceding pass; pairwise equivalence is not certified.
+
+## Visual evidence and color
+
+- Mask views have different meanings: master, detector, effective, correction,
+  or comparison. Check provenance headers and current status. Color evidence can
+  render accepted or provisional layers, e.g. `view=master`, `view=color`,
+  `view=composite`. Crop in document pixels; timeline crops are in output
+  pixels. See each operation for the exact headers and available evidence.
+- Check document/revision, simulation/configuration, view, scale, image
+  dimensions and SHA-256 where the operation supplies them. A digest verifies
+  bytes, not artistic fidelity. Dimensional and configuration metadata are not
+  present on all old evidence formats; do not infer missing metadata.
+- Inspect small intentional colored shapes before production. An earlier
+  valid video lost blue puddle color upstream, during layer extraction; camera,
+  renderer and encoder success could not recover it. The comparison tools
+  require interpretation and do not automatically flag all lost objects.
+- TS-088 candidate generation preserves disconnected foreground without the
+  former 16-pixel / 15%-of-largest cutoff. Exterior removal still uses the
+  border-color flood (tolerance unchanged) or explicit source alpha; enclosed
+  white interiors remain. Paper variations within that flood are removed;
+  isolated high-contrast specks remain because area cannot prove artistic intent.
+  Pale unoutlined colors within the exterior tolerance remain a limitation.
+  `color/options.regeneration` describes the policy. Generation reports reuse
+  `project.result.color_diagnostics.background` (`colors.background` in CLI
+  reports): detected/kept/discarded counts, source-pixel bounds and
+  reasons for the first 128 components, plus the omitted-detail count.
+- Opening or exporting a saved project preserves its stored layers. To use
+  corrected generation explicitly, work on a copy: Studio **Actualizar trazado**,
+  or Headless accepted mask followed by `generate_from_mask`. This also replaces
+  extracted geometry and organization; it is not a color-only document repair.
+- Use binary PNG or SVG endpoints when needed. Inspection sample JSON can
+  include small base64 images; it is not the final MP4 or GIF artifact.
+
+## Jobs and recovery
+
+- The visual batch limit is **120 inspection frames**. Production MP4/GIF has
+  a separate set of effective limits. Read execution and export options; prefer
+  exact preflight for the intended profile and document. Check real encoder
+  availability before requesting MP4. Export does not change or regenerate layers.
+- Poll job status. A cancellation request is not terminal; wait for CANCELLED,
+  FAILED or SUCCEEDED before releasing. If a job succeeded, get its result,
+  distinguish manifest from inspection JSON, and follow the manifest download
+  path only for exports. Check MIME, byte size and SHA-256 against the manifest
+  and digest header. Jobs can become stale relative to the current session generation while
+  retaining a valid artifact for their immutable starting snapshot. The marker
+  can also change after an operational update: compare the manifest's
+  document ID, revision and fingerprint before calling it a geometry change. Decide
+  explicitly whether that revision is the one you want.
+- An HTTP disconnect does not authorize another job. Inspect the request/job
+  receipt and current identity after uncertain outcomes. For a known identical
+  request on an operation that advertises bounded replay, use the same request
+  ID and body while the receipt is retained. A different body needs a new key.
+- HTTP errors provide `detail.code` and `detail.message`; request validation
+  can also supply `issues` with field locations and types, not raw input.
+  Some engine errors are in operation verdicts and job errors are in terminal
+  status. Look up known codes in the error catalogue. If unknown, preserve
+  the returned code/message and operation ID and stop automatic retries.
+- For `STALE_REVISION`, refresh and simulate again; for a missing preparation,
+  renew it explicitly; for temporary saturation, use bounded backoff on reads.
+  On `WORKER_MEMORY_PRESSURE` the worker was recycled and that reply was not
+  adopted: inspect authoritative state and recreate lost preparations. Do
+  not raise the RSS limit automatically. Where transport failed without a
+  response, reconcile before retrying a write. Release stale or terminal
+  resources you own; do not retry an artistic rejection automatically.
+
+## Boundaries
+
+HTTP discovery does not imply universal Studio raster/UX equivalence or
+artistic autonomy. A future MCP adapter can discover a bounded set of these
+operations and forward their exact HTTP schemas, separate job start/poll/
+download, and carry binary evidence as resources with provenance. It must not
+reimplement engines, share session handles across clients or claim durable
+execution. No MCP, image generation, Scene/Story or unattended artistic
+acceptance is implemented here.
+
+## Observed HTTP exchanges
+
+These excerpts were recorded by the independent client running against a local
+service and a repository test image. PNG input bytes are omitted intentionally.
+The session/document identities and digest below are observations, not reusable
+credentials or defaults. Obtain a fresh identity for your own request.
+
+### Source import
+
+```json
+{
+  "request": {
+    "source": {
+      "name": "reference.png",
+      "type": "image/png",
+      "data": "<omitted: original PNG base64>"
+    }
+  },
+  "response_excerpt": {
+    "dimensions": {
+      "width": 1024,
+      "height": 1536
+    }
+  }
+}
+```
+
+### Mask simulation input and evidence headers
+
+```json
+{
+  "request": {
+    "configuration": {
+      "ink_mode": "neutral",
+      "threshold": 90
+    },
+    "expected": {
+      "document_id": "4ebe4b51-36cf-4868-a93e-b87d8b68bed4",
+      "revision": 0,
+      "fingerprint": "f8d9d9cb8370525afdfbee768b77e6860872f439100a7c7a79c004b500180105"
+    }
+  },
+  "response_headers_excerpt": {
+    "X-Visual-View": "effective",
+    "X-Content-SHA256": "0260fa528082ebad8d0a2e181c517c97359514770e78acb80d740fd7b268105f"
+  }
+}
+```
+
+### Validation failure
+
+```json
+{
+  "detail": {
+    "code": "INVALID_REQUEST",
+    "message": "Parámetros fuera de contrato.",
+    "issues": [
+      {
+        "location": [
+          "body",
+          "format"
+        ],
+        "type": "literal_error"
+      }
+    ]
+  }
+}
+```
+
+### 144-frame MP4 preflight
+
+```json
+{
+  "request": {
+    "expected": {
+      "document_id": "4ebe4b51-36cf-4868-a93e-b87d8b68bed4",
+      "revision": 4,
+      "fingerprint": "fc072d6bb2c0a5f1dafa89f27d084910776c89a3090f10f3d908d581b4a8ae57"
+    },
+    "request_id": "ts086-mp4",
+    "format": "mp4"
+  },
+  "response_excerpt": {
+    "ready": true,
+    "format": "mp4",
+    "frame_count": 144
+  }
+}
+```
+
+### Observed binary export
+
+```json
+{
+  "mime": "video/mp4",
+  "bytes": 85136,
+  "sha256": "0af025d4a37930d07f851a834402b2fad02cecfcad40ba6d549fcd493d3d839b",
+  "observed_job_state_phases": [
+    [
+      "RUNNING",
+      "preparing"
+    ],
+    [
+      "RUNNING",
+      "rendering"
+    ],
+    [
+      "RUNNING",
+      "encoding"
+    ],
+    [
+      "SUCCEEDED",
+      "finished"
+    ]
+  ]
+}
+```

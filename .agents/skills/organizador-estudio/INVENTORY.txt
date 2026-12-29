@@ -1,0 +1,17 @@
+        9  .gitattributes
+      348  agents/openai.yaml
+     1250  dependencies.json
+     2713  INSTALLATION.md
+     1092  LICENSE
+     2392  LIMITATIONS.md
+     1153  README.md
+     2381  references/contrato.md
+     3681  references/contrato.schema.json
+      700  references/example.json
+     2450  references/exportacion.md
+     8869  references/herramientas.md
+     5025  references/heuristica-orden.md
+     1623  references/lote-ejemplo.json
+     7895  references/operacion-studio.md
+     5441  references/organizacion-jerarquica.md
+    10933  SKILL.md

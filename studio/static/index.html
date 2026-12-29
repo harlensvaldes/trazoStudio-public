@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
+  <title>Trazo Studio — tu dibujo, en movimiento</title>
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
+  <link rel="stylesheet" href="/static/theme.css?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=20261130-identity"><link rel="stylesheet" href="/static/extras.css?v=20261130-identity">
+  <link rel="stylesheet" href="/static/studio-editor.css?v=ts075-consolidated1">
+  <link rel="stylesheet" href="/static/compaction-ui.css?v=ts075-consolidated1">
+  <link rel="stylesheet" href="/static/stroke-inspector.css?v=tools-card1">
+  <link rel="stylesheet" href="/static/flat-color-workspace.css?v=1">
+  <link rel="stylesheet" href="/static/professional-png.css?v=1">
+  <link rel="stylesheet" href="/static/studio-workflow.css?v=ts075-sidebar-shadow1">
+  <link rel="stylesheet" href="/static/studio-curtain.css?v=ts075-unified1">
+</head>
+<body>
+<svg class="icons" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></symbol>
+ <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+ <symbol id="i-magic" viewBox="0 0 24 24"><path d="m4 20 12-12 3 3L7 23 4 20ZM17 2v3m-2-1.5h4M4 4v4M2 6h4m15 8v4m-2-2h4"/></symbol>
+ <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+ <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+ <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></symbol>
+ <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 19c1.5 1.2 3.2 1.3 4.7.2l4.3-3.1"/><path d="m12 16 1-4 6.1-6.1 3 3L16 15l-4 1Z"/><path d="m17.5 7.5 3 3"/></symbol>
+ <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/></symbol>
+ <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 13V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v3H8a2 2 0 0 0-1.7.9L3 17.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 1.7-.9l2.2-4A2 2 0 0 0 20.2 12H8"/></symbol>
+ <symbol id="i-save-project" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+ <symbol id="i-stage-prepare" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 6c-2 2.8-3.5 4.7-3.5 7a3.5 3.5 0 0 0 7 0C15.5 10.7 14 8.8 12 6Z"/></symbol>
+ <symbol id="i-stage-traces" viewBox="0 0 24 24"><path d="m4 20 4.4-1 11-11a2 2 0 0 0-2.8-2.8l-11 11L4 20Z"/><path d="m14.8 6.2 3 3M3 22c3-1 5-1 8 0"/></symbol>
+ <symbol id="i-stage-color" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 1.8 1.8 0 0 1 1.4-2.9H19a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="11" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="8.5" r="1" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-stage-animate" viewBox="0 0 24 24"><rect x="4" y="7" width="14" height="13" rx="2"/><path d="M8 4h10a3 3 0 0 1 3 3v10m-11-6 5 2.5-5 2.5Z"/></symbol>
+ <symbol id="i-stage-deliver" viewBox="0 0 24 24"><path d="M13 4h7v7M20 4l-9 9M18 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+ <symbol id="i-layer-strokes" viewBox="0 0 24 24"><path d="M3 16c3-10 5 9 9-1s6-7 9-8"/></symbol>
+ <symbol id="i-layer-shadows" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-task-brush" viewBox="0 0 24 24"><path d="m14 4 6 6-8 8-6-6 8-8ZM6 12 3 21l9-3M15 5l4 4"/></symbol>
+ <symbol id="i-task-calibrate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></symbol>
+ <symbol id="i-task-generate" viewBox="0 0 24 24"><path d="M3 19c4-1 5-11 12-11m0 0 5-5m-5 5 5 2"/><circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/><path d="M20 3v7"/></symbol>
+ <symbol id="i-task-organize" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><path d="M6.5 11v5h11v-5M12 16v4m-3 0h6"/></symbol>
+ <symbol id="i-task-inspect" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M6.5 11c2-3 3.5 2 6-1"/></symbol>
+ <symbol id="i-task-repair" viewBox="0 0 24 24"><path d="M20 6a5 5 0 0 1-6.5 5L8 16.5a2.1 2.1 0 1 1-3-3L10.5 8A5 5 0 0 1 17 2l-3 3 1 3 3 1 3-3Z"/></symbol>
+ <symbol id="i-task-compact" viewBox="0 0 24 24"><path d="m3 5 5 5 4-6 4 6 5-5M12 11v5m-2-2 2 2 2-2M3 20c6-4 12-4 18 0"/><circle cx="3" cy="5" r="1"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="4" r="1"/><circle cx="16" cy="10" r="1"/><circle cx="21" cy="5" r="1"/><circle cx="3" cy="20" r="1"/><circle cx="21" cy="20" r="1"/></symbol>
+ <symbol id="i-task-lab" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-5.8 9.2A2 2 0 0 0 5.9 21h12.2a2 2 0 0 0 1.7-2.8L14 9V3M8 16h8"/></symbol>
+ <symbol id="i-task-reference" viewBox="0 0 24 24"><rect x="2" y="4" width="9" height="13" rx="1"/><path d="m3 14 3-3 3 3m4-3h7m-3-3 3 3-3 3"/><rect x="14" y="16" width="7" height="5" rx="1"/></symbol>
+ <symbol id="i-task-sequence" viewBox="0 0 24 24"><path d="M5 5v14M10 5h10M10 12h8M10 19h10"/><circle cx="5" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="1.7" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-task-playback" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></symbol>
+ <symbol id="i-task-video" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4m-7-8 4 5-4 5z"/></symbol>
+ <symbol id="i-task-quick" viewBox="0 0 24 24"><path d="M9 2h6m-3 0v3M19 6l2-2M12 6a8 8 0 1 0 8 8 8 8 0 0 0-8-8Zm0 4v4l3 2"/></symbol>
+</svg>
+<header class="topbar">
+ <div class="brand"><img class="brand-logo" src="/static/brand/logo-symbol.svg" alt="trazoStudio" width="42" height="42"><span class="brand-name" aria-hidden="true">trazoStudio</span></div>
+ <div class="top-divider"></div><div class="project"><span>ESPACIO DE TRABAJO</span><strong id="project-name">Sin título</strong></div>
+ <div class="top-actions"><span class="local-label"><span></span> Estudio local</span><div class="theme-switch" role="group" aria-label="Tema de la interfaz"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar a tema oscuro" aria-pressed="false" title="Cambiar a tema oscuro"><svg aria-hidden="true"><use href="#i-theme"/></svg></button></div><button class="button ghost" id="focus-mode" type="button" title="Modo enfoque (F)" aria-label="Modo enfoque (F)" aria-pressed="false"><svg><use href="#i-focus"/></svg>Modo enfoque</button><button class="button ghost" id="open-top"><svg><use href="#i-upload"/></svg>Abrir imagen</button><button class="button export" id="download-all" disabled><svg><use href="#i-download"/></svg>Exportar capas originales</button></div>
+</header>
+<main class="workspace">
+ <aside class="rail" aria-label="Herramientas"><button class="rail-button active" title="Estudio" aria-label="Estudio"><svg><use href="#i-layers"/></svg></button><button class="rail-button" id="open-rail" title="Abrir imagen" aria-label="Abrir imagen"><svg><use href="#i-image"/></svg></button><div class="rail-bottom"><span class="rail-dot">?</span></div></aside>
+ <section class="left-panel">
+  <button type="button" id="left-panel-toggle" class="panel-toggle" aria-expanded="true" aria-controls="left-panel-content" aria-label="Contraer panel izquierdo ([)" title="Contraer panel izquierdo ([)"><svg><use href="#i-chevron"/></svg></button>
+  <div id="left-panel-content" class="left-panel-content">
+  <div class="panel-heading"><div><span class="eyebrow">TU PROYECTO</span><h2>Imagen original</h2></div><svg class="muted-icon"><use href="#i-image"/></svg></div>
+  <button class="source-card" id="source-card" aria-label="Cambiar imagen"><div class="source-thumb"><img id="source-thumb" alt="Vista de la imagen original"></div><div class="source-info"><strong id="source-name">Julio César</strong><span id="source-meta">Imagen de ejemplo</span></div><svg><use href="#i-chevron"/></svg></button>
+  <button class="change-source" id="open-side"><svg><use href="#i-upload"/></svg> Cambiar imagen</button>
+  <div class="project-actions"><button type="button" id="open-project" aria-label="Abrir proyecto" title="Abrir proyecto">Abrir proyecto</button><button type="button" id="save-project" aria-label="Guardar proyecto" title="Guardar proyecto" disabled>Guardar proyecto</button></div>
+  <p id="project-dirty" class="project-dirty" aria-live="polite" hidden>Cambios sin guardar</p>
+  <div class="panel-rule"></div>
+  <div class="panel-heading layer-heading"><div><span class="eyebrow">COMPOSICIÓN</span><h2>Capas</h2></div><span class="counter" id="layer-count">01</span></div>
+  <div class="layer-list" id="layer-list">
+   <div class="layer selected" data-layer="original"><div class="layer-icon original-icon"><svg><use href="#i-image"/></svg></div><div><strong>Original</strong><span>Imagen de referencia</span></div><button class="eye on" data-toggle="original" aria-label="Ocultar original" aria-pressed="true" title="Mostrar u ocultar original"><svg><use href="#i-eye"/></svg></button></div>
+   <div class="layer unavailable" data-layer="strokes"><div class="layer-icon stroke-icon"><svg><use href="#i-layer-strokes"/></svg></div><div><strong>Trazos</strong><span>SVG animable</span></div><button class="eye" data-toggle="strokes" aria-label="Mostrar trazos" aria-pressed="false" title="Mostrar u ocultar trazos" disabled><svg><use href="#i-eye"/></svg></button></div>
+   <div class="layer unavailable" data-layer="color"><div class="layer-icon color-icon"><svg><use href="#i-stage-color"/></svg></div><div><strong>Color</strong><span id="color-layer-format">PNG transparente</span></div><button class="eye" data-toggle="color" aria-label="Mostrar color" aria-pressed="false" title="Mostrar u ocultar color" disabled><svg><use href="#i-eye"/></svg></button></div>
+   <div class="layer unavailable" data-layer="shadows"><div class="layer-icon shadow-icon"><svg><use href="#i-layer-shadows"/></svg></div><div><strong>Sombras</strong><span>PNG transparente</span></div><button class="eye" data-toggle="shadows" aria-label="Mostrar sombras" aria-pressed="false" title="Mostrar u ocultar sombras" disabled><svg><use href="#i-eye"/></svg></button></div>
+  </div>
+  <div class="left-note"><span class="note-icon">✦</span><div><strong>De imagen a movimiento</strong><p>Genera trazos listos para animar y crea tu composición por capas.</p></div></div>
+  </div>
+  <nav id="left-panel-mini" class="side-mini" aria-label="Panel izquierdo contraído" hidden><button type="button" data-expand-left="source-card" title="Imagen original" aria-label="Imagen original"><svg><use href="#i-image"/></svg></button><button type="button" data-expand-left="open-project" title="Proyecto y capas" aria-label="Proyecto y capas"><svg><use href="#i-layers"/></svg></button></nav>
+ </section>
+ <section class="canvas-section">
+  <button type="button" id="exit-focus" class="exit-focus" hidden>Salir de enfoque · Esc</button>
+  <div class="canvas-toolbar"><div class="tabs" role="tablist" aria-label="Vistas del dibujo"><button type="button" class="tab active" id="view-tab-original" role="tab" aria-selected="true" aria-controls="drop-zone" tabindex="0" data-view="original">Original</button><button type="button" class="tab" id="view-tab-mask" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="mask" disabled>Máscara</button><button type="button" class="tab" id="view-tab-result" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="result" disabled>Resultado</button><button type="button" class="tab" id="view-tab-animation" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="animation" disabled>Animación</button></div><div class="toolbar-right"><button type="button" id="toggle-color-editor" class="color-editor-toggle" aria-controls="color-groups-panel" aria-expanded="false" hidden>Grupos de color</button><span id="canvas-dimensions">—</span><span class="toolbar-separator"></span><span>Fondo</span><button id="background-toggle" class="checker-button" title="Cambiar fondo" aria-label="Cambiar fondo"></button></div></div>
+  <div class="canvas-area" id="drop-zone" role="tabpanel" aria-labelledby="view-tab-original"><button type="button" id="region-selection-toggle" class="region-selection-toggle" aria-label="Seleccionar zonas de color" aria-pressed="false" title="Seleccionar zonas de color" disabled hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5"/><path d="m10 9 7 5-3 .5-1 3z"/></svg></button><div class="artboard" id="artboard"><img id="view-original" class="canvas-layer" alt="Imagen original"><img id="view-color" class="canvas-layer hidden" alt="Capa de color"><img id="view-color-groups" class="canvas-layer hidden" alt="Grupos de color SVG"><img id="view-shadows" class="canvas-layer hidden" alt="Capa de sombras"><img id="view-strokes" class="canvas-layer hidden" alt="Capa de trazos"><img id="view-mask" class="canvas-layer hidden" alt="Máscara de tinta antes de vectorizar"><img id="animation-color" class="canvas-layer" alt="" aria-hidden="true"><svg id="view-animation" class="canvas-layer hidden" aria-label="Vista animada de trazos"></svg><img id="drawing-hand" class="drawing-hand hidden" src="/static/drawing-hand.png" alt="" aria-hidden="true" draggable="false"></div><aside id="color-groups-panel" class="color-groups-panel" aria-label="Editor de grupos de color" hidden>
+  <div class="color-editor-heading"><strong>Grupos de color</strong><button type="button" id="close-color-editor" aria-label="Cerrar grupos de color">&times;</button></div><p>Activa el bot&oacute;n de selecci&oacute;n del dibujo y pulsa una zona. Mant&eacute;n May&uacute;s para seleccionar varias. Una muestra cambia todo su grupo.</p>
+  <label for="color-groups-inset">Margen de protecci&oacute;n</label><select id="color-groups-inset" aria-describedby="color-margin-help"><option value="0" selected>Sin margen adicional</option><option value="1">1 px por borde</option><option value="2">2 px por borde</option><option value="3">3 px por borde</option></select>
+  <p id="color-margin-help">Separa el color de la tinta para proteger los trazos. Para apreciar la diferencia, amplía el dibujo o desmarca «Mostrar trazos». Un margen mayor puede reducir detalles finos.</p><p id="color-groups-status" role="status" aria-live="polite" tabindex="-1">Pulsa «Analizar colores» para preparar la vista editable.</p>
+  <div id="color-groups-results" hidden><p id="color-groups-stats"></p>
+   <label class="color-groups-overlay"><input type="checkbox" id="color-groups-strokes" checked> Mostrar trazos</label>
+   <label class="color-groups-overlay"><input type="checkbox" id="color-groups-above"> Color encima de trazos</label>
+   <p>La animación y el GIF mostrarán estos colores. Descarga las capas editadas desde Color.</p>
+   <div id="selected-color-region" hidden><strong id="region-selection-count">1 zona seleccionada</strong><label for="region-color">Color de la selecci&oacute;n</label><input type="color" id="region-color"><button type="button" id="reset-color-region">Restaurar esta zona</button><button type="button" id="deselect-color-region">Quitar selección</button></div>
+   <p id="color-region-warning" role="status" hidden></p><button type="button" id="reset-color-regions" hidden>Restaurar zonas editadas</button>
+   <div id="color-groups-list" aria-label="Colores editables"></div>
+   <button type="button" id="reset-color-groups">Restaurar todos los colores</button>
+   <p>Descarga el resultado desde la secci&oacute;n Color.</p>
+  </div>
+  <button type="button" id="analyze-color-groups">Analizar colores</button>
+ </aside><aside id="mask-panel" class="mask-preview-panel" aria-label="Ajustes de la máscara" hidden>
+  <strong>Vista previa de tinta</strong>
+  <p>Los cambios se aplican al generar las capas.</p>
+  <label for="threshold">Umbral de tinta <span id="threshold-value">—</span></label>
+  <input id="threshold" type="range" min="0" max="255" aria-describedby="mask-threshold-help threshold-magenta-help">
+  <p id="mask-threshold-help">Un valor mayor detecta tonos más claros y puede incluir ruido.</p>
+  <label class="mask-check"><input id="auto-threshold" type="checkbox"> Detección automática</label>
+  <p id="threshold-magenta-help" hidden>El umbral no se utiliza para detectar tinta magenta.</p>
+  <label for="ink-mode">Selección de tinta</label><select id="ink-mode"><option value="all">Todos los tonos oscuros</option><option value="neutral" selected>Priorizar negro y gris</option><option value="magenta">Tinta magenta (tonos)</option></select><p>Para tinta magenta, reserva ese color para los trazos.</p><div id="neutral-sensitivity-control"><label for="neutral-sensitivity">Sensibilidad negro y gris · <output id="neutral-sensitivity-value">50</output></label><input id="neutral-sensitivity" type="range" min="0" max="100" value="50" aria-describedby="neutral-sensitivity-help"><p id="neutral-sensitivity-help">Un valor mayor admite grises con más matiz de color y puede incluir colores oscuros. El umbral controla la claridad.</p></div><div id="magenta-detector-control" hidden><label for="magenta-detector">Detector magenta</label><select id="magenta-detector"><option value="classic">Detector clásico</option><option value="v2">Detector experimental V2</option></select><div id="magenta-v2-controls" hidden><p>Configuración exploratoria; comprueba la máscara para cada imagen.</p><label for="magenta-amplitude">Amplitud cromática · ±<output id="magenta-amplitude-value">15</output>°</label><input id="magenta-amplitude" type="range" min="0" max="60" step="1" value="15"><label for="magenta-minimum">Diferencia mínima · <output id="magenta-minimum-value">20</output></label><input id="magenta-minimum" type="range" min="0" max="255" value="20"><label class="mask-check"><input id="magenta-luminance-enabled" type="checkbox"> Activar luminosidad mínima</label><label for="magenta-luminance">Luminosidad mínima · <output id="magenta-luminance-value">128</output></label><input id="magenta-luminance" type="range" min="0" max="255" value="128"><button type="button" id="magenta-v2-reset">Restablecer V2</button></div></div><div id="magenta-sensitivity-control" hidden><label for="magenta-sensitivity">Sensibilidad al magenta · <output id="magenta-sensitivity-value">50</output></label><input id="magenta-sensitivity" type="range" min="0" max="100" value="50" aria-describedby="magenta-sensitivity-help"><p id="magenta-sensitivity-help">Un valor mayor detecta tonos más claros y variados, pero puede incluir colores o ruido no deseados.</p></div>
+  <label for="preprocessing">Preparación de trazos · Experimental</label><select id="preprocessing"><option value="none">Sin preparación adicional</option><option value="hysteresis">Histéresis</option><option value="components">Eliminar partículas pequeñas</option><option value="sauvola">Umbral local Sauvola</option><option value="median">Filtro de mediana</option><option value="closing">Cerrar pequeñas interrupciones</option><option value="aligned_gaps">Unir extremos alineados (1–2 px)</option><option value="ridge">Detectar líneas (Meijering)</option></select><p>Puede eliminar detalles o unir trazos.</p>
+  <label class="mask-check"><input type="checkbox" id="suppress-dark-texture" aria-describedby="texture-magenta-help"> Reducir rellenos grises y textura oscura · Experimental</label><p>Puede eliminar líneas grises conectadas al relleno.</p><p id="texture-magenta-help" hidden>Esta reducción no se aplica a la tinta magenta; se restaurará tu ajuste al volver a otro modo.</p><p id="texture-suggestion" role="status" hidden>Hay muchos trazos cortos. Si proceden de textura oscura, prueba esta opción y compara el resultado.</p>
+  <label for="pupils">Tratamiento de pupilas</label><select id="pupils"><option value="trace">Trazado original</option><option value="circles">Pupilas circulares</option></select>
+  <p id="mask-live-status" role="status" aria-live="polite">Preparando vista previa…</p>
+ </aside><div id="mask-analysis-overlay" class="mask-analysis-overlay" aria-hidden="true" hidden><div class="color-analysis-message"><div class="processing-spinner" aria-hidden="true"></div><span>Actualizando la máscara&hellip;</span></div></div><div id="color-analysis-overlay" class="color-analysis-overlay" aria-hidden="true" hidden><div class="color-analysis-message"><div class="processing-spinner" aria-hidden="true"></div><span>Analizando el dibujo y los colores&hellip;</span></div></div><div class="drop-hint" id="drop-hint">Suelta una imagen para comenzar</div></div>
+  <div class="canvas-footer"><span><button id="play-animation" class="animation-button hidden" type="button">Reproducir dibujo</button><button id="open-animation-export" class="animation-button hidden" type="button">Exportar animación</button><span id="hand-option" class="hand-controls hidden"><label class="hand-option"><input type="checkbox" id="show-hand" checked> Mostrar mano</label><label class="hand-size">Tamaño <input type="range" id="hand-size" min="60" max="140" step="5" value="100" aria-label="Tamaño de la mano"><output id="hand-size-value" for="hand-size">100%</output></label></span> <span class="canvas-status" role="status" aria-live="polite"><span aria-hidden="true"></span><span id="status-label">Listo para crear</span></span> <span class="footer-dot"></span> <span id="footer-text">Imagen de ejemplo · lista para generar</span></span><div class="zoom-controls"><button id="zoom-out" aria-label="Reducir zoom"><svg><use href="#i-minus"/></svg></button><span id="zoom-label">100%</span><button id="zoom-in" aria-label="Aumentar zoom"><svg><use href="#i-plus"/></svg></button><span class="toolbar-separator"></span><button id="zoom-fit" class="fit-button">Ajustar</button></div></div>
+ </section>
+ <aside class="settings-panel">
+  <button type="button" id="right-panel-toggle" class="panel-toggle" aria-expanded="true" aria-controls="right-panel-content" aria-label="Contraer panel derecho (])" title="Contraer panel derecho (])"><svg><use href="#i-chevron"/></svg></button>
+  <div id="right-panel-content" class="settings-panel-content">
+  <div class="panel-heading settings-title"><div><span class="eyebrow">HAZLO TUYO</span><h2>Configuración</h2><p>Ajusta tu resultado antes de exportar.</p></div><svg class="muted-icon"><use href="#i-sliders"/></svg></div>
+  <label class="playback-default-preference" for="animation-microstrokes-default">Animación en proyectos nuevos<select id="animation-microstrokes-default"><option value="reveal">Revelar microtrazos sin desplazar la mano</option><option value="draw">Dibujar microtrazos con la mano</option></select></label>
+  <div class="settings-tabs" role="tablist" aria-label="Secciones de configuración">
+   <button type="button" class="settings-tab" role="tab" id="settings-tab-strokes" aria-controls="settings-strokes" aria-selected="true" tabindex="0">Trazos</button>
+   <button type="button" class="settings-tab" role="tab" id="settings-tab-color" aria-controls="settings-color" aria-selected="false" tabindex="-1">Color</button>
+   <button type="button" class="settings-tab" role="tab" id="settings-tab-shadows" aria-controls="settings-shadows" aria-selected="false" tabindex="-1">Sombras</button>
+  </div>
+  <div class="settings-content">
+  <div class="setting-section" id="settings-strokes" role="tabpanel" aria-labelledby="settings-tab-strokes"><div class="section-title"><div class="setting-icon">✎</div><div><strong>Trazos</strong><span>Define el dibujo animable</span></div></div>
+   <label for="stroke-preset">Ajuste preestablecido</label><select id="stroke-preset" aria-describedby="stroke-preset-help"><option value="cartoon">Cartoon limpio</option><option value="texture">Con textura o rayado</option><option value="fine">Líneas finas</option><option value="custom" disabled>Personalizado</option></select><p id="stroke-preset-help" class="ink-hint"></p>
+   <p class="ink-hint">La selección de tinta y la preparación de la imagen se ajustan en Máscara.</p>
+   <label for="vector-algorithm">Algoritmo de construcción vectorial</label><select id="vector-algorithm"><option value="classic">Clásico</option><option value="adaptive_bezier">Bézier adaptativo — Experimental</option></select>
+   <div id="classic-simplify-control"><label for="simplify"><span id="simplify-label">Simplificación</span> <span id="simplify-value">—</span></label><input type="range" id="simplify" min="0" max="3" step="0.05"><div class="range-labels"><span>Más detalle</span><span>Menos nodos</span></div></div>
+   <div id="adaptive-tolerance-control" hidden><label for="adaptive-tolerance">Tolerancia de ajuste adaptativo <span id="adaptive-tolerance-value">0,60 px</span></label><input type="range" id="adaptive-tolerance" min="0.10" max="2.00" step="0.05" value="0.60"><div class="range-labels"><span>Más fidelidad</span><span>Más compactación</span></div></div>
+   <button type="button" id="stroke-advanced-toggle" class="advanced-toggle" aria-expanded="false" aria-controls="stroke-advanced">Avanzado <span aria-hidden="true">⌄</span></button>
+   <div id="stroke-advanced" hidden>
+   <label for="stroke-width">Grosor del trazo <span>Automático</span></label><select id="stroke-width"><option value="">Estimación automática</option><option value="1">Fino · 1 px</option><option value="2">Medio · 2 px</option><option value="4">Grueso · 4 px</option></select>
+   <label for="outer-width">Detección exterior <span>Experimental</span></label><select id="outer-width"><option value="">Desactivada</option><option value="3">Activada · 3 px</option><option value="5">Activada · 5 px</option><option value="8">Activada · 8 px</option><option value="12">Activada · 12 px</option></select>
+   <label class="check-row"><input type="checkbox" id="highlight-outer" disabled><span>Resaltar bordes exteriores en rosa</span></label>
+   <label for="live-outer-width">Grosor en vivo <span id="live-outer-value">—</span></label><input type="range" id="live-outer-width" min="1" max="12" step="0.5" value="5" disabled><p id="outer-hint" class="ink-hint">Activa la detección y genera las capas para ajustar y resaltar los bordes.</p>
+   <label for="min-path-length">Eliminar trazos cortos <span id="min-path-value">Desactivado</span></label><input type="range" id="min-path-length" min="0" max="50" step="1" value="0"><p class="ink-hint">Experimental: elimina trazos más cortos que este valor. Puede borrar detalles importantes; vuelve a generar y revisa el resultado.</p>
+   <label for="stroke-order">Orden de dibujo</label><select id="stroke-order"><option value="proximity">Proximidad</option><option value="width">Grosor: de grueso a fino</option><option value="standing">Personaje de pie · experimental</option></select><p class="ink-hint">Por grosor dibuja primero los recorridos principales, de gruesos a finos, y después los detalles cortos. Personaje de pie usa zonas verticales; no reconoce partes del cuerpo.</p>
+   </div>
+  </div>
+  <div class="setting-section color-section" id="settings-color" role="tabpanel" aria-labelledby="settings-tab-color" hidden><div class="section-title"><div class="setting-icon color-setting">◒</div><div><strong>Color</strong><span>Capa independiente</span></div><span class="enabled-tag">INCLUIDO</span></div><label for="color-format">Formato de color</label><select id="color-format"><option value="png">PNG transparente</option><option value="svg">SVG vectorial</option><option value="both">PNG y SVG</option></select><label class="check-row"><input type="checkbox" id="color-fill-under-ink" checked><span>Rellenar bajo los trazos</span></label><label class="check-row"><input type="checkbox" id="color-smooth"><span>Suavizar variaciones de color</span></label><p>Opciones experimentales: pueden reconstruir detalles de forma aproximada. Compara el resultado con el original.</p><p>Se intentará aislar el personaje y eliminar el fondo. El PNG conserva el tamaño y origen del dibujo; la alineación al importar depende de la aplicación. El SVG utiliza una paleta reducida.</p><div class="color-downloads"><strong>Descargar resultado editado</strong><p>Analiza los grupos para preparar el color simplificado y ajustar su margen.</p><p id="color-download-status" role="status" aria-live="polite">Genera las capas para preparar las descargas.</p><button type="button" id="download-edited-zip" disabled>Exportar resultado editado · ZIP</button><p>Incluye trazos, color simplificado en SVG y PNG, y sombras si existen.</p><button type="button" id="download-edited-svg" disabled>Descargar SVG simplificado</button><button type="button" id="download-edited-png" disabled>Descargar PNG simplificado</button><button type="button" id="download-original-png" disabled>Descargar PNG original</button><p>Para el PNG original, elige PNG o ambos al generar. «Exportar capas originales» conserva las capas generadas sin los cambios de color.</p></div><div class="color-downloads"><strong>Pintado por capas · Experimental</strong><p>Descarga las líneas y el color por separado, con guías invisibles para VideoScribe. El color respeta un margen de protección mínimo de 2 px alrededor de la tinta; los detalles muy finos pueden desaparecer. Usa la paleta editada si cambiaste colores; de lo contrario, conserva el color original.</p><label for="paint-brush-width">Tamaño de pincel (px)</label><select id="paint-brush-width"><option value="12">12 px</option><option value="24">24 px</option><option value="48" selected>48 px</option><option value="64">64 px</option><option value="96">96 px</option></select><button type="button" id="download-paint-package" disabled>Exportar pintado por capas · ZIP</button><p id="paint-export-status" role="status" aria-live="polite">Genera las capas para preparar esta exportación.</p></div></div>
+  <div class="setting-section shadow-section" id="settings-shadows" role="tabpanel" aria-labelledby="settings-tab-shadows" hidden><div class="section-title"><div class="setting-icon shadow-setting">▨</div><div><strong>Sombras</strong><span>Añade profundidad</span></div><label class="switch"><input type="checkbox" id="shadows"><span></span><b class="sr-only">Generar sombras</b></label></div><div id="shadow-options" class="hidden"><label for="strength">Intensidad <span id="strength-value">65%</span></label><input type="range" id="strength" min="0" max="100" value="65"><div class="range-labels"><span>Suave</span><span>Intensa</span></div><label for="spacing">Separación <span id="spacing-value">6 px</span></label><input type="range" id="spacing" min="2" max="20" value="6"><div class="range-labels"><span>Más densa</span><span>Más ligera</span></div></div></div>
+  </div>
+  <div class="settings-bottom"><button class="button primary" id="generate"><svg><use href="#i-magic"/></svg><span>Generar capas</span></button><p>El procesamiento se realiza localmente.</p></div>
+  </div>
+  <nav id="right-panel-mini" class="side-mini" aria-label="Configuración contraída" hidden><button type="button" data-expand-settings="strokes" title="Trazos" aria-label="Trazos"><svg><use href="#i-sliders"/></svg></button><button type="button" data-expand-settings="color" title="Color" aria-label="Color"><span aria-hidden="true">◒</span></button><button type="button" data-expand-settings="shadows" title="Sombras" aria-label="Sombras"><span aria-hidden="true">▨</span></button><button type="button" id="mini-generate" title="Generar capas" aria-label="Generar capas"><svg><use href="#i-magic"/></svg></button><button type="button" id="mini-cancel" title="Cancelar generación" aria-label="Cancelar generación" hidden>×</button><span id="mini-processing" class="mini-processing" role="status" hidden>Generando</span></nav>
+ </aside>
+</main>
+<input type="file" id="file-input" accept="image/png,image/jpeg" hidden>
+<input type="file" id="project-input" accept=".trazo,application/json" hidden>
+<dialog id="processing-dialog" class="processing-dialog" aria-labelledby="processing-title" aria-describedby="processing-description">
+ <div class="processing-spinner" aria-hidden="true"></div>
+ <h2 id="processing-title">Generando tus capas</h2>
+ <p id="processing-description">Estamos preparando tu dibujo. Esto puede tardar unos instantes.</p>
+ <p id="processing-stage" class="processing-stage" role="status" aria-live="polite">Preparando imagen</p>
+ <button class="button ghost" id="cancel-generation" type="button">Cancelar generación</button>
+</dialog>
+<dialog id="animation-export-dialog" class="animation-export-dialog" aria-labelledby="animation-export-title">
+ <h2 id="animation-export-title">Exportar animación</h2>
+ <p>Vista previa sobre fondo blanco. El GIF termina con el color editado si analizaste los grupos; en caso contrario, usa el color original. El MP4 muestra solo los trazos.</p>
+ <label for="animation-format">Formato</label><select id="animation-format"><option value="gif">GIF</option><option value="mp4">MP4</option></select>
+ <p id="mp4-unavailable" class="ink-hint" hidden>Este navegador no permite exportar MP4. Prueba otro navegador o utiliza GIF.</p>
+ <label for="animation-duration">Duración</label><select id="animation-duration"><option value="6">6 segundos</option><option value="12" selected>12 segundos</option><option value="20">20 segundos</option></select>
+ <label for="animation-resolution">Resolución máxima</label><select id="animation-resolution"><option value="320">320 px</option><option value="480" selected>480 px</option><option value="640">640 px</option></select>
+ <label class="check-row"><input id="animation-export-hand" type="checkbox" checked><span>Incluir mano</span></label>
+ <p id="animation-export-status" role="status" aria-live="polite"></p>
+ <progress id="animation-export-progress" aria-label="Progreso de exportación de la animación" max="100" value="0" hidden></progress>
+ <div class="animation-export-actions"><button class="button ghost" id="animation-export-cancel" type="button">Cancelar</button><button class="button export" id="animation-export-start" type="button">Exportar</button></div>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/static/stroke-presets.js?v=1" defer></script>
+<script src="/static/workspace-layout.js?v=1" defer></script>
+<script src="/static/color-regions.js?v=1" defer></script>
+<script src="/static/color-editor-core.js?v=1" defer></script>
+<script src="/static/editor-document.js?v=rc4" defer></script>
+<script src="/static/document-actions.js?v=ts077" defer></script>
+<script src="/static/project-format.js?v=ts094d" defer></script>
+<script src="/herramientas/trazos-deterministas/src/canonical.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/project.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/inversions.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/integrity.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/inspector.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/render.js?v=gd1" defer></script>
+<script src="/herramientas/trazos-deterministas/src/capture.js?v=rc3" defer></script>
+<script src="/herramientas/trazos-deterministas/src/diagnostics.js?v=gd1" defer></script>
+<script src="/herramientas/trazos-deterministas/src/diagnostic-panel.js?v=gd1" defer></script>
+<script src="/herramientas/trazos-deterministas/src/deletion.js?v=sm1" defer></script>
+<script src="/herramientas/trazos-deterministas/src/merge.js?v=pm2" defer></script>
+<script src="/herramientas/trazos-deterministas/src/index.js?v=sm1" defer></script>
+<script src="/static/request-id.js?v=lan2" defer></script>
+<script src="/herramientas/trazos-deterministas/src/deletion-panel.js?v=lan2" defer></script>
+<script src="/herramientas/trazos-deterministas/src/merge-panel.js?v=pm2" defer></script>
+<script src="/static/stroke-inspector.js?v=tools-card1" defer></script>
+<script src="/static/structured-organization.js?v=lan2" defer></script>
+<script src="/static/structured-compaction.js?v=ts003-ux5" defer></script>
+<script src="/static/compaction-reference-coherence.js?v=ts079" defer></script>
+<script src="/static/stroke-selection.js?v=1" defer></script>
+<script src="/static/stroke-lasso.js?v=1" defer></script>
+<script src="/static/stroke-workspace.js?v=ts075-audit1" defer></script>
+<script src="/static/mask-raster.js?v=2" defer></script>
+<script src="/static/audiovisual-defaults.js?v=1" defer></script>
+<script src="/static/app.js?v=ts094d" defer></script>
+<script src="/static/animation-timeline.js?v=ts094d" defer></script>
+<script src="/static/hand-assets.js?v=ts094d" defer></script>
+<script src="/static/hand-motion.js?v=ts094d" defer></script>
+<script src="/static/animation-renderer.js?v=ts094d" defer></script>
+<script src="/static/animation-preview.js?v=ts094d" defer></script>
+<script src="/static/animation-player.js?v=ts094d" defer></script>
+<script src="/static/flat-color-state.js?v=20261201-auto-apply" defer></script>
+<script src="/static/flat-color-workspace.js?v=20261201-auto-apply" defer></script>
+<script src="/static/studio-editor.js?v=ts094d" defer></script>
+<script src="/static/studio-curtain.js?v=ts075-unified1" defer></script>
+<script src="/static/compaction-ui.js?v=ts075-consolidated1" defer></script>
+<script src="/static/animation-export.js?v=ts094d" defer></script>
+<script src="/static/professional-png.js?v=1" defer></script>
+<script src="/static/animation-frames.js?v=ts094d" defer></script>
+<script src="/static/professional-video.js?v=ts094d" defer></script>
+<script src="/static/studio-workflow.js?v=ts075-gif-color1" defer></script>
+</body></html>

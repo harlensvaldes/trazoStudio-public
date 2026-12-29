@@ -1,0 +1,5 @@
+.ts-curtain-divider{position:absolute;top:0;bottom:0;width:28px;transform:translateX(-50%);cursor:ew-resize;touch-action:none;outline:none}
+.ts-curtain-divider::before{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 1.5px);width:3px;background:var(--ui-accent);box-shadow:-1px 0 var(--ui-panel),1px 0 var(--ui-panel)}
+.ts-curtain-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:44px;height:48px;border:2px solid var(--ui-on-accent);border-radius:14px;background:var(--ui-accent);color:var(--ui-on-accent);font-size:20px;font-weight:700;letter-spacing:1px;box-shadow:0 0 0 3px var(--ui-panel),0 4px 14px #0006;user-select:none}
+.ts-curtain-divider:hover .ts-curtain-handle,.ts-curtain-divider:active .ts-curtain-handle{background:var(--ui-accent-hover)}
+.ts-curtain-divider:focus-visible .ts-curtain-handle{outline:3px solid var(--ui-accent);outline-offset:3px}

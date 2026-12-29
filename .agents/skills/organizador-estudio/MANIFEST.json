@@ -1,0 +1,98 @@
+{
+  "name": "organizador-estudio",
+  "version": "2.1.0",
+  "release": "TS-ILLUSTRATION-SKILLS-STABLE-001",
+  "status": "stable operational contract; per-assignment validation required",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 9,
+      "sha256": "8b9c3028d6467ff3be7c793141927841d70f47f52d0590677438f488ca154992"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 348,
+      "sha256": "6fafa1777b7ed6bb8d2f4055291243d8e02d3edc1be237b6dc59d4480b128ea5"
+    },
+    {
+      "path": "dependencies.json",
+      "bytes": 1250,
+      "sha256": "575cea9d6413d88f305bf4e340033116b1e5907621de1d481022857fa174f69c"
+    },
+    {
+      "path": "INSTALLATION.md",
+      "bytes": 2713,
+      "sha256": "86744e9505f90801711a3740e5e06249d77f54f00da7d4ae27cbbe48ab1a558a"
+    },
+    {
+      "path": "INVENTORY.txt",
+      "bytes": 558,
+      "sha256": "03a2826e7a9fe3a39fbd725d5553fc865d9035d8909c31c149c488a8e06d8c61"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1092,
+      "sha256": "4a81cd1f7a54c212dc00909652ae775d610da95753ff94b4a999ec821ec32ef2"
+    },
+    {
+      "path": "LIMITATIONS.md",
+      "bytes": 2392,
+      "sha256": "df183e726633e42915f25829fde610f5642c6c407111dd972dbaa6fbbeb8c6aa"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1153,
+      "sha256": "c9c8b88314a98ff1831fe4419c70003a0666f132b7394e19fb3dae4db390d5e2"
+    },
+    {
+      "path": "references/contrato.md",
+      "bytes": 2381,
+      "sha256": "3bc42b6360ea921a2f22e94c57443482738c7ea5fc17a00e8e4525a121b456ce"
+    },
+    {
+      "path": "references/contrato.schema.json",
+      "bytes": 3681,
+      "sha256": "e897d936294b7be6f6fdab86d39acb605d93329e0deb92e7514decfdcec72770"
+    },
+    {
+      "path": "references/example.json",
+      "bytes": 700,
+      "sha256": "0e8005275238f89d8bacf2e6bba22963e099d15d500e09becdd2f41c0cf4d6c5"
+    },
+    {
+      "path": "references/exportacion.md",
+      "bytes": 2450,
+      "sha256": "c0559e9814d2a69f0f25ca2a443ff769d4f8065113a8e7f179235d5b9228f2b8"
+    },
+    {
+      "path": "references/herramientas.md",
+      "bytes": 8869,
+      "sha256": "046be4fe635c8c8ca5bbc232781395169aa82a8b23b78256acf8b3085c2e2d9b"
+    },
+    {
+      "path": "references/heuristica-orden.md",
+      "bytes": 5025,
+      "sha256": "1acc3946547222349f707b15b448d2befd3b58c4cf42f0e1d6f7d1c8765301b6"
+    },
+    {
+      "path": "references/lote-ejemplo.json",
+      "bytes": 1623,
+      "sha256": "4512190121e5f9e7ec8fd7b19f7b1e4fcafcd4293d90ba965919174b3c983052"
+    },
+    {
+      "path": "references/operacion-studio.md",
+      "bytes": 7895,
+      "sha256": "a37faa3336f2518455b320978dd42c8c2207f35fe438d735ab88b521767cb4f0"
+    },
+    {
+      "path": "references/organizacion-jerarquica.md",
+      "bytes": 5441,
+      "sha256": "f215e8317d5491f223d7edaa56ca052960cf7e4d9784df89c065d74eb6f77f40"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 10933,
+      "sha256": "ecd7f69a40e2a5587c63afd6da8ec0df7f5b718d8c260c1c7412acf191b900ba"
+    }
+  ]
+}

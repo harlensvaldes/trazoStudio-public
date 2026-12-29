@@ -1,0 +1,7 @@
+# Instalación · optimizacion-geometrica 0.2.1
+
+Comprobar el SHA externo del ZIP, extraer en destino nuevo y verificar MANIFEST/INVENTORY/SHA256SUMS. Instalar la carpeta completa bajo `.agents/skills/optimizacion-geometrica/` en el proyecto; no reemplazar los tres skills estables ni sus paquetes. Esta revisión distribuye solo el skill; los paquetes históricos del agente y otros skills permanecen intactos. Conservar versiones anteriores.
+
+Una única instalación externa del toolkit y Studio debe cumplir `dependencies.json` y `runtime-sources.json`. Comprobar el pin de EditorDocument, identidad/contrato y fuentes LF actuales; después descubrir `StudioEditor.organization` y `StudioEditor.compaction` en la página real. Verificar que la fachada anuncie `calculate`, `listStates`, `getState`, `renderCurtain`, `selectState` y `applySelectedState`. No cambiar locks ni reconstruir ZIP históricos. La identidad base rc.4/rc.2 no demuestra que estén instalados diagnóstico, eliminación/fusiones, compactación o la corrección de persistencia.
+
+El paquete no contiene módulos geométricos, servidor, cliente MCP, credenciales ni modelos. Sin herramientas/visión accesibles, limitarse al alcance acreditable. La experiencia real del pulpo relojero respalda la política iterativa de compactación, pero no acredita calidad artística universal; el límite de 30 segundos pertenece únicamente al acabado opcional de microtrazos.

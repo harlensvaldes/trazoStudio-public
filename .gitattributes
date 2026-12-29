@@ -1,0 +1,59 @@
+# Normalize source files while preserving generated evidence byte for byte.
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.svg -text
+examples/** -text
+tests/fixtures/** -text
+.superpowers/** -text
+experiments/evidence-studio-editor/** -text
+experiments/tests-magenta/** -text
+output/imagegen/** -text
+outputs/** -text
+docs/assets/tutorial-trazos/** -text
+Diseno-landing/** -text
+experiments/evidence-handoff/** -text
+experiments/boceto-a-color/evidence-flat-v1/** -text
+output/baselines/** -text
+output/validation/** -text
+output/releases/** -text
+output/audits/** -text
+output/design/** -text
+output/implementation/** -text
+output/svg/** -text
+.codex/** -text
+agents/organizador-trazos/** -text
+.agents/skills/formatos-boceto/** -text
+.agents/skills/trazostudio-magenta/** -text
+.agents/skills/validacion-boceto/** -text
+output/validation/TS-DB-MAGENTA-FACTORIAL-PILOT-001/MAGENTA-FACTORIAL-PILOT-001.zip filter=lfs diff=lfs merge=lfs -text
+
+# Preserve candidate contracts, dependency hashes and experimental evidence byte for byte.
+.agents/skills/composicion-prompt-imagen/** -text
+.agents/skills/estilos-ilustracion/catalogo.json -text
+.agents/skills/estilos-ilustracion/SKILL.md -text
+.agents/skills/estilos-coloreado/** -text
+agents/dibujante-bocetos/** -text
+docs/dibujante-bocetos/** -text
+docs/detector-magenta-v2.md -text
+LICENSE -text
+output/candidates/** -text
+output/experiments/** -text
+.agents/skills/optimizacion-geometrica/** -text
+
+# Preserve published organization contracts and production evidence byte for byte.
+.agents/skills/organizador-estudio/** -text
+output/productions/** -text
+.work/produccion-cinco-oficios-20261204/** -text
+
+# Keep distribution inputs and captured inventories stable across checkouts.
+.dockerignore text eol=lf
+deploy/portainer/Dockerfile text eol=lf
+deploy/distribution/*.lock text eol=lf
+deploy/distribution/*.cmd text eol=lf
+docs/closures/TS-093-STABLE-DISTRIBUTION/** -text
+# Preserve CRLF in the two byte-verified inventory exports.
+docs/closures/TS-093-STABLE-DISTRIBUTION/canvas.json whitespace=cr-at-eol
+docs/closures/TS-093-STABLE-DISTRIBUTION/pypi.json whitespace=cr-at-eol

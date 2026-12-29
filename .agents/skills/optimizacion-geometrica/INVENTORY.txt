@@ -1,0 +1,12 @@
+        8  .gitattributes
+      369  agents/openai.yaml
+     2276  dependencies.json
+     1440  INSTALLATION.md
+     1092  LICENSE
+     2097  LIMITATIONS.md
+      801  README.md
+     8459  references/compactacion-adaptativa.md
+     5231  references/integracion.md
+     4629  references/operaciones.md
+    12347  runtime-sources.json
+    10429  SKILL.md

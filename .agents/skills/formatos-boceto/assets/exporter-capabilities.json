@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.1",
+  "exporter_revision": {
+    "repository": "harlensvaldes/trazoStudio",
+    "git_commit": "c6830ea2f93130c28704fd9ddb795185373a3554",
+    "git_blob_ids": {
+      "studio/static/animation-export.js": "8cca23a66b130f51730e87e2aa47d5277d54eb8e",
+      "studio/animation.py": "222c09a0a3a745da8f9d21a784a4f2e57f85fae0",
+      "studio/static/index.html": "c11b72d0532ca373c63ac01b4cf89555a7be9d4a",
+      "studio/app.py": "8e27f696160a733ef0d2b5fa377040c2fd5095b8",
+      "studio/professional_video.py": "51459f089e39d83fa55fba9a50f384ea492da97e",
+      "studio/headless/production_api.py": "4336801e9f1ce7eb2348db174cf62b499d702bb9",
+      "studio/headless/visual_api.py": "d36a0434b4fc6e887d83607a0df798c4f8db7538",
+      "studio/headless/visual_runtime.cjs": "d0b91e1409f9572f9841f8f6a82c4dbb30ea54b8",
+      "studio/headless/static_export.cjs": "061e0152240c5362e6efc50650e86d5cfe527d18",
+      "studio/static/professional-video.js": "490aaa7dfda82bf7821f5b33b16025a947128e4b",
+      "studio/static/animation-timeline.js": "a5b08ad5fa4855fddc3626f58f759985bbb8da16"
+    },
+    "rule": "These capabilities are valid only for this revision. If `git hash-object` of any listed file differs, re-inspect the exporter before relying on this file."
+  },
+  "source": "ILLUSTRATION. Discovery H5, export options, OpenAPI VideoSettings, ExportRequest and CompositionOptions, AnimationTimeline and Studio controls. TS-092 validated MP4 1536x1024 at 30 fps and composition PNG.",
+  "verified_on": "2026-12-14",
+  "note": "Publication targets only. Inspect the active Studio exporter or discover Headless options and run exact preflight. Availability, current layers and output require runtime verification.",
+  "formats": {
+    "mp4": {
+      "status": "implemented",
+      "engine": "studio.professional_video",
+      "codec": "libx264",
+      "pixel_format": "yuv420p",
+      "crf": [
+        0,
+        51
+      ],
+      "max_side_px": 4096,
+      "max_pixels": 16777216,
+      "even_dimensions": true,
+      "fps": {
+        "supported": [
+          24,
+          25,
+          30,
+          60
+        ]
+      },
+      "animation_range_s": [
+        1,
+        3600
+      ],
+      "max_frames": 108000,
+      "content": "Professional ordered drawing, optional hand and color. The configured animation includes color reveal. Intro and hold add time.",
+      "audio": false,
+      "requires": "FFmpeg, ffprobe and libx264, valid project and exact export preflight"
+    },
+    "gif": {
+      "status": "implemented",
+      "engine": "studio.animation.encode_gif",
+      "max_side_px": 640,
+      "max_side_options_px": [
+        320,
+        640
+      ],
+      "duration_range_s": [
+        2,
+        20
+      ],
+      "fps": {
+        "fixed": 10
+      },
+      "resolution_policy": "preview",
+      "max_frames": 200,
+      "upscales_source": false,
+      "content": "Headless review animation. Even output constrained by source dimensions."
+    },
+    "svg": {
+      "status": "implemented",
+      "resolution_policy": "vector",
+      "engine": "Server-side vector export of the stroke layer (resolution independent)",
+      "content": "stroke geometry with order, direction, width and canvas of the project",
+      "evidence": "Headless strokes_svg and Studio vector download. Color SVG is a distinct layer."
+    },
+    "png": {
+      "status": "implemented",
+      "engine": "composition_png",
+      "resolution_policy": "composition",
+      "max_side_px": 4096,
+      "max_pixels": 16777216,
+      "layers": [
+        "ink",
+        "color",
+        "shadows"
+      ],
+      "backgrounds": [
+        "transparent",
+        "white",
+        "#RRGGBB"
+      ],
+      "content": "Composition with available layers. Separate layer downloads use working dimensions."
+    }
+  },
+  "working_sketch": {
+    "max_upload_bytes": 12582912,
+    "evidence": "studio/app.py MAX_UPLOAD_BYTES = 12 * 1024 * 1024"
+  },
+  "future_targets": [
+    "Exporter that reads a publication preset or contract directly",
+    "Standalone JPG publication images"
+  ],
+  "not_exportable_known": [
+    "jpg",
+    "jpeg",
+    "webp",
+    "webm",
+    "mov",
+    "pdf",
+    "pptx",
+    "bmp",
+    "tiff"
+  ],
+  "studio_preview": {
+    "scope": "Classic animation dialog only. Do not apply to professional delivery.",
+    "max_side_options_px": [
+      320,
+      480,
+      640
+    ],
+    "duration_options_s": [
+      6,
+      12,
+      20
+    ],
+    "mp4": "Browser MediaRecorder where supported",
+    "gif": "10 fps"
+  }
+}

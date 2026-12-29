@@ -1,0 +1,82 @@
+{
+  "name": "optimizacion-geometrica",
+  "version": "0.2.1",
+  "release": "TS-ILLUSTRATION-COMPACTION-PIN-RECONCILIATION-001",
+  "status": "stable operational contract; per-assignment validation required",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 369,
+      "sha256": "8444dee900e269f2ca3f225ea3a3cd10cd23b2bcec2dcfa544560e3116387493"
+    },
+    {
+      "path": "dependencies.json",
+      "bytes": 2276,
+      "sha256": "f6d03793a2a1b2b09b2e7e7cc77bea3b964952c29a092b97b75f175e3ff041c7"
+    },
+    {
+      "path": "INSTALLATION.md",
+      "bytes": 1440,
+      "sha256": "23da6abab7c58f7775470817e756b3569a38fe9bfab72cbd468d73f1195e6b77"
+    },
+    {
+      "path": "INVENTORY.txt",
+      "bytes": 353,
+      "sha256": "5381abbebd26d604d51daac78b5385a6163e704c73993ded354a5adbf31210e5"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1092,
+      "sha256": "4a81cd1f7a54c212dc00909652ae775d610da95753ff94b4a999ec821ec32ef2"
+    },
+    {
+      "path": "LIMITATIONS.md",
+      "bytes": 2097,
+      "sha256": "2b390a1c2ff24a74c089eca286db3964f536ee17039af495e92099074b2a1506"
+    },
+    {
+      "path": "README.md",
+      "bytes": 801,
+      "sha256": "a92f00341d0440074ea6d31a22638bdb77e1bd86e1076d8d6932efc76abbe46e"
+    },
+    {
+      "path": "references/compactacion-adaptativa.md",
+      "bytes": 8459,
+      "sha256": "a18ba739372b2f6ab7bd52ab1ae90d1ac947ee44fc9204ad948a69fec37cfae1"
+    },
+    {
+      "path": "references/integracion.md",
+      "bytes": 5231,
+      "sha256": "bfa50f364900326b404dadc9b57d1d7058d5a77f75ad1e0c613975aa6a5d3ed9"
+    },
+    {
+      "path": "references/operaciones.md",
+      "bytes": 4629,
+      "sha256": "30c220ba9d32d6f1a9016fac9d0ab6ae0bc8fb7721c3dc0e27684af2d43dcd4e"
+    },
+    {
+      "path": "runtime-sources.json",
+      "bytes": 13065,
+      "sha256": "c5bcec4625cc3fdbed65d9bd5f4556766e2db9b7d7803c119e3e42282faad80c"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 10429,
+      "sha256": "64e286446e94aa33090f3ab17d53ccedf3ef35515c6de3f5477d8076bd20ef16"
+    }
+  ],
+  "reconciliation": {
+    "task": "TS-091 focused organizer pin reconciliation",
+    "base": "3685885c140ca00c450878850b240a22b81e157e",
+    "authority": "Owner focused mandate sections 5-6; validated existing runtime only",
+    "publication": "NOT_PUBLISHED",
+    "promotion": "NONE; operational skill 0.2.1 and agent 1.2.0-rc.6 unchanged",
+    "priorSnapshot": "TS-003-TS-074-PROGRESSIVE-COMPACTION-SKILL-001",
+    "scope": "Candidate metadata overlay; historical release archives and manifests remain immutable"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "path": "studio/static/editor-document.js",
+  "sha256Lf": "fb490ce214052d3dc700c4dd114da8ece72e808f96c229904565697beccff59d",
+  "bytesLf": 15101,
+  "note": "rc.4 adds strict full permute; grammar, validation, reversal and pruneEmpty unchanged. Deterministic contract 1 compatible. rc.1-rc.3 packages preserved."
+}

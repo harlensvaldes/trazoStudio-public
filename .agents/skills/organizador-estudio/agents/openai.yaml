@@ -1,0 +1,4 @@
+interface:
+  display_name: "Organizador de Estudio"
+  short_description: "Organiza trazos de lo general a lo particular"
+  default_prompt: "Usa $organizador-estudio para organizar este trazado de lo general a lo particular, adaptar la profundidad a sus elementos y conservar recorridos con validación documental, artística y temporal separadas."

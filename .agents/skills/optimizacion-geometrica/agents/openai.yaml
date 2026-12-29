@@ -1,0 +1,4 @@
+interface:
+  display_name: "Optimización geométrica · compactación y microtrazos"
+  short_description: "Compactación adaptativa obligatoria en arte IA y acabado opcional"
+  default_prompt: "Usa $optimizacion-geometrica para calcular alternativas de compactación, compararlas visualmente y aplicar el estado elegido; revisa microtrazos solo cuando aporten valor."

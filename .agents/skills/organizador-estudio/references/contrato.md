@@ -1,0 +1,11 @@
+# Contrato de organización · 1
+
+En la versión estable 2.1.0 la planificación jerárquica se resume en `decisions` o en la nota natural: elementos, estructuras con IDs observados, dependencias, orden local y transiciones. No añade campos ni cambia la forma del contrato 1; `skillVersion` identifica esta versión. La jerarquía no se serializa en EditorDocument ni en `.trazo`.
+
+Entrada: D0 trazable (huella canónica, fuente activo/offline y archivo preservado), encargo natural, referencia visual, observaciones con IDs y capacidades reales descubiertas de Studio. No se requiere otro skill; las observaciones pueden obtenerse por este operador con el módulo compartido. La huella solo acredita ese documento y no la calidad de las observaciones.
+
+Salida estructurada: [contrato.schema.json](contrato.schema.json). `phase` distingue **plan** de **aplicado**; un plan no demuestra edición. `intent` y `decisions` explican únicamente elecciones relevantes, con IDs y evidencia. `operations` enumera acciones observadas y su evidencia; no es una lista ejecutable ni una API. Los IDs de zonas/grupos y de trazos se distinguen en la evidencia de cada acción. `d0`/`df` son referencias del documento; `orderStale` es el estado final observado, no una calificación artística; `inversionsArtifact` referencia el registro del módulo o es null si no hubo inversiones.
+
+Para una limpieza sin cambio no inventes una operación aplicada. Para un plan sin modificaciones usa Df=D0, operaciones vacías y `phase: plan`. Si faltan capacidades o algo queda sin verificar, expresa las limitaciones sin simular aplicación. El contrato permite intercambio conciso; no modifica el esquema .trazo ni implementa transformaciones. Cada transición real se valida con la dependencia compartida, no con este esquema de salida. [Ejemplo de plan](example.json), sin operaciones ejecutadas ni una narrativa evaluada.
+
+Conservar peticiones y recibos originales como artefactos separados y enlazarlos desde la evidencia de acciones o la nota de entrega. No convertir este intercambio profesional en requestSchema: el lote ejecutable usa exclusivamente discovery, con `type`, tokens y requestId. Mantener el registro compacto de llamadas, simulaciones, commits, operationsApplied, UI, decisiones, correcciones, auxiliares y fricciones junto al informe; cantidades no medidas se declaran como tales.

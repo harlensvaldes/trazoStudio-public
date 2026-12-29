@@ -1,0 +1,98 @@
+from pathlib import Path
+import base64,hashlib,io,time,os,subprocess,json
+from PIL import Image,ImageChops
+from sys import executable
+import socket,urllib.request,urllib.error,contextlib
+class Reply:
+ def __init__(self,status,headers,payload):self.status_code=status;self.headers=headers;self.content=payload;self.text=payload[:900].decode('utf8','replace')
+ def json(self):return json.loads(self.content)
+class Client:
+ def __init__(self,port):self.base=f'http://127.0.0.1:{port}';self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+ def request(self,m,p,json=None):
+  import json as j
+  req=urllib.request.Request(self.base+p,data=j.dumps(json).encode() if json is not None else None,headers={'Content-Type':'application/json'},method=m)
+  try:
+   with self.opener.open(req,timeout=120) as a:return Reply(a.status,a.headers,a.read())
+  except urllib.error.HTTPError as e:return Reply(e.code,e.headers,e.read())
+@contextlib.contextmanager
+def live():
+ with socket.socket() as sock:
+  sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+ proc=subprocess.Popen([executable,'-m','uvicorn','studio.app:app','--host','127.0.0.1','--port',str(port)],creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+ try:
+  c=Client(port)
+  deadline=time.monotonic()+35
+  while True:
+   try:
+    if c.request('GET','/api/product').status_code==200:break
+   except OSError:pass
+   if proc.poll() is not None or time.monotonic()>deadline:raise RuntimeError('service unavailable')
+   time.sleep(.5)
+  yield c
+ finally:
+  proc.terminate();proc.wait(timeout=15)
+root=Path.cwd()
+def ident(obj):
+    return {k:obj[k] for k in ('document_id','revision','fingerprint')}
+with live() as c:
+ def call(m,p,data=None,raw=False):
+    r=c.request(m,p,json=data) if data is not None else c.request(m,p)
+    if r.status_code>=400:raise RuntimeError(m,p,r.status_code,r.text[:900])
+    return r if raw else r.json()
+ assert call('GET','/',raw=True).status_code==200
+ print('Studio HTML, product and discovery',call('GET','/api/product'),call('GET','/api/headless/discovery')['links']['catalog'])
+ p=root/'examples/public/cactus.png'
+ assert call('GET','/api/demo',raw=True).content==p.read_bytes()
+ sess='/api/headless/sessions/'+call('POST','/api/headless/sessions',{})['session_id']
+ try:
+    doc=call('POST',sess+'/projects/create-source',{'source':{'name':'cactus.png','type':'image/png','data':base64.b64encode(p.read_bytes()).decode()}})['document']
+    print('Created source project')
+    sim=call('POST',sess+'/mask/simulations',{'expected':ident(doc),'configuration':{'ink_mode':'neutral','threshold':90}})
+    print('mask pixels',sim['simulation']['diagnostics']['ink_pixels'])
+    sid=sim.get('simulation_id') or sim.get('simulationId') or sim.get('simulation',{}).get('id') or sim.get('simulation',{}).get('simulationId')
+    assert sid,sid
+    mask=call('GET',sess+'/mask/visual/'+sid,raw=True)
+    assert Image.open(io.BytesIO(mask.content)).size==(800,600)
+    applied=call('POST',sess+'/mask/apply',{'expected':ident(doc),'simulation_id':sid,'request_id':'public-mask-1'})
+    generated=call('POST',sess+'/mask/generate',{'expected':ident(applied['identity']),'simulation_id':sid,'request_id':'public-extract-1'})
+    print('Generated editable strokes')
+    expected=ident(generated['identity'])
+    saved=call('GET',sess+'/project')
+    project=saved.get('project',saved)
+    print('saved project keys',list(project.keys()))
+    # Both motion modes and the four fresh resources must render actual images.
+    opt=call('GET','/api/headless/visual/options')
+    print('pointer options',opt['hand_asset'])
+    hashes=[]
+    for mode in ('CLASSIC','NATURAL-LITE'):
+      for asset in ('A','B','C','D'):
+        args={'expected':expected,'profile':'playback','drawing_duration_ms':2000,'width':320,'height':240,'hand':True,'hand_asset':asset,'hand_motion':mode,'time_ms':1400}
+        a=call('POST',sess+'/visual/frame',args,raw=True)
+        im=Image.open(io.BytesIO(a.content));assert im.size==(320,240)
+        b=call('POST',sess+'/visual/frame',args,raw=True)
+        assert ImageChops.difference(im.convert('RGBA'),Image.open(io.BytesIO(b.content)).convert('RGBA')).getbbox(alpha_only=False) is None
+        print('frame',mode,asset,a.headers.get('x-visual-hand-sha256'),hashlib.sha256(a.content).hexdigest()[:12])
+        hashes.append(hashlib.sha256(a.content).hexdigest())
+    print('unique frame images',len(set(hashes)))
+    sess2='/api/headless/sessions/'+call('POST','/api/headless/sessions',{})['session_id']
+    try: reopened=call('POST',sess2+'/projects/open',{'project':project});assert reopened['document']['fingerprint']==expected['fingerprint'];print('Reopened identical document')
+    finally:call('DELETE',sess2)
+    for fmt in ('gif','mp4'):
+      opts={'gif_seconds':3,'gif_resolution':320,'gif_hand':True} if fmt=='gif' else {'video':{'width':320,'height':240,'fps':24,'duration':2,'hand':True,'intro_enabled':False,'color_duration_ms':500,'final_hold_ms':500}}
+      job=call('POST',sess+'/exports',{'expected':expected,'request_id':'public-'+fmt,'format':fmt,'hand_asset':'B','hand_motion':'NATURAL-LITE',**opts})
+      route=sess+'/jobs/'+job['job_id']
+      deadline=time.monotonic()+120
+      while job['state'] not in ('SUCCEEDED','FAILED','CANCELLED'):
+        if time.monotonic()>deadline:raise TimeoutError(fmt)
+        time.sleep(.25);job=call('GET',route)
+      assert job['state']=='SUCCEEDED',job
+      manifest=call('GET',route+'/result')
+      payload=call('GET',route+'/download',raw=True).content
+      assert hashlib.sha256(payload).hexdigest()==manifest['sha256']
+      if fmt=='gif':
+        im=Image.open(io.BytesIO(payload));print('GIF',im.size,im.n_frames,len(payload))
+      else:
+        probe=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=codec_name,width,height,nb_read_frames','-of','json','-i','pipe:0'],input=payload,capture_output=True,check=True)
+        print('MP4',probe.stdout.decode()); subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=payload,capture_output=True,check=True)
+    print('PUBLIC SMOKE PASS')
+ finally:call('DELETE',sess)

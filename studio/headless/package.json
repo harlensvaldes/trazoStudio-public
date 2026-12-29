@@ -1,0 +1,7 @@
+{
+  "name": "trazostudio-headless-canvas",
+  "private": true,
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}
