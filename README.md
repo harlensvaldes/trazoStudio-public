@@ -2,6 +2,10 @@
 
 **Every great story starts with a stroke.**
 
+![Dragon Barista — an original illustration drawn with TrazoStudio Headless](examples/public/dragon-barista.gif)
+
+*Dragon Barista · Original Advanced Doodle with cel shading · 467 ordered strokes in seven semantic zones · 15-second native Headless GIF, rendered using the public edition with no post-production.*
+
 TrazoStudio is a local illustration-to-whiteboard animation studio for creators and AI operators. It extracts editable centerline strokes from a raster illustration, separates ink and color, and lets you direct precisely what is drawn, when, and in what order. Studio and Headless operate on the same document, timeline and rendering logic.
 
 This independent public source edition is based on the integrated TS-094 runtime (December 2026), with original, reproducible drawing-pointer assets and a new original cactus sample. It is not the historical Windows demo or an installer. Development history, private illustrations, internal work and production evidence are not included.
