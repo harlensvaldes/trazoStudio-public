@@ -7,10 +7,10 @@ class Reply:
  def __init__(self,status,headers,payload):self.status_code=status;self.headers=headers;self.content=payload;self.text=payload[:900].decode('utf8','replace')
  def json(self):return json.loads(self.content)
 class Client:
- def __init__(self,port):self.base=f'http://127.0.0.1:{port}';self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+ def __init__(self,port):self.base=f'http://127.0.0.1:{port}';self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}));self.receipt=None
  def request(self,m,p,json=None):
   import json as j
-  req=urllib.request.Request(self.base+p,data=j.dumps(json).encode() if json is not None else None,headers={'Content-Type':'application/json'},method=m)
+  req=urllib.request.Request(self.base+p,data=j.dumps(json).encode() if json is not None else None,headers={'Content-Type':'application/json',**({'X-Trazo-Contract':self.receipt} if self.receipt else {})},method=m)
   try:
    with self.opener.open(req,timeout=120) as a:return Reply(a.status,a.headers,a.read())
   except urllib.error.HTTPError as e:return Reply(e.code,e.headers,e.read())
@@ -40,6 +40,10 @@ with live() as c:
     if r.status_code>=400:raise RuntimeError(m,p,r.status_code,r.text[:900])
     return r if raw else r.json()
  assert call('GET','/',raw=True).status_code==200
+ assert call('GET','/scene',raw=True).status_code==200
+ assert c.request('POST','/api/headless/sessions',{}).status_code in (428,403)
+ offer=call('GET','/api/headless/discovery/contract'); manifest=offer['manifest']; assert offer['contract_digest']==hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+ ack=call('POST','/api/headless/discovery/contract/ack',{'challenge':offer['challenge'],'contract_digest':offer['contract_digest']});c.receipt=ack['receipt']
  print('Studio HTML, product and discovery',call('GET','/api/product'),call('GET','/api/headless/discovery')['links']['catalog'])
  p=root/'examples/public/cactus.png'
  assert call('GET','/api/demo',raw=True).content==p.read_bytes()
@@ -94,5 +98,29 @@ with live() as c:
       else:
         probe=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=codec_name,width,height,nb_read_frames','-of','json','-i','pipe:0'],input=payload,capture_output=True,check=True)
         print('MP4',probe.stdout.decode()); subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=payload,capture_output=True,check=True)
-    print('PUBLIC SMOKE PASS')
+    # Build Scene only from this run's public cactus Illustration, never private fixtures.
+    prefix='/api/headless/scenes'; payload=json.dumps(project,ensure_ascii=False,separators=(',',':'))
+    asset={**call('POST',prefix+'/asset-preview',{'payload':payload})['resource'],'payload':payload}
+    current=call('POST',prefix+'/create',{'title':'Public Scene smoke','width':320,'height':240})
+    def edit(op):
+        nonlocal_unused=None
+        return call('POST',prefix+'/apply',{'scene':current['scene'],'expected':current['inspection']['fingerprint'],'operation':op})
+    current=edit({'op':'add','asset':asset,'id':'cactus'})
+    current=edit({'op':'update','id':'cactus','changes':{'x':160,'y':120,'scale':.2}})
+    current=edit({'op':'enableStrokeTimeline'})
+    timeline=json.loads(json.dumps(current['scene']['timeline']));timeline['durationFrames']=40;timeline['clips'][0].update(startFrame=0,durationFrames=30)
+    current=edit({'op':'setTimeline','timeline':timeline})
+    current=edit({'op':'setCamera','camera':{'keyframes':[{'id':'start','frameIndex':0,'centerX':.5,'centerY':.5,'zoom':1.0,'easing':'linear'},{'id':'end','frameIndex':39,'centerX':.5,'centerY':.5,'zoom':1.1,'easing':'smooth'}]}})
+    pcm=b'\0'*(40*1600*4);source={'name':'test-silence.wav','digest':hashlib.sha256(pcm).hexdigest(),'format':'pcm-s16le','sampleRate':48000,'channels':2,'sampleCount':40*1600,'payload':base64.b64encode(pcm).decode()}
+    for role,gain in [('voice',800),('music',200)]:
+        current=edit({'op':'setAudioTrack','role':role,'track':{'source':source,'startFrame':0,'trimStartFrame':0,'durationFrames':40,'gainPermille':gain,'muted':False}})
+    scene=current['scene'];fingerprint=current['inspection']['fingerprint'];snap=call('POST',prefix+'/inspect',{'scene':scene});assert snap['fingerprint']==fingerprint
+    frame=call('POST',prefix+'/timeline/frame',{'scene':scene,'frameIndex':39,'profile':'full'});assert frame['fingerprint']==fingerprint and hashlib.sha256(base64.b64decode(frame['data'])).hexdigest()==frame['sha256']
+    body={'scene':scene,'profile':'full','targetWidth':320,'targetHeight':240,'safeChecks':[{'elementId':'cactus','allFrames':True,'marginPercent':5.0,'strict':True}]}
+    pre=call('POST',prefix+'/timeline/preflight',body);assert pre['fingerprint']==fingerprint
+    video=call('POST',prefix+'/timeline/video',body,raw=True)
+    assert video.headers.get('X-Scene-Frames')=='40' and video.headers.get('X-Scene-Audio-Samples')==str(40*1600)
+    assert video.headers.get('X-Scene-Sha256')==hashlib.sha256(video.content).hexdigest() and video.headers.get('X-Scene-Fingerprint')==fingerprint
+    subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=video.content,capture_output=True,check=True)
+    print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)

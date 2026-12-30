@@ -1,5 +1,39 @@
 # TrazoStudio Headless · HTTP operator manual
 
+## Start here: mandatory contract and document scope
+
+Before any new productive Headless run, read the
+[engine contract](ENGINE-CONTRACT.md). Get the installed manifest and fresh
+challenge at `GET /api/headless/discovery/contract`, then acknowledge the
+returned `challenge` and `contract_digest` with
+`POST /api/headless/discovery/contract/ack`. Send its `receipt` as
+`X-Trazo-Contract` on every operation marked `contract_access: required`.
+Successful protected responses in required mode carry the non-secret
+`X-Trazo-Contract-Digest` manifest SHA-256 and
+`X-Trazo-Contract-Mode: required`; legacy responses carry mode `legacy`
+with no digest. The current advertised challenge lifetime is 120 s
+(single use) and receipt
+lifetime up to 1,800 s; each process-local registry holds at most 1,024 entries,
+so eviction may occur before expiry. Invalid/evicted or expired entries and
+service restarts require a fresh bootstrap. Read the manifest's allowlisted
+`references` inventory (10 skills, 4 procedures), follow the relevant
+installed text links under `/api/headless/discovery/contract/references/`,
+and check the returned text digest. Unknown or absent files return 404;
+minimal distributions can advertise `not_installed`. Use the self-contained
+guide and do not claim those references were loaded. Inspect the live
+operation metadata. This is not authentication,
+proof of artistic comprehension or an export/operation receipt. An explicit
+`TRAZO_HEADLESS_CONTRACT_MODE=legacy` is temporary compatibility for older
+scripts or diagnosis, not a way to bypass the production protocol.
+
+The session and examples in this manual concern **Illustration** (`.trazo`).
+**Scene** (`.scene`) uses the separate stateless
+`/api/headless/scenes` family and the same underlying editable Illustration
+resources; see its scope below. Native Illustration export has no embedded
+audio; native Scene MP4 supports optional embedded Voice and Music tracks.
+Story orchestration is not implemented. Studio performs contract
+acknowledgement automatically.
+
 `STORAGE_LIMIT` accounts for stored artifacts plus maximum-size reservations for
 active and incoming exports. Its message reports stored, reserved, requested and
 quota bytes. Two MP4 reservations consume the default 4 GiB quota even if their
@@ -14,9 +48,11 @@ project, R0, archives and canonical identities. Writes transport the full state.
 RSS remains a 512 MiB soft post-operation guard, not a hard peak or service limit.
 Reconcile uncertain writes before repeating; renew preparations lost on recycle.
 
-Start at **GET /api/headless/discovery**. This describes the installed product,
-HTTP API version and discovery contract version separately. The service is
-intended for a controlled local environment. This contract does not add
+After bootstrap, use **GET /api/headless/discovery** for the installed product,
+HTTP API version and discovery contract version. Read-only discovery and
+resource cleanup do not need a receipt; check the `contract_access` field
+on the selected operation, including export and evidence endpoints. The service
+is intended for a controlled local environment. This contract does not add
 authentication, TLS, durable jobs or a public Internet deployment guarantee.
 
 ## Find only what you need
@@ -134,7 +170,7 @@ represent the preceding pass; pairwise equivalence is not certified.
   reports): detected/kept/discarded counts, source-pixel bounds and
   reasons for the first 128 components, plus the omitted-detail count.
 - Opening or exporting a saved project preserves its stored layers. To use
-  corrected generation explicitly, work on a copy: Studio **Actualizar trazado**,
+  corrected generation explicitly, work on a copy: Studio **Update strokes**,
   or Headless accepted mask followed by `generate_from_mask`. This also replaces
   extracted geometry and organization; it is not a color-only document repair.
 - Use binary PNG or SVG endpoints when needed. Inspection sample JSON can
@@ -172,15 +208,74 @@ represent the preceding pass; pairwise equivalence is not certified.
   response, reconcile before retrying a write. Release stale or terminal
   resources you own; do not retry an artistic rejection automatically.
 
+## Scene: the separate native composition and timeline family
+
+Discover Scene operations in the live project category and inspect their
+schemas, rather than reusing Illustration session/job requests. Create an
+explicit `trazo-scene` JSON document, embed the exact UTF-8 Illustration
+`.trazo` payloads through native asset preparation, and save the complete
+snapshot as `.scene`. Use the current inspection fingerprint for an edit;
+save the returned scene and keep prior snapshots for undo. Scene inspection is
+read-only and omits payload bytes; it is not delivery preflight.
+
+The visual layer order, drawing chronology, camera and audio timing are
+separate. Whole-Illustration clips (v1), disjoint native stroke parts (v2),
+zone/merge/reorder plans and camera keyframes are supported. Drawing clips
+are non-overlapping integer frame intervals at 30 fps, minimum 30 frames;
+camera interpolates or cuts independently. Completed ink persists, while
+color and shadows settle only on an instance's final drawing part.
+Scene hand animation and regional color are not implemented.
+
+Use authorized local binary audio import (WAV, MP3, FLAC, Ogg or M4A,
+32 MiB input, up to 180 seconds decoded per source); the result is canonical
+stereo PCM s16le at 48 kHz, with sample count and SHA-256. Audio v2 has one
+Voice and one Music clip at most. Legacy v1 can be migrated explicitly.
+Each track has independent start, trim, duration, mute and gain; no implicit
+stretching, ducking or dynamic gain. Edit audio with the documented Scene
+operations and inspect effective mix/sample ranges. Illustration audio export
+remains unavailable.
+
+The editable Scene timeline supports up to 18,000 frames, but both preview
+and full Scene MP4 currently support **600 frames at 30 fps (20 s)**.
+Full MP4 requires even dimensions, longest side ≤1920 px, area ≤2,073,600 px;
+preview is capped at a 640-pixel long edge. Combined serialized .scene
+is limited to 64 MiB, including embedded audio. Before exporting, use the
+same snapshot and profile with read-only
+`POST /api/headless/scenes/timeline/preflight`; supply paired target dimensions
+when the destination requires an exact size, and optional safe-frame checks
+for important elements under the intended camera. Use explicit sampled indices
+or `allFrames: true` (up to 600 output frames, with optional sample indices);
+each check reports checkedFrameCount, failedFrameCount and firstFailure,
+with detailed samples only for explicit indices. Specify a symmetric
+`marginPercent` or an asymmetric normalized `safeRect` rectangle in [0,1]
+(left < right, top < bottom), never both explicitly. This is the operator's
+destination-specific requirement, not an official universal Shorts margin.
+Preflight checks visible referenced asset readiness, encoder, format and
+conservative asset rectangles, not pixel content, occlusion, text legibility
+or art, even when allFrames is used. Every actual Scene MP4
+also runs this native preflight before preparation/encoding; submit the same
+snapshot, profile, target pair and safeChecks in its typed request. Strict
+FAIL or format mismatch returns 422 `SCENE_PREFLIGHT_FAILED`; advisory
+REVIEW does not block, and intentionalCrop records its required justification.
+See the [engine contract](ENGINE-CONTRACT.md) for the request example and
+verdicts. Compare the returned `X-Scene-Preflight-Sha256` with the canonical
+preflight result digest for the identical snapshot/options. Verify official
+frame evidence, other MP4 headers/digest/decoded frames and audio samples
+when present. Static
+`scene_render` produces the settled composition PNG, not a timeline frame.
+See [ENGINE-CONTRACT.md](ENGINE-CONTRACT.md) for production discipline and
+all current limits; live capabilities and schema remain authoritative.
+
 ## Boundaries
 
 HTTP discovery does not imply universal Studio raster/UX equivalence or
 artistic autonomy. A future MCP adapter can discover a bounded set of these
-operations and forward their exact HTTP schemas, separate job start/poll/
-download, and carry binary evidence as resources with provenance. It must not
-reimplement engines, share session handles across clients or claim durable
-execution. No MCP, image generation, Scene/Story or unattended artistic
-acceptance is implemented here.
+operations and forward their exact HTTP schemas, separate Illustration job
+start/poll/download, preserve Scene snapshot identities, and carry binary
+evidence as resources with provenance. It must not reimplement engines,
+share session handles across clients or claim durable execution. No MCP,
+image generation, Story orchestration or unattended artistic acceptance
+is implemented here.
 
 ## Observed HTTP exchanges
 

@@ -1,0 +1,121 @@
+'use strict';
+/* Scene B1: temporal orchestration only. The existing native Illustration
+   compiler/renderer supplies each progressive clip and canonical settled image. */
+const Scene=require('../static/scene-document.js');
+const Timeline=require('../static/scene-timeline.js');
+const Camera=require('../static/scene-camera.js');
+const Audio=require('../static/scene-audio.js');
+const Composition=require('../static/scene-composition.js');
+const NativeScene=require('./scene_runtime.cjs');
+const Visual=require('./visual_runtime.cjs');
+const {createCanvas,Image}=require('@napi-rs/canvas');
+const {createHash}=require('node:crypto');
+
+const Core=require('../static/scene-visual-core.js');
+const {FPS,dimensions}=Core;
+const fail=(message,code='INVALID_INPUT')=>{throw Object.assign(new Error(message),{code});};
+function nativePreparation(asset,clip,size){const {project}=Scene.parseIllustration(asset.payload);return Visual.prepareFrames(Core.compileNative(Visual,project,project.editor.document,size,clip.durationFrames,true));}
+const nativeDiagnostic=(prepared,item)=>Core.nativeDiagnostic(Visual,prepared,item);
+function prepare(scene,{profile='preview'}={}){
+  Scene.validate(scene);
+  if(!scene.timeline)fail('Create a timeline before playing the scene.');
+  const output=dimensions(scene,profile),resourceDimensions=asset=>Core.resourceDimensionsForScene(scene,asset,output.width,output.height);
+  if(scene.timeline.version===2)return require('./scene_timeline_regions.cjs').prepareRegions(scene,{profile,...output,resourceDimensions});
+  Timeline.validate(scene.timeline,scene.elements);
+  const {width,height}=output,count=scene.timeline.durationFrames,
+    fingerprint=Scene.fingerprint(scene),assets=new Map(scene.assets.map(a=>[a.id,a])),
+    elements=new Map(scene.elements.map(e=>[e.id,e])),clips=new Map(scene.timeline.clips.map(c=>[c.elementId,c]));
+  const canvas=createCanvas(width,height),ctx=canvas.getContext('2d'),
+    settled=new Map();
+  let active=null,disposed=false,gapRaster=null;
+  function releaseActive(){
+    if(active){const p=active.prepared;active=null;p.dispose();}
+  }
+  function ensureActive(element,clip){
+    if(active?.id!==element.id){
+      releaseActive();
+      active={id:element.id,prepared:nativePreparation(assets.get(element.assetId),clip,resourceDimensions(assets.get(element.assetId)))};
+    }
+    return active.prepared;
+  }
+  function settledImage(assetId){
+    if(!settled.has(assetId)){
+      const p=NativeScene.preview(assets.get(assetId).payload,resourceDimensions(assets.get(assetId))),image=new Image();
+      image.src=Buffer.from(p.data,'base64');
+      if(!image.width||!image.height)fail('Native resource preview is not available.','INVALID_PROJECT');
+      settled.set(assetId,image);
+    }
+    return settled.get(assetId);
+  }
+  function frame(index){
+    if(disposed)fail('The prepared Scene is no longer available.','INVALID_INPUT');
+    const started=performance.now(),timed=Timeline.evaluate(scene,index),camera=scene.camera?Camera.evaluate(scene.camera,index):null;
+    const activeElement=elements.get(timed.activeElementId),visibleActive=activeElement?.visible?activeElement.id:null;
+    if(active&&active.id!==visibleActive)releaseActive();
+    let native=null,raster=null;
+    // Identical artwork in a pause or hold can reuse the previous compressed
+    // scene PNG. The evaluation remains frame-specific and is never reused.
+    const gapKey=visibleActive===null?
+      JSON.stringify([...(camera?[camera]:[]),...timed.items.filter(item=>item.state==='complete'&&elements.get(item.elementId)?.visible).map(item=>item.elementId)]):null;
+    if(gapKey!==null&&gapRaster?.key===gapKey)raster=gapRaster;
+    if(!raster){
+      // A seek can expose completed resources that have not yet been cached.
+      // Materialize these before preparing the active clip, so that a large
+      // native settled render never runs alongside a second active renderer.
+      const required=new Set(timed.items.filter(item=>{
+        const e=elements.get(item.elementId);
+        return e?.visible&&(item.state==='complete'||(item.state==='active'&&item.localFrame===item.clipDurationFrames-1));
+      }).map(item=>elements.get(item.elementId).assetId));
+      const missing=[...required].filter(id=>!settled.has(id));
+      if(missing.length){releaseActive();for(const id of missing)settledImage(id);}
+      const instanceImages=new Map();
+      for(const item of timed.items){
+        const e=elements.get(item.elementId);
+        if(!e?.visible||item.state==='pending')continue;
+        if(item.state==='complete'){
+          instanceImages.set(e.id,settledImage(e.assetId));
+          continue;
+        }
+        if(item.state!=='active')fail('Unsupported Scene timeline state.','INVALID_PROJECT');
+        const p=ensureActive(e,clips.get(e.id)),value=nativeDiagnostic(p,item);
+        native=value.diagnostic;
+        // The native last sample maps to the exact total and has all ink and
+        // color settled. Use the same canonical native resource image as the
+        // following hold and Gate A (no alpha encode/decode discontinuity).
+        if(item.localFrame===item.clipDurationFrames-1){
+          if(value.at.drawingProgress!==1||value.at.completed.length!==p.compiled.art.paths.length)
+            fail('The final clip frame did not complete the Illustration.','INVALID_PROJECT');
+          instanceImages.set(e.id,settledImage(e.assetId));
+          releaseActive();
+        }else{
+          p.renderer.draw(value.at.drawingProgress,value.at.colorProgress,value.at.phase,value.sample);
+          instanceImages.set(e.id,p.renderer.canvas);
+        }
+      }
+      // Shared spatial compositor keeps the saved visual (Z) order. Never
+      // substitute an asset's settled image for another pending instance.
+      Composition.draw(ctx,scene,new Map(),{instanceImages,camera});
+      // Preview dimensions are even-quantized; cover any subpixel letterbox
+      // outside the fitted sheet with the scene's own background.
+      ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;
+      ctx.fillRect(0,0,width,height);ctx.restore();
+      const png=canvas.toBuffer('image/png');
+      raster={key:gapKey,data:png.toString('base64'),sha256:createHash('sha256').update(png).digest('hex')};
+      if(gapKey!==null)gapRaster=raster;
+    }
+    const memory=process.memoryUsage();
+    return {data:raster.data,sha256:raster.sha256,width,height,fingerprint,profile,
+      backend:'@napi-rs/canvas',evaluation:{...timed,native,...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})},renderMs:performance.now()-started,
+      memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
+  }
+  function dispose(){
+    if(disposed)return;disposed=true;
+    releaseActive();settled.clear();gapRaster=null;canvas.width=canvas.height=1;
+  }
+  return {frame,dispose,width,height,count,fps:FPS,fingerprint,profile};
+}
+function frame(scene,{frameIndex,profile='preview'}={}){
+  const prepared=prepare(scene,{profile});
+  try{return prepared.frame(frameIndex);}finally{prepared.dispose();}
+}
+module.exports={prepare,frame,dimensions};

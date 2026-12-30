@@ -35,7 +35,7 @@
         button.tabIndex = selected ? 0 : -1;
       }
       if (toggle) {
-        const label = theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+        const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
         toggle.setAttribute('aria-label', label);
         toggle.setAttribute('aria-pressed', String(theme === 'dark'));
         toggle.title = label;

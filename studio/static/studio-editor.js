@@ -33,41 +33,41 @@
 
   // Move existing controls, preserving their listeners and accessibility hooks.
   const fileMenu=element('details',{class:'editor-menu editor-file-menu'});
-  insert(fileMenu,'<summary>Archivo</summary><div class="editor-menu-items"></div>');
+  insert(fileMenu,'<summary>File</summary><div class="editor-menu-items"></div>');
   const topActions=$('.top-actions');$('.topbar').insertBefore(fileMenu,$('.top-divider'));
   for(const id of ['open-top','open-project','save-project'])fileMenu.lastElementChild.append($(`#${id}`));
-  insert(topActions,'<div class="editor-history-actions" role="group" aria-label="Historial"><button type="button" id="editor-undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶</button><button type="button" id="editor-redo" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer" disabled>↷</button></div><button type="button" class="button ghost" id="editor-versions" disabled>Versiones</button><details class="editor-menu editor-export-menu"><summary>Exportar <span aria-hidden="true">⌄</span></summary><div class="editor-menu-items"><button type="button" id="editor-export-svg" disabled>Trazos editados · SVG</button><button type="button" id="editor-export-zip" disabled>Resultado editado · ZIP</button><button type="button" id="editor-export-inkscape" disabled>SVG para Inkscape</button><button type="button" id="editor-export-animation" disabled>Vista previa · GIF / MP4</button><hr><span>Resultado del motor</span></div></details>');
+  insert(topActions,'<div class="editor-history-actions" role="group" aria-label="History"><button type="button" id="editor-undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>↶</button><button type="button" id="editor-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>↷</button></div><button type="button" class="button ghost" id="editor-versions" disabled>Versions</button><details class="editor-menu editor-export-menu"><summary>Export <span aria-hidden="true">⌄</span></summary><div class="editor-menu-items"><button type="button" id="editor-export-svg" disabled>Edited strokes · SVG</button><button type="button" id="editor-export-zip" disabled>Edited result · ZIP</button><button type="button" id="editor-export-inkscape" disabled>SVG for Inkscape</button><button type="button" id="editor-export-animation" disabled>Preview · GIF / MP4</button><hr><span>Engine result</span></div></details>');
   $('.editor-export-menu .editor-menu-items').append($('#download-all'));
-  $('#editor-versions').setAttribute('aria-label','Versiones del resultado');$('#editor-versions').title='Versiones del resultado';
+  $('#editor-versions').setAttribute('aria-label','Result versions');$('#editor-versions').title='Result versions';
   topActions.prepend($('.editor-history-actions'));topActions.append($('.editor-export-menu'));
-  const title=$('#project-name');title.contentEditable='plaintext-only';title.setAttribute('role','textbox');title.setAttribute('aria-label','Nombre del proyecto');title.setAttribute('spellcheck','false');
+  const title=$('#project-name');title.contentEditable='plaintext-only';title.setAttribute('role','textbox');title.setAttribute('aria-label','Project name');title.setAttribute('spellcheck','false');
   $('.project').append($('#project-dirty'));
   title.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();title.blur();}});
-  title.addEventListener('blur',()=>{title.textContent=title.textContent.trim().slice(0,120)||'Sin título';markDirty();});
+  title.addEventListener('blur',()=>{title.textContent=title.textContent.trim().slice(0,120)||'Untitled';markDirty();});
   const toolbar=$('.canvas-toolbar');
-  const modes=element('nav',{class:'editor-modes','aria-label':'Espacios de trabajo'});
-  insert(modes,'<button type="button" data-editor-mode="mask" aria-pressed="true">Máscara</button><button type="button" data-editor-mode="traces" aria-pressed="false" disabled>Trazos</button><button type="button" data-editor-mode="color" aria-pressed="false" disabled>Color</button>');
+  const modes=element('nav',{class:'editor-modes','aria-label':'Workspaces'});
+  insert(modes,'<button type="button" data-editor-mode="mask" aria-pressed="true">Mask</button><button type="button" data-editor-mode="traces" aria-pressed="false" disabled>Strokes</button><button type="button" data-editor-mode="color" aria-pressed="false" disabled>Color</button>');
   toolbar.prepend(modes);$('.tabs').hidden=true;
   const comparison=element('div',{class:'editor-comparison'});
-  insert(comparison,'<button type="button" id="editor-original" aria-pressed="false">Ver original</button><label><input type="checkbox" id="editor-compare"> Superponer original</label><label class="editor-opacity" for="editor-opacity">Opacidad <input id="editor-opacity" type="range" min="0" max="100" value="35"><output id="editor-opacity-value">35%</output></label><span id="editor-pending" role="status" aria-live="polite"></span>');
+  insert(comparison,'<button type="button" id="editor-original" aria-pressed="false">View original</button><label><input type="checkbox" id="editor-compare"> Overlay original</label><label class="editor-opacity" for="editor-opacity">Opacity <input id="editor-opacity" type="range" min="0" max="100" value="35"><output id="editor-opacity-value">35%</output></label><span id="editor-pending" role="status" aria-live="polite"></span>');
   toolbar.after(comparison);
-  const brushControls=element('div',{class:'editor-brush-controls',role:'group','aria-label':'Tamaño de la herramienta de tinta',hidden:''});
-  insert(brushControls,'<strong id="editor-brush-tool">Añadir tinta</strong><label for="editor-brush-size">Tamaño</label><input type="range" id="editor-brush-size" min="1" max="256" step="1" value="8" aria-describedby="editor-brush-size-help"><input type="number" id="editor-brush-size-number" min="1" max="256" step="1" value="8" aria-label="Tamaño del pincel en píxeles" aria-describedby="editor-brush-size-help"><span>px</span><span id="editor-brush-size-help">Píxeles de la imagen original</span>');
+  const brushControls=element('div',{class:'editor-brush-controls',role:'group','aria-label':'Ink tool size',hidden:''});
+  insert(brushControls,'<strong id="editor-brush-tool">Add ink</strong><label for="editor-brush-size">Size</label><input type="range" id="editor-brush-size" min="1" max="256" step="1" value="8" aria-describedby="editor-brush-size-help"><input type="number" id="editor-brush-size-number" min="1" max="256" step="1" value="8" aria-label="Brush size in pixels" aria-describedby="editor-brush-size-help"><span>px</span><span id="editor-brush-size-help">Original image pixels</span>');
   comparison.after(brushControls);
   const zone=$('#drop-zone'), artboard=$('#artboard');
-  const tools=element('div',{class:'editor-tools',role:'toolbar','aria-label':'Herramientas del lienzo'});
-  insert(tools,'<button type="button" data-editor-tool="select" title="Seleccionar (V)" aria-label="Seleccionar" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 12 10-6 1-3 6z"/></svg></button><button type="button" data-editor-tool="pan" title="Desplazar (H o espacio)" aria-label="Desplazar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6-7a2 2 0 0 1 4 0v7-4a2 2 0 0 1 4 0v8c0 5-3 7-7 7-3 0-5-2-7-5l-3-4a2 2 0 0 1 3-2l2 2Z"/></svg></button><button type="button" data-editor-tool="add" title="Añadir tinta (B)" aria-label="Añadir tinta" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 11-11 3 3L7 21H4zM16 3h6m-3-3v6"/></svg></button><button type="button" data-editor-tool="remove" title="Quitar tinta (E)" aria-label="Quitar tinta" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 10-10 8 8-9 9H9zM8 9l8 8M15 21h7"/></svg></button>');
+  const tools=element('div',{class:'editor-tools',role:'toolbar','aria-label':'Canvas tools'});
+  insert(tools,'<button type="button" data-editor-tool="select" title="Select (V)" aria-label="Select" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 12 10-6 1-3 6z"/></svg></button><button type="button" data-editor-tool="pan" title="Pan (H or Space)" aria-label="Pan" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6-7a2 2 0 0 1 4 0v7-4a2 2 0 0 1 4 0v8c0 5-3 7-7 7-3 0-5-2-7-5l-3-4a2 2 0 0 1 3-2l2 2Z"/></svg></button><button type="button" data-editor-tool="add" title="Add ink (B)" aria-label="Add ink" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 11-11 3 3L7 21H4zM16 3h6m-3-3v6"/></svg></button><button type="button" data-editor-tool="remove" title="Remove ink (E)" aria-label="Remove ink" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 10-10 8 8-9 9H9zM8 9l8 8M15 21h7"/></svg></button>');
   zone.prepend(tools);
   const reference=element('img',{id:'editor-reference',class:'canvas-layer',alt:'','aria-hidden':'true'});artboard.prepend(reference);
-  const maskCanvas=element('canvas',{id:'editor-mask-canvas',class:'canvas-layer','aria-label':'Máscara editable de tinta'});artboard.append(maskCanvas);
-  const screen=svgNode('svg',{id:'editor-stroke-canvas',class:'canvas-layer','aria-label':'Selección de trazos'});artboard.append(screen);
+  const maskCanvas=element('canvas',{id:'editor-mask-canvas',class:'canvas-layer','aria-label':'Editable ink mask'});artboard.append(maskCanvas);
+  const screen=svgNode('svg',{id:'editor-stroke-canvas',class:'canvas-layer','aria-label':'Stroke selection'});artboard.append(screen);
   const brushCursor=element('div',{class:'editor-brush-cursor','aria-hidden':'true'});document.body.append(brushCursor);
   const sequence=element('section',{class:'editor-sequence','aria-labelledby':'editor-sequence-title'});
-  insert(sequence,'<div class="editor-sequence-header"><button type="button" id="editor-sequence-toggle" aria-expanded="true" aria-controls="editor-sequence-body"><span aria-hidden="true">⌄</span> <strong id="editor-sequence-title">Secuencia de dibujo</strong></button><span id="editor-sequence-count">Genera trazos para ordenarlos</span><button type="button" id="editor-play" disabled>▶ Reproducir</button></div><div id="editor-sequence-body"><div class="editor-sequence-actions"><button type="button" id="editor-move-up" disabled title="Mover antes">↑ Antes</button><button type="button" id="editor-move-down" disabled title="Mover después">↓ Después</button><button type="button" id="editor-group" disabled>Agrupar</button><button type="button" id="editor-ungroup" disabled>Desagrupar</button><button type="button" id="editor-clear-selection" disabled>Quitar selección</button><label class="editor-seek">Avance <input id="editor-seek" type="range" min="0" max="1000" value="0" disabled></label></div><div id="editor-sequence-list" aria-label="Orden de grupos y trazos"><p class="editor-empty">El motor propondrá una secuencia. Aquí podrás cambiarla.</p></div></div>');
-  const playback=element('div',{class:'editor-playback','aria-label':'Vista previa del dibujo'});
+  insert(sequence,'<div class="editor-sequence-header"><button type="button" id="editor-sequence-toggle" aria-expanded="true" aria-controls="editor-sequence-body"><span aria-hidden="true">⌄</span> <strong id="editor-sequence-title">Drawing sequence</strong></button><span id="editor-sequence-count">Generate strokes to organize them</span><button type="button" id="editor-play" disabled>▶ Play</button></div><div id="editor-sequence-body"><div class="editor-sequence-actions"><button type="button" id="editor-move-up" disabled title="Move earlier">↑ Before</button><button type="button" id="editor-move-down" disabled title="Move later">↓ After</button><button type="button" id="editor-group" disabled>Group</button><button type="button" id="editor-ungroup" disabled>Ungroup</button><button type="button" id="editor-clear-selection" disabled>Clear selection</button><label class="editor-seek">Progress <input id="editor-seek" type="range" min="0" max="1000" value="0" disabled></label></div><div id="editor-sequence-list" aria-label="Group and stroke order"><p class="editor-empty">The engine suggests a sequence. You can change it here.</p></div></div>');
+  const playback=element('div',{class:'editor-playback','aria-label':'Drawing preview'});
   playback.append(sequence.querySelector('#editor-play'),sequence.querySelector('.editor-seek'));
   $('.canvas-footer').prepend(playback);
-  const previewButton=element('button',{type:'button',id:'editor-preview-toggle','aria-controls':'editor-animation-preview','aria-expanded':'false',disabled:''},'Vista previa');playback.append(previewButton);
+  const previewButton=element('button',{type:'button',id:'editor-preview-toggle','aria-controls':'editor-animation-preview','aria-expanded':'false',disabled:''},'Preview');playback.append(previewButton);
   const playbackPasses=()=>Object.fromEntries(doc().strokes.map(stroke=>[stroke.id,stroke.pass]));
   const playbackOptions=()=>({...getPlaybackSettings(),passesById:playbackPasses()});
   const animationPreview=AnimationPreview.attach(zone,{available:()=>Boolean(state.result&&doc().strokes.length&&mode!=='mask'&&activeView()==='result'),source:()=>svg(),duration:()=>animationDuration,playback:playbackOptions,onClose:()=>previewButton.setAttribute('aria-expanded','false')});
@@ -78,12 +78,12 @@
 
   const inspector=$('.settings-content');
   const selectionProperties=element('section',{id:'editor-selection-properties',class:'editor-properties',hidden:''});
-  insert(selectionProperties,'<strong id="editor-selection-title">Selección</strong><p id="editor-selection-description"></p><label for="editor-stroke-width">Grosor del trazo</label><div class="editor-unit-input"><input type="number" id="editor-stroke-width" min="0.1" max="1000" step="0.1"><span>px</span></div><button type="button" id="editor-reverse">Invertir dirección</button><p class="editor-help">El punto marca el inicio y la flecha, el sentido del dibujo.</p>');
+  insert(selectionProperties,'<strong id="editor-selection-title">Selection</strong><p id="editor-selection-description"></p><label for="editor-stroke-width">Stroke width</label><div class="editor-unit-input"><input type="number" id="editor-stroke-width" min="0.1" max="1000" step="0.1"><span>px</span></div><button type="button" id="editor-reverse">Reverse direction</button><p class="editor-help">The dot marks the start and the arrow indicates drawing direction.</p>');
   const brushProperties=element('section',{id:'editor-brush-properties',class:'editor-properties'});
-  insert(brushProperties,'<strong>Corrección de tinta</strong><p id="editor-tool-description">Selecciona Añadir tinta o Quitar tinta para retocar la máscara.</p><p class="editor-help">Ajusta el tamaño junto al lienzo. El pincel y la goma comparten el valor elegido, medido en píxeles de la imagen original.</p>');
+  insert(brushProperties,'<strong>Ink correction</strong><p id="editor-tool-description">Select Add ink or Remove ink to retouch the mask.</p><p class="editor-help">Adjust size next to the canvas. Brush and eraser share the selected size in original image pixels.</p>');
   inspector.prepend(sequence,selectionProperties,brushProperties,$('#mask-panel'),$('#color-groups-panel'));
-  const colorResultsPanel=element('aside',{id:'editor-color-results',class:'color-groups-panel','aria-label':'Colores detectados',hidden:''});
-  const colorResultsHandle=element('button',{type:'button',class:'editor-color-results-handle','aria-label':'Mover panel de colores con las flechas',title:'Arrastra para mover el panel; usa las flechas con el teclado'},'Colores detectados  ⠇');
+  const colorResultsPanel=element('aside',{id:'editor-color-results',class:'color-groups-panel','aria-label':'Detected colors',hidden:''});
+  const colorResultsHandle=element('button',{type:'button',class:'editor-color-results-handle','aria-label':'Move color panel with arrow keys',title:'Drag to move the panel; use keyboard arrows'},'Detected colors  ⠇');
   colorResultsPanel.append(colorResultsHandle,$('#color-groups-results'));zone.append(colorResultsPanel);
   let colorPanelPosition=null,colorPanelDrag=null;
   function placeColorPanel(x,y){
@@ -118,15 +118,15 @@
   }
   new MutationObserver(syncColorResults).observe($('#color-groups-results'),{attributes:true,attributeFilter:['hidden']});
 
-  $('#editor-move-up').textContent='↑ Subir';$('#editor-move-down').textContent='↓ Bajar';
-  const generation=element('details',{id:'editor-generation',class:'editor-generation'});insert(generation,'<summary>Ajustes de generación</summary>');
+  $('#editor-move-up').textContent='↑ Move up';$('#editor-move-down').textContent='↓ Move down';
+  const generation=element('details',{id:'editor-generation',class:'editor-generation'});insert(generation,'<summary>Generation settings</summary>');
   generation.addEventListener('toggle',()=>inspector.classList.toggle('editor-generation-open',generation.open));
   generation.append($('.settings-tabs'));for(const id of ['settings-strokes','settings-color','settings-shadows'])generation.append($(`#${id}`));inspector.append(generation);
-  const colorDownloads=element('details',{class:'editor-color-downloads'});insert(colorDownloads,'<summary>Descargas de color</summary>');
+  const colorDownloads=element('details',{class:'editor-color-downloads'});insert(colorDownloads,'<summary>Color downloads</summary>');
   for(const section of $$('#settings-color .color-downloads'))colorDownloads.append(section);$('#color-groups-panel').append(colorDownloads);
-  $('.settings-title h2').textContent='Propiedades';$('.settings-title p').textContent='Herramientas y selección';
+  $('.settings-title h2').textContent='Properties';$('.settings-title p').textContent='Tools and selection';
   $('.left-note').hidden=true;$('#toggle-color-editor').hidden=true;
-  insert(document.body,'<dialog id="editor-group-dialog" class="editor-dialog"><form method="dialog"><h2>Crear grupo de dibujo</h2><label for="editor-group-name">Nombre</label><input id="editor-group-name" maxlength="100" required placeholder="Por ejemplo, Cara"><div class="editor-dialog-actions"><button value="cancel" formnovalidate>Cancelar</button><button value="create" class="editor-primary">Crear grupo</button></div></form></dialog><dialog id="editor-versions-dialog" class="editor-dialog"><h2>Versiones del resultado</h2><p>Conserva un punto de retorno antes de seguir experimentando. Se guardan hasta cinco versiones dentro del proyecto.</p><button type="button" id="editor-save-version">Guardar versión actual</button><div id="editor-version-list"></div><form method="dialog"><button>Cerrar</button></form></dialog>');
+  insert(document.body,'<dialog id="editor-group-dialog" class="editor-dialog"><form method="dialog"><h2>Create drawing group</h2><label for="editor-group-name">Name</label><input id="editor-group-name" maxlength="100" required placeholder="For example, Face"><div class="editor-dialog-actions"><button value="cancel" formnovalidate>Cancel</button><button value="create" class="editor-primary">Create group</button></div></form></dialog><dialog id="editor-versions-dialog" class="editor-dialog"><h2>Result versions</h2><p>Keep a restore point before experimenting further. Up to five versions are saved in the project.</p><button type="button" id="editor-save-version">Save current version</button><div id="editor-version-list"></div><form method="dialog"><button>Close</button></form></dialog>');
 
   const workspace=StrokeWorkspace.attach({document:doc,selection:()=>[...selected],change,select:ids=>select(ids),render,toast,surface:screen,mode:()=>mode,tool:()=>tool,
     visible:id=>!strokeInspector||strokeInspector.isVisible(id),
@@ -150,10 +150,10 @@
   function syncFlatSnapshot(){if(flatWorkspace&&doc().flatColorSnapshot?.id!==flatWorkspace.getSnapshot()?.id)flatWorkspace.restoreSnapshot(doc().flatColorSnapshot);}
   async function restoreFlatColor(saved,file){const source=file||state.file;await flatReady;if(source!==state.file)return false;return flatWorkspace.restore(saved,source);}
   async function validateFlatColorProject(project,file,dimensions){
-    if(!project.flatColor){if(project.editor?.document.flatColorSnapshot||project.editor?.versions.some(v=>v.document.flatColorSnapshot))throw new Error('Faltan los datos de transferencia de color.');return;}
+    if(!project.flatColor){if(project.editor?.document.flatColorSnapshot||project.editor?.versions.some(v=>v.document.flatColorSnapshot))throw new Error('Missing color transfer data.');return;}
     await FlatColorWorkspace.validate(project.flatColor,file,dimensions);
     for(const document of [project.editor?.document,...(project.editor?.versions||[]).map(v=>v.document)]){
-      const ref=document?.flatColorSnapshot;if(ref&&(!Object.hasOwn(project.flatColor.records,ref.id)))throw new Error('Falta una versi\u00f3n de color.');
+      const ref=document?.flatColorSnapshot;if(ref&&(!Object.hasOwn(project.flatColor.records,ref.id)))throw new Error('Missing color version.');
     }
   }
   function svg(){
@@ -165,7 +165,7 @@
   }
   function validateResult(result){
     const document=E.create(result.width,result.height);document.strokes=recordFromSvg(result.files['trazos.svg'].data);E.validate(document);
-    if(document.strokes.length!==result.paths)throw new Error('El número de trazos no coincide con el SVG del proyecto.');
+    if(document.strokes.length!==result.paths)throw new Error('Stroke count does not match project SVG.');
   }
   function change(label,next){
     if(!state.file||$('#processing-dialog').open)return;
@@ -176,7 +176,7 @@
   function syncTraceColorVisibility(){
     const inspecting=mode==='traces'&&activeView()==='result',available=Boolean(state.urls.color),enabled=Boolean(state.enabled.color);
     const toggle=$('#editor-show-color');toggle.checked=available&&enabled&&traceColorVisible;toggle.disabled=!inspecting||!available||!enabled;
-    $('#editor-color-visibility-help').textContent=!available?'No hay capa de color en este resultado.':!inspecting?'Disponible al volver a la edición de Trazos.':!enabled?'Activa Color en Capas para mostrarlo aquí.':'Solo cambia la vista de Trazos.';
+    $('#editor-color-visibility-help').textContent=!available?'This result has no color layer.':!inspecting?'Available when returning to Strokes editing.':!enabled?'Enable Color in Layers to show it here.':'Only changes the Strokes view.';
     artboard.classList.toggle('editor-hide-trace-color',inspecting&&!traceColorVisible);
   }
   function syncVisibility(){
@@ -198,7 +198,7 @@
     selectionProperties.hidden=mode!=='traces'||!selected.size;
     brushProperties.hidden=mode!=='mask';
     brushControls.hidden=mode!=='mask'||view!=='mask'||!['add','remove'].includes(tool);
-    $('#editor-brush-tool').textContent=tool==='remove'?'Quitar tinta':'Añadir tinta';
+    $('#editor-brush-tool').textContent=tool==='remove'?'Remove ink':'Add ink';
     tools.querySelectorAll('[data-editor-tool="add"],[data-editor-tool="remove"]').forEach(b=>b.hidden=mode!=='mask');
     zone.classList.toggle('editor-panning',tool==='pan');zone.classList.toggle('editor-painting',masking&&['add','remove'].includes(tool));
     brushCursor.hidden=true;
@@ -230,7 +230,7 @@
       }
     }
     if(state.result&&doc().strokes.length){
-      const source=svg();if(source!==lastSvg){lastSvg=source;if(animationPreview.isOpen())animationPreview.setSource(source);const encoded=encode(source);state.result.files['trazos.svg'].data=encoded;state.result.paths=doc().strokes.length;$('#footer-text').textContent=`${doc().strokes.length} trazos \u00b7 ${doc().width} \u00d7 ${doc().height} px`;
+      const source=svg();if(source!==lastSvg){lastSvg=source;if(animationPreview.isOpen())animationPreview.setSource(source);const encoded=encode(source);state.result.files['trazos.svg'].data=encoded;state.result.paths=doc().strokes.length;$('#footer-text').textContent=`${doc().strokes.length} strokes \u00b7 ${doc().width} \u00d7 ${doc().height} px`;
         if(state.urls.strokes)URL.revokeObjectURL(state.urls.strokes);state.urls.strokes=blobUrl(encoded,'image/svg+xml');$('#view-strokes').src=state.urls.strokes;prepareAnimation(source);}
     }
     renderSequence();renderProperties();syncStatus();syncVisibility();
@@ -274,16 +274,16 @@
       }
       for(const zone of doc().zones)zoneGroup(`zone:${zone.id}`,zone.name,filtered.filter(s=>s.zone===zone.id));
       const unassigned=filtered.filter(s=>!zoneIds.has(s.zone));
-      if(unassigned.length)zoneGroup('unassigned','Sin zona',unassigned);
+      if(unassigned.length)zoneGroup('unassigned','No zone',unassigned);
     }else for(const s of shown)row(s,doc().strokes.indexOf(s),list);
-    if(!doc().strokes.length)list.append(element('p',{class:'editor-empty'},'El motor propondrá una secuencia. Aquí podrás cambiarla.'));
-    if(doc().strokes.length&&!filtered.length)list.append(element('p',{class:'editor-empty'},'Ningún trazo coincide con los filtros.'));
-    if(listLimit<filtered.length){const more=element('button',{type:'button',class:'editor-show-more'},'Mostrar más trazos');more.addEventListener('click',()=>{listLimit+=250;renderSequence();});list.append(more);}
+    if(!doc().strokes.length)list.append(element('p',{class:'editor-empty'},'The engine suggests a sequence. You can change it here.'));
+    if(doc().strokes.length&&!filtered.length)list.append(element('p',{class:'editor-empty'},'No strokes match the filters.'));
+    if(listLimit<filtered.length){const more=element('button',{type:'button',class:'editor-show-more'},'Show more strokes');more.addEventListener('click',()=>{listLimit+=250;renderSequence();});list.append(more);}
     if(focusId)list.querySelector(`[data-selection-id="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});
   }
   function requestMove(ids,beforeId){
     if(!ids.length||ids.includes(beforeId))return;
-    change('Reordenar dibujo',E.move(doc(),ids,beforeId));
+    change('Reorder drawing',E.move(doc(),ids,beforeId));
   }
   function isStrokeDrag(event){return dragIds.length>0&&strokeDragToken===`${state.sequence}:${state.revision}`&&[...event.dataTransfer.types].includes(strokeDragType);}
   function clearStrokeDrag(){dragIds=[];strokeDragToken=null;$('#editor-sequence-list').querySelectorAll('.drop-before').forEach(node=>node.classList.remove('drop-before'));}
@@ -294,12 +294,12 @@
     if(direction>0&&last<order.length-1)requestMove([...selected],order[last+2]?.id??null);
   }
   function renderProperties(){
-    const selectedStrokes=doc().strokes.filter(s=>selected.has(s.id));$('#editor-selection-title').textContent=selectedStrokes.length===1?selectedStrokes[0].id.replace('stroke-','Trazo '):`${selectedStrokes.length} trazos`;
-    $('#editor-selection-description').textContent=selectedStrokes.length?'Mayús + clic añade o quita recorridos de la selección.':'';
+    const selectedStrokes=doc().strokes.filter(s=>selected.has(s.id));$('#editor-selection-title').textContent=selectedStrokes.length===1?selectedStrokes[0].id.replace('stroke-','Stroke '):`${selectedStrokes.length} strokes`;
+    $('#editor-selection-description').textContent=selectedStrokes.length?'Shift + click adds or removes paths from the selection.':'';
     const widths=new Set(selectedStrokes.map(s=>s.width));
     $('#editor-stroke-width').value=widths.size===1?selectedStrokes[0].width:'';
-    $('#editor-stroke-width').placeholder=widths.size>1?'Varios':'—';
-    $('#editor-tool-description').textContent=tool==='add'?'Añade únicamente píxeles a la selección de tinta.':tool==='remove'?'Retira únicamente píxeles de la selección de tinta.':'Selecciona Añadir tinta o Quitar tinta para retocar la máscara.';
+    $('#editor-stroke-width').placeholder=widths.size>1?'Multiple':'—';
+    $('#editor-tool-description').textContent=tool==='add'?'Adds only pixels to the ink selection.':tool==='remove'?'Removes only pixels from the ink selection.':'Select Add ink or Remove ink to retouch the mask.';
   }
   // Audiovisual changes have no geometric delta. Store a reversible option
   // on the existing history entry, preserving both active and archived R0.
@@ -308,7 +308,7 @@
   }
   function recordMotionChange(){
     if(!history||state.restoring||!state.file)return;
-    history.past.push({label:'Movimiento de mano',document:history.present,motionSnapshot:motionSnapshot()});
+    history.past.push({label:'Hand motion',document:history.present,motionSnapshot:motionSnapshot()});
     if(history.past.length>history.limit)history.past.shift();
     history.future=[];
     syncStatus();
@@ -327,17 +327,17 @@
   function syncStatus(){
     const ready=Boolean(state.result&&doc().strokes.length),busy=$('#processing-dialog').open;
     $('#editor-undo').disabled=!history.past.length||busy;$('#editor-redo').disabled=!history.future.length||busy;
-    $('#editor-undo').title=history.past.length?`Deshacer: ${history.past.at(-1).label} (Ctrl+Z)`:'Deshacer (Ctrl+Z)';
-    $('#editor-redo').title=history.future.length?`Rehacer: ${history.future.at(-1).label} (Ctrl+Mayús+Z)`:'Rehacer (Ctrl+Mayús+Z)';
+    $('#editor-undo').title=history.past.length?`Undo: ${history.past.at(-1).label} (Ctrl+Z)`:'Undo (Ctrl+Z)';
+    $('#editor-redo').title=history.future.length?`Redo: ${history.future.at(-1).label} (Ctrl+Shift+Z)`:'Redo (Ctrl+Shift+Z)';
     for(const id of ['editor-export-svg','editor-export-zip','editor-export-inkscape','editor-export-animation','editor-play','editor-preview-toggle','editor-versions','editor-seek'])$(`#${id}`).disabled=!ready||busy;
     for(const id of ['editor-move-up','editor-move-down','editor-group','editor-clear-selection'])$(`#${id}`).disabled=!selected.size||busy;
     $('#editor-ungroup').disabled=!doc().groups.some(g=>g.members.some(id=>selected.has(id)))||busy;
     $('button[data-editor-mode="traces"]').disabled=!ready;$('button[data-editor-mode="color"]').disabled=!state.file||busy;
-    $('#editor-sequence-count').textContent=ready?`${doc().strokes.length} trazos${selected.size?` · ${selected.size} seleccionados`:''}`:'Genera trazos para ordenarlos';
+    $('#editor-sequence-count').textContent=ready?`${doc().strokes.length} strokes${selected.size?` · ${selected.size} seleccionados`:''}`:'Generate strokes to organize them';
     const pending=flatColorPending()||maskPending()||(state.result&&appliedOptions&&optionsKey()!==appliedOptions);
-    $('#editor-pending').textContent=flatColorPending()?'Color aplicado \u00b7 actualiza las capas':pending?'Cambios pendientes de generar':state.result?'Resultado actualizado':'Prepara la selección de tinta';
+    $('#editor-pending').textContent=flatColorPending()?'Color applied \u00b7 update layers':pending?'Pending generation changes':state.result?'Result updated':'Prepare the ink selection';
     $('#editor-pending').classList.toggle('pending',Boolean(pending));
-    if(!busy)$('#generate span').textContent=state.result?'Actualizar trazado':'Generar capas';
+    if(!busy)$('#generate span').textContent=state.result?'Update strokes':'Generate layers';
     for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.editorTool===tool));
     workspace.renderControls();
     strokeInspector?.updateCount();
@@ -350,8 +350,8 @@
       $$('button[data-editor-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.editorMode===mode)));
       document.body.dataset.editorMode=mode;tool='select';
       if(mode==='traces'&&!layoutState.focus&&window.innerWidth>800&&layoutState.rightCollapsed)setPanel('right',false);
-      $('.settings-title h2').textContent=mode==='traces'?'Trazos':mode==='mask'?'Máscara':'Color';
-      $('.settings-title p').textContent=mode==='traces'?'Orden y selección':mode==='mask'?'Selección de tinta':'Paleta y zonas';
+      $('.settings-title h2').textContent=mode==='traces'?'Strokes':mode==='mask'?'Mask':'Color';
+      $('.settings-title p').textContent=mode==='traces'?'Order and selection':mode==='mask'?'Ink selection':'Palette and zones';
       setView(mode==='mask'?'mask':state.result?'result':'original');
       selectSettingsTab($(`#settings-tab-${mode==='color'?'color':'strokes'}`));setColorEditorOpen(mode==='color'&&Boolean(state.result));
       if(mode==='mask')scheduleLiveMask();
@@ -376,7 +376,7 @@
     if(!localMask||maskBaseFile!==processingSourceFile()||maskBaseKey!==maskOptionsKey()) {maskLoaded=false;return false;}
     if(!painting)drawMaskPixels(localMask.render(doc().maskEdits,force));
     maskLoaded=true;syncVisibility();
-    $('#mask-live-status').textContent=localMask.pixels.some(Boolean) ? 'Vista actualizada. Pulsa Generar capas para aplicar los ajustes.' : 'No se ha seleccionado tinta con estos ajustes.';
+    $('#mask-live-status').textContent=localMask.pixels.some(Boolean) ? 'View updated. Click Generate layers to apply settings.' : 'No ink selected with these settings.';
     return true;
   }
   function maskPreview(encoded){
@@ -404,7 +404,7 @@
     for(const sample of event.getCoalescedEvents?.()||[event]){const point=imagePoint(sample),previous=painting.points.at(-1);if(Math.hypot(point[0]-previous[0],point[1]-previous[1])>=.5){painting.points.push(point);paintSegment(previous,point);}}
   });
   function endPaint(event,cancel=false){if(!painting||event.pointerId!==painting.pointerId)return;const gesture=painting;painting=null;if(maskCanvas.hasPointerCapture(event.pointerId))maskCanvas.releasePointerCapture(event.pointerId);
-    if(cancel){refreshMaskPreview(true);scheduleLiveMask();return;}delete gesture.pointerId;const next=E.clone(doc());next.maskEdits.push(gesture);change(gesture.mode==='add'?'Añadir tinta':'Quitar tinta',next);}
+    if(cancel){refreshMaskPreview(true);scheduleLiveMask();return;}delete gesture.pointerId;const next=E.clone(doc());next.maskEdits.push(gesture);change(gesture.mode==='add'?'Add ink':'Remove ink',next);}
   maskCanvas.addEventListener('pointerup',event=>endPaint(event));maskCanvas.addEventListener('pointercancel',event=>endPaint(event,true));
   zone.addEventListener('pointermove',event=>{const visible=mode==='mask'&&['add','remove'].includes(tool)&&activeView()==='mask';brushCursor.hidden=!visible;if(visible){const diameter=Number($('#editor-brush-size').value)*maskCanvas.getBoundingClientRect().width/doc().width;brushCursor.style.width=brushCursor.style.height=`${Math.max(3,diameter)}px`;brushCursor.style.left=`${event.clientX}px`;brushCursor.style.top=`${event.clientY}px`;}});
   zone.addEventListener('pointerleave',()=>brushCursor.hidden=true);
@@ -413,14 +413,14 @@
   for(const name of ['pointerup','pointercancel'])zone.addEventListener(name,event=>{if(panning?.id===event.pointerId){panning=null;if(zone.hasPointerCapture(event.pointerId))zone.releasePointerCapture(event.pointerId);}});
   screen.addEventListener('click',event=>{if(tool==='select'&&event.target===screen&&!event.shiftKey)select([]);});
 
-  function captureVersion(){return {name:`Versión ${new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`,document:E.clone(doc()),result:E.clone(state.result),sourceStrokes,maskApplied:E.clone(appliedMask),appliedOptions,options:projectOptions(),colorEditor:currentColor(),title:title.textContent,compaction:globalThis.StudioEditor?.compaction?.serialize()||null,compactionArchive:E.clone(compactionArchive)};}
+  function captureVersion(){return {name:`Version ${new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`,document:E.clone(doc()),result:E.clone(state.result),sourceStrokes,maskApplied:E.clone(appliedMask),appliedOptions,options:projectOptions(),colorEditor:currentColor(),title:title.textContent,compaction:globalThis.StudioEditor?.compaction?.serialize()||null,compactionArchive:E.clone(compactionArchive)};}
   function remember(snapshot){if(!snapshot?.result)return;versions.unshift(snapshot);versions=versions.slice(0,5);}
   function restoreColor(editor){
     if(!editor)return;colorGroups={svg:editor.svg,inset:editor.inset,colors:{...editor.colors},regions:E.clone(editor.regions||[])};
     $('#analyze-color-groups').hidden=true;$('#color-groups-inset').value=String(editor.inset);$('#color-groups-strokes').checked=editor.showStrokes;$('#color-groups-above').checked=editor.above;renderColorGroups();
   }
-  function renderVersions(){const list=$('#editor-version-list');list.replaceChildren();if(!versions.length)list.append(element('p',{},'Todavía no hay versiones guardadas. Al regenerar se conservará el resultado anterior.'));
-    versions.forEach((version,index)=>{const button=element('button',{type:'button',class:'editor-version'},`${version.name} · ${version.document.strokes.length} trazos`);button.addEventListener('click',()=>{const current=captureVersion();versions.splice(index,1);restoreVersion(version);remember(current);$('#editor-versions-dialog').close();});list.append(button);});}
+  function renderVersions(){const list=$('#editor-version-list');list.replaceChildren();if(!versions.length)list.append(element('p',{},'No saved versions yet. Regenerating preserves the previous result.'));
+    versions.forEach((version,index)=>{const button=element('button',{type:'button',class:'editor-version'},`${version.name} · ${version.document.strokes.length} strokes`);button.addEventListener('click',()=>{const current=captureVersion();versions.splice(index,1);restoreVersion(version);remember(current);$('#editor-versions-dialog').close();});list.append(button);});}
   function restoreVersion(version){
     workspace.reset();strokeInspector?.reset();
     restoring=true;state.restoring=true;
@@ -431,22 +431,22 @@
     }finally{restoring=false;state.restoring=false;markDirty();}
   }
   function validateEditor(project){
-    const data=project.editor;if(!data||data.version!==1||!['mask','traces','color'].includes(data.mode)||typeof data.title!=='string'||data.title.length>120||!Array.isArray(data.versions)||data.versions.length>5)throw new Error('La edición del proyecto no es válida.');
+    const data=project.editor;if(!data||data.version!==1||!['mask','traces','color'].includes(data.mode)||typeof data.title!=='string'||data.title.length>120||!Array.isArray(data.versions)||data.versions.length>5)throw new Error('Invalid project edits.');
     function validateSnapshot(snapshot,result){
       E.validate(snapshot.document);E.validate({...E.create(snapshot.document.width,snapshot.document.height),maskEdits:snapshot.maskApplied});
-      if(result&&(snapshot.document.width!==result.width||snapshot.document.height!==result.height))throw new Error('La edición no coincide con las capas.');
-      if(snapshot.sourceStrokes!=null){if(!result||typeof snapshot.sourceStrokes!=='string')throw new Error('Los trazos originales no son válidos.');validateSvg(snapshot.sourceStrokes,result.width,result.height);}
-      if(snapshot.appliedOptions!=null&&(typeof snapshot.appliedOptions!=='string'||snapshot.appliedOptions.length>10000))throw new Error('Los ajustes aplicados no son válidos.');
+      if(result&&(snapshot.document.width!==result.width||snapshot.document.height!==result.height))throw new Error('Edits do not match layers.');
+      if(snapshot.sourceStrokes!=null){if(!result||typeof snapshot.sourceStrokes!=='string')throw new Error('Invalid original strokes.');validateSvg(snapshot.sourceStrokes,result.width,result.height);}
+      if(snapshot.appliedOptions!=null&&(typeof snapshot.appliedOptions!=='string'||snapshot.appliedOptions.length>10000))throw new Error('Invalid applied settings.');
     }
     validateSnapshot(data,project.result);
     for(const version of data.versions){
-      if(!version||typeof version.name!=='string'||version.name.length>100||typeof version.title!=='string'||version.title.length>120||!version.result)throw new Error('La versión guardada no es válida.');
+      if(!version||typeof version.name!=='string'||version.name.length>100||typeof version.title!=='string'||version.title.length>120||!version.result)throw new Error('Invalid saved version.');
       validateSnapshot(version,version.result);
-      if(version.document.width!==data.document.width||version.document.height!==data.document.height)throw new Error('La versión guardada corresponde a otra imagen.');
+      if(version.document.width!==data.document.width||version.document.height!==data.document.height)throw new Error('Saved version belongs to a different image.');
       validateProject({...project,editor:undefined,result:version.result,options:version.options,colorEditor:version.colorEditor,ui:{...project.ui,view:'result'}});
       globalThis.StudioEditor?.compaction?.validate(version.compaction,version.document);coherence.validateArchive(version.compactionArchive||[]);
     }
-    if(project.result&&data.document.strokes.length!==project.result.paths)throw new Error('La secuencia no coincide con las capas del proyecto.');
+    if(project.result&&data.document.strokes.length!==project.result.paths)throw new Error('Sequence does not match project layers.');
     globalThis.StudioEditor?.compaction?.validate(data.compaction,data.document);coherence.validateArchive(data.compactionArchive||[]);
   }
   function loaded(){flatReady=flatWorkspace.reset(state.file);animationPreview.close();workspace.reset();strokeInspector?.reset();traceColorVisible=true;history=E.history(E.create(state.width,state.height));globalThis.StudioEditor?.compaction?.reset();compactionArchive=[];globalThis.StudioCompactionUI?.clear();selected.clear();versions=[];pendingVersion=null;sourceStrokes=null;appliedMask=[];appliedOptions='';lastSvg='';maskLoaded=false;localMask=null;maskBaseFile=null;maskBaseKey='';maskImageData=null;listLimit=250;maskZoomOffset={x:0,y:0};manualZoom=false;setZoom(1);maskCanvas.width=state.width;maskCanvas.height=state.height;setMode('mask');render();const file=state.file;flatReady.then(()=>{if(file===state.file&&!history.past.length){history.present.flatColorSnapshot=flatWorkspace.getSnapshot();syncStatus();}}).catch(error=>toast(error.message));}
@@ -470,14 +470,14 @@
   }
   function changedView(){if(changingMode)return;syncVisibility();syncStatus();globalThis.StudioCompactionUI?.refresh();}
   function serialize(){const result={version:1,document:E.clone(doc()),sourceStrokes,maskApplied:E.clone(appliedMask),appliedOptions,versions:E.clone(versions),title:title.textContent.slice(0,120),mode};const compaction=globalThis.StudioEditor?.compaction?.serialize();if(compaction)result.compaction=compaction;if(compactionArchive.length)result.compactionArchive=E.clone(compactionArchive);return result;}
-  function canExport(){if(flatColorPending()){toast('Actualiza las capas para exportar el color aplicado.');return false;}if(!state.result||!doc().strokes.length)return false;if(maskPending()){toast('Actualiza el trazado para exportar las correcciones de tinta. El resultado anterior sigue disponible en Versiones.');return false;}return true;}
+  function canExport(){if(flatColorPending()){toast('Update layers to export applied color.');return false;}if(!state.result||!doc().strokes.length)return false;if(maskPending()){toast('Update strokes to export ink corrections. The previous result remains available in Versions.');return false;}return true;}
   function exportSvg(){if(!canExport())return;const url=URL.createObjectURL(new Blob([svg()],{type:'image/svg+xml'}));download(url,`${state.packageName}-trazos-editados.svg`);setTimeout(()=>URL.revokeObjectURL(url),1000);}
   async function exportZip(){
     if(!canExport())return;if(colorGroups){await exportEditedPackage();return;}
     const sequence=state.sequence,revision=state.revision,form=new FormData();form.append('file',new Blob([Uint8Array.from(atob(state.result.zip),c=>c.charCodeAt(0))],{type:'application/zip'}),'capas.zip');form.append('strokes',new Blob([svg()],{type:'image/svg+xml'}),'trazos.svg');
     $('#editor-export-zip').disabled=true;
-    try {const response=await fetch('/api/export-strokes',{method:'POST',body:form});if(!response.ok){let message;try{message=(await response.json()).detail;}catch{}throw new Error(message||'No se pudo preparar el resultado editado.');}
-      const blob=await response.blob();if(sequence!==state.sequence||revision!==state.revision)throw new Error('El proyecto cambió; vuelve a exportar.');const url=URL.createObjectURL(blob);download(url,`${state.packageName}-resultado-editado.zip`);setTimeout(()=>URL.revokeObjectURL(url),1000);
+    try {const response=await fetch('/api/export-strokes',{method:'POST',body:form});if(!response.ok){let message;try{message=(await response.json()).detail;}catch{}throw new Error(message||'Could not prepare edited result.');}
+      const blob=await response.blob();if(sequence!==state.sequence||revision!==state.revision)throw new Error('Project changed; export again.');const url=URL.createObjectURL(blob);download(url,`${state.packageName}-resultado-editado.zip`);setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(error){toast(error.message);}finally{syncStatus();}
   }
 
@@ -502,8 +502,8 @@
   $('#editor-clear-selection').addEventListener('click',()=>select([]));
   $('#editor-sequence-list').addEventListener('dragover',event=>{if(isStrokeDrag(event))event.preventDefault();});
   $('#editor-sequence-list').addEventListener('drop',event=>{if(!isStrokeDrag(event))return;event.preventDefault();const ids=dragIds;clearStrokeDrag();requestMove(ids,null);});
-  $('#editor-reverse').addEventListener('click',()=>{const next=E.clone(doc());for(const s of next.strokes)if(selected.has(s.id))s.d=E.reversePath(s.d);change('Invertir dirección',next);});
-  $('#editor-stroke-width').addEventListener('change',()=>{if(!$('#editor-stroke-width').value.trim()||!selected.size)return;const width=Number($('#editor-stroke-width').value);try{change('Cambiar grosor',TrazoDocumentActions.setStrokeWidth(doc(),[...selected],width));}catch(error){toast(error.message);}});
+  $('#editor-reverse').addEventListener('click',()=>{const next=E.clone(doc());for(const s of next.strokes)if(selected.has(s.id))s.d=E.reversePath(s.d);change('Reverse direction',next);});
+  $('#editor-stroke-width').addEventListener('change',()=>{if(!$('#editor-stroke-width').value.trim()||!selected.size)return;const width=Number($('#editor-stroke-width').value);try{change('Change stroke width',TrazoDocumentActions.setStrokeWidth(doc(),[...selected],width));}catch(error){toast(error.message);}});
   $('#editor-sequence-toggle').addEventListener('click',()=>{const open=$('#editor-sequence-toggle').getAttribute('aria-expanded')!=='true';$('#editor-sequence-toggle').setAttribute('aria-expanded',String(open));$('#editor-sequence-body').hidden=!open;sequence.classList.toggle('is-collapsed',!open);fitCanvas();});
   $('#editor-play').addEventListener('click',()=>{animationPreview.close();animationPlayer.show();});
   $('#editor-seek').addEventListener('input',()=>{animationPreview.close();animationPlayer.show({progress:Number($('#editor-seek').value)/1000,autoplay:false});});
@@ -529,7 +529,7 @@
   document.addEventListener('keyup',event=>{if(event.code==='Space'&&spaceTool!==null){tool=spaceTool;spaceTool=null;syncStatus();syncVisibility();}});
   document.addEventListener('click',event=>{for(const menu of $$('.editor-menu'))if(!menu.contains(event.target))menu.open=false;});
   function refreshStrokes(){lastSvg='';render();if(activeView()==='animation')playAnimation();}
-  function setOuterWidth(width){const ids=doc().strokes.filter(stroke=>stroke.outer).map(stroke=>stroke.id);if(ids.length)try{change('Cambiar grosor exterior',TrazoDocumentActions.setStrokeWidth(doc(),ids,width));}catch(error){toast(error.message);}}
+  function setOuterWidth(width){const ids=doc().strokes.filter(stroke=>stroke.outer).map(stroke=>stroke.id);if(ids.length)try{change('Change outer stroke width',TrazoDocumentActions.setStrokeWidth(doc(),ids,width));}catch(error){toast(error.message);}}
   window.StudioEditor={recordMotionChange,playbackPasses,playbackUi:animationPlayer,playbackSettings:Object.freeze({getCapabilities:()=>({name:'playback-settings',version:3,handAsset:HandAssets.options,handMotion:{values:HandMotion.modes,default:'CLASSIC'},entryPoint:'StudioEditor.playbackSettings',intro:{enabled:'introEnabled',durationMs:'introDuration',rangeMs:[100,3000],defaultMs:StudioAudiovisualDefaults.newProject.introDuration,defaultEnabled:StudioAudiovisualDefaults.newProject.introEnabled},colorDuration:{key:'colorDuration',rangeMs:[0,60000]},finalHold:{key:'finalHold',rangeMs:[0,3600000],defaultMs:StudioAudiovisualDefaults.newProject.finalHold},fpsDefault:StudioAudiovisualDefaults.fps,defaults:StudioAudiovisualDefaults.newProject,methods:['get','set']}),get:()=>({handMotion:'CLASSIC',handAsset:'D',...getPlaybackSettings()}),set:settings=>({handMotion:'CLASSIC',handAsset:'D',...setPlaybackSettings(settings)})}),refreshPlaybackSettings:()=>{animationPlayer.refreshSettings();animationPreview.refreshSettings();},processingSourceFile,flatColorPending,paintExportBlocker,serializeFlatColor:()=>flatWorkspace.serialize(),restoreFlatColor,validateFlatColorProject,flatColorBusy:()=>flatWorkspace.busy(),dockedInspector:true,localMaskPreview:true,refreshMaskPreview,loaded,generated,changedView,maskPreview,layersChanged:syncVisibility,svg,serialize,restore,validateProject:validateEditor,validateResult,refreshStrokes,setOuterWidth,maskEdits:()=>E.clone(doc().maskEdits),hasStrokes:()=>Boolean(doc().strokes.length),selection:()=>[...selected],historyInfo:()=>({past:history.past.length,future:history.future.length,limit:history.limit}),geometry:workspace.geometry,analyzeGroups:workspace.analyze,beginGeneration:()=>{flatWorkspace.cancel();workspace.reset();strokeInspector?.reset();pendingVersion=state.result?captureVersion():null;},select,setMode};
   window.StudioEditor.organization=StructuredOrganization.attach(E,{
     // The organization contract only accepts the microstroke preference.

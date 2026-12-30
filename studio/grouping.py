@@ -18,7 +18,7 @@ LIMIT = 12 * 1024 * 1024
 
 def _analyze(data, mask_data, strokes, ink_mode):
     if not isinstance(strokes, str) or len(strokes) > LIMIT:
-        raise ValueError('Las muestras de trazos superan el tamaño permitido.')
+        raise ValueError('Stroke samples exceed the permitted size.')
     samples = json.loads(strokes)
     options = TraceOptions(ink_mode=ink_mode)
     rgba = decode_rgba(data, options.max_pixels)
@@ -27,7 +27,7 @@ def _analyze(data, mask_data, strokes, ink_mode):
     rgb = np.clip(np.rint(rgba[...,:3]*alpha+255*(1-alpha)),0,255).astype(np.uint8)
     with Image.open(io.BytesIO(mask_data)) as image:
         if image.format != 'PNG' or image.size != (width, height):
-            raise ValueError('La máscara debe ser PNG y coincidir con la imagen.')
+            raise ValueError('The mask must be a PNG and match the image.')
         image.load()
         mask = np.array(image.convert('L')) < 128
     return analyze_zones(rgb, mask, samples)
@@ -39,7 +39,7 @@ async def stroke_zones(file: UploadFile = File(...), mask: UploadFile = File(...
     try:
         data, mask_data, geometry = await file.read(LIMIT+1), await mask.read(LIMIT+1), await strokes.read(LIMIT+1)
         if max(len(data), len(mask_data), len(geometry)) > LIMIT:
-            raise HTTPException(413, 'Los datos de agrupación superan el tamaño permitido.')
+            raise HTTPException(413, 'Grouping data exceeds the permitted size.')
         try:
             return await run_in_threadpool(_analyze, data, mask_data, geometry.decode('utf-8'), ink_mode)
         except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError) as error:

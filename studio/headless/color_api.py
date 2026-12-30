@@ -139,9 +139,9 @@ async def configure_color(session_id: str, request: ColorConfigurationChange) ->
 
 def _check_expected(context: dict[str, Any], expected: Expected) -> None:
     if any(context["identity"][key] != getattr(expected, key) for key in ("document_id", "revision", "fingerprint")):
-        raise _error(409, "STALE_REVISION", "El documento cambió antes del cálculo cromático.")
+        raise _error(409, "STALE_REVISION", "The document changed before color calculation.")
     if context["extractionStale"]:
-        raise _error(409, "LAYER_STALE", "La máscara o la geometría cambiaron; genera las capas explícitamente.")
+        raise _error(409, "LAYER_STALE", "The mask or geometry changed; generate the layers explicitly.")
 
 
 def _calculate_groups(context: dict[str, Any], request: GroupColorSimulation) -> dict[str, Any]:
@@ -194,7 +194,7 @@ def _calculate_transfer(context: dict[str, Any], request: TransferColorSimulatio
                 for assignment in proposal["assignments"]}
     for decision in request.decisions:
         if decision.region_id not in defaults:
-            raise ValueError("La decisión no pertenece a la propuesta.")
+            raise ValueError("The decision does not belong to the proposal.")
         defaults[decision.region_id] = decision.model_dump()
     decisions = list(defaults.values())
     rendered = _render_manifest(_render(sketch, reference, serialized, json.dumps(decisions), proposal["proposal_hash"]))

@@ -142,7 +142,7 @@ def _asset(url: str) -> tuple[bytes, str]:
         return base64.b64decode(url.split(",", 1)[1], validate=True), "image/png"
     if url.startswith("data:image/svg+xml;charset=utf-8,"):
         return unquote_to_bytes(url.split(",", 1)[1]), "image/svg+xml"
-    raise _error(422, "VISUAL_UNAVAILABLE", "La evidencia visual solicitada no está disponible.")
+    raise _error(422, "VISUAL_UNAVAILABLE", "The requested visual evidence is not available.")
 
 
 def _svg_body(url: str) -> str:
@@ -152,7 +152,7 @@ def _svg_body(url: str) -> str:
     svg = raw.decode("utf-8")
     start, end = svg.find(">"), svg.rfind("</svg>")
     if not svg.startswith("<svg ") or start < 0 or end <= start:
-        raise _error(422, "VISUAL_UNAVAILABLE", "La capa SVG oficial no es válida.")
+        raise _error(422, "VISUAL_UNAVAILABLE", "The official SVG layer is invalid.")
     return svg[start + 1:end]
 
 
@@ -172,7 +172,7 @@ async def compaction_visual(session_id: str, view: VISUAL_VIEWS, calculation_id:
     values = (x, y, width, height)
     if any(v is not None for v in values) and (any(v is None or not math.isfinite(v) for v in values)
                                               or width <= 0 or height <= 0):
-        raise _error(422, "INVALID_REGION", "Indica una región completa y finita.")
+        raise _error(422, "INVALID_REGION", "Specify a complete region with finite coordinates.")
     region = dict(zip(("x", "y", "width", "height"), values)) if all(v is not None for v in values) else None
     body = {"view": view, "calculationId": calculation_id, "index": index, "compareWith": compare_with,
             "fromIndex": compare_with, "toIndex": index, "position": position,
@@ -188,7 +188,7 @@ async def compaction_visual(session_id: str, view: VISUAL_VIEWS, calculation_id:
     elif view == "color":
         background, drawing = visuals.get("colorBackground"), visuals.get("proposal")
         if not background or not drawing:
-            raise _error(422, "VISUAL_UNAVAILABLE", "Falta la composición cromática oficial.")
+            raise _error(422, "VISUAL_UNAVAILABLE", "The official color composition is missing.")
         dimensions = (await _run(session_id, {"action": "inspect", "offset": 0, "limit": 1}))["dimensions"]
         w, h = dimensions["width"], dimensions["height"]
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
@@ -209,13 +209,13 @@ async def compaction_visual(session_id: str, view: VISUAL_VIEWS, calculation_id:
     else:
         url = visuals.get(view)
     if not url:
-        raise _error(422, "VISUAL_UNAVAILABLE", "La evidencia visual solicitada no está disponible.")
+        raise _error(422, "VISUAL_UNAVAILABLE", "The requested visual evidence is not available.")
     blob, mime = _asset(url)
     document = (await _run(session_id, {"action": "inspect", "offset": 0, "limit": 1}))["dimensions"]
     source_width = document["width"] * (2 if view == "side" else 1)
     source_height = document["height"]
     if region is not None and (x < 0 or y < 0 or x + width > source_width or y + height > source_height):
-        raise _error(422, "INVALID_REGION", "La región supera el lienzo.")
+        raise _error(422, "INVALID_REGION", "The region extends beyond the canvas.")
     if region is None:
         region = {"x": 0, "y": 0, "width": source_width, "height": source_height}
     if view == "curtain":

@@ -45,7 +45,7 @@ class MaskEdit(BaseModel):
     @classmethod
     def exact_size(cls, value):
         if type(value) not in (int, float) or not math.isfinite(value):
-            raise ValueError("El tamaño del pincel debe ser un número finito.")
+            raise ValueError("Brush size must be a finite number.")
         return value
 
     @field_validator("points", mode="before")
@@ -55,7 +55,7 @@ class MaskEdit(BaseModel):
                 any(not isinstance(point, list) or len(point) != 2 or
                     any(type(coordinate) not in (int, float) or not math.isfinite(coordinate)
                         for coordinate in point) for point in value)):
-            raise ValueError("Los puntos deben ser pares de coordenadas numéricas finitas.")
+            raise ValueError("Points must be pairs of finite numeric coordinates.")
         return value
 
 
@@ -155,7 +155,7 @@ def _calculate(source: bytes, config: dict[str, Any], edits: list[dict[str, Any]
 async def simulate_mask(session_id: str, request: SimulateMask) -> MaskReply:
     context = await _run(session_id, {"action": "mask_context"})
     if context["identity"]["document_id"] != request.expected.document_id or context["identity"]["revision"] != request.expected.revision or context["identity"]["fingerprint"] != request.expected.fingerprint:
-        raise _error(409, "STALE_REVISION", "La identidad documental cambió antes de simular.")
+        raise _error(409, "STALE_REVISION", "The document identity changed before simulation.")
     config = MaskConfiguration.model_validate(context["configuration"])
     if request.configuration is not None:
         config = config.model_copy(update=request.configuration.model_dump(exclude_unset=True))

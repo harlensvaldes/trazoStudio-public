@@ -86,7 +86,7 @@ atexit.register(lambda: [cleanup(job) for job in list(jobs.values())])
 def lookup(key):
     with jobs_lock:
         job = jobs.get(key)
-        if not job: raise HTTPException(404, 'Trabajo inexistente o caducado.')
+        if not job: raise HTTPException(404, 'Job not found or expired.')
         job['touched'] = time.monotonic()
         return job
 
@@ -96,7 +96,7 @@ def check_origin(request):
     if origin:
         candidate=urlsplit(origin); actual=request.url
         if candidate.scheme != actual.scheme or candidate.netloc.lower() != actual.netloc.lower():
-            raise HTTPException(403,'Origen no autorizado.')
+            raise HTTPException(403,'Origin is not authorized.')
 
 
 @router.get('/capabilities')
@@ -106,23 +106,23 @@ def get_capabilities(): return capabilities()
 @router.post('/jobs')
 async def create(request: Request):
     check_origin(request)
-    if request.headers.get('content-type','').split(';')[0].strip().lower()!='application/json': raise HTTPException(415,'Se requiere JSON.')
+    if request.headers.get('content-type','').split(';')[0].strip().lower()!='application/json': raise HTTPException(415,'JSON is required.')
     payload=bytearray()
     async for chunk in request.stream():
         payload.extend(chunk)
-        if len(payload)>4096: raise HTTPException(413,'Configuración demasiado grande.')
+        if len(payload)>4096: raise HTTPException(413,'Configuration is too large.')
     try:
         import json
         body=json.loads(payload)
-    except (ValueError,UnicodeDecodeError): raise HTTPException(422,'JSON no válido.')
+    except (ValueError,UnicodeDecodeError): raise HTTPException(422,'Invalid JSON.')
     if not isinstance(body, dict) or set(body) != {'width','height','fps','frames','crf'}:
-        raise HTTPException(422, 'Configuración no válida.')
+        raise HTTPException(422, 'Invalid configuration.')
     w,h,fps,n,crf = (body[k] for k in ('width','height','fps','frames','crf'))
     if any(type(x) is not int for x in (w,h,fps,n,crf)) or min(w,h)<2 or max(w,h)>4096 or w*h>16777216 or w%2 or h%2 or fps not in (24,25,30,60) or not 1<=n<=216000 or not 0<=crf<=51:
-        raise HTTPException(422, 'Dimensiones, FPS, fotogramas o calidad no válidos.')
-    if not await run_in_threadpool(lambda: capabilities()['available']): raise HTTPException(503, 'FFmpeg, ffprobe o libx264 no están disponibles.')
+        raise HTTPException(422, 'Invalid dimensions, frame rate, frame count or quality.')
+    if not await run_in_threadpool(lambda: capabilities()['available']): raise HTTPException(503, 'FFmpeg, ffprobe or libx264 are not available.')
     with jobs_lock:
-        if jobs: raise HTTPException(409, 'Ya existe una exportación activa o pendiente de descarga.')
+        if jobs: raise HTTPException(409, 'An export is already running or awaiting download.')
         key = uuid.uuid4().hex
         jobs[key] = start_encoder(w, h, fps, n, crf)
     return {'jobId':key,'frames':n}
@@ -133,34 +133,34 @@ def start_encoder(w, h, fps, n, crf, *, parent=None):
     directory = tempfile.mkdtemp(prefix='trazostudio-video-', dir=parent)
     if shutil.disk_usage(directory).free < MIN_FREE:
         shutil.rmtree(directory, ignore_errors=True)
-        raise HTTPException(507, 'No hay espacio libre suficiente.')
+        raise HTTPException(507, 'Not enough free storage space.')
     output = str(Path(directory) / 'complete.mp4')
     args = [binary('ffmpeg'),'-hide_banner','-loglevel','error','-f','image2pipe','-framerate',str(fps),'-vcodec','png','-i','pipe:0','-an','-c:v','libx264','-preset','medium','-crf',str(crf),'-pix_fmt','yuv420p','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,setparams=range=limited:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709','-color_primaries','bt709','-color_trc','iec61966-2-1','-colorspace','bt709','-color_range','tv','-movflags','+faststart','-y',output]
     try:
         proc = subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,bufsize=0,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     except OSError as exc:
         shutil.rmtree(directory,ignore_errors=True)
-        raise HTTPException(503, 'No se pudo iniciar FFmpeg.') from exc
+        raise HTTPException(503, 'Could not start FFmpeg.') from exc
     return {'dir':directory,'output':output,'proc':proc,'width':w,'height':h,'fps':fps,'frames':n,'index':0,'status':'rendering','lock':threading.Lock(),'ingress':threading.Lock(),'cancel':threading.Event(),'touched':time.monotonic()}
 
 
 def append_frame(job,index,data):
     with job['lock']:
-        if job['cancel'].is_set() or job['status']!='rendering': raise HTTPException(409,'Trabajo no disponible.')
-        if index != job['index'] or index >= job['frames']: raise HTTPException(409,'Índice de fotograma fuera de orden.')
+        if job['cancel'].is_set() or job['status']!='rendering': raise HTTPException(409,'Job is not available.')
+        if index != job['index'] or index >= job['frames']: raise HTTPException(409,'Frame index is out of order.')
         try:
             with Image.open(io.BytesIO(data)) as im:
-                if im.format!='PNG' or im.size!=(job['width'],job['height']): raise ValueError('Dimensiones o formato incorrectos.')
+                if im.format!='PNG' or im.size!=(job['width'],job['height']): raise ValueError('Incorrect dimensions or format.')
                 im.verify()
-        except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError) as exc: raise HTTPException(422,'Fotograma PNG no válido o de tamaño incorrecto.') from exc
-        if shutil.disk_usage(job['dir']).free < MIN_FREE or (os.path.exists(job['output']) and os.path.getsize(job['output']) > MAX_OUTPUT): raise HTTPException(507,'Límite de almacenamiento alcanzado.')
+        except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError) as exc: raise HTTPException(422,'Invalid PNG frame or incorrect dimensions.') from exc
+        if shutil.disk_usage(job['dir']).free < MIN_FREE or (os.path.exists(job['output']) and os.path.getsize(job['output']) > MAX_OUTPUT): raise HTTPException(507,'Storage limit reached.')
         try:
             view=memoryview(data)
             while view:
                 written=job['proc'].stdin.write(view)
                 if not written: raise BrokenPipeError()
                 view=view[written:]
-        except (OSError, ValueError) as exc: raise HTTPException(500,'FFmpeg interrumpió la codificación.') from exc
+        except (OSError, ValueError) as exc: raise HTTPException(500,'FFmpeg interrupted encoding.') from exc
         job['index']+=1;job['touched']=time.monotonic()
         return {'accepted':job['index'],'frames':job['frames']}
 
@@ -168,12 +168,12 @@ def append_frame(job,index,data):
 @router.put('/jobs/{key}/frames/{index}')
 async def frame(key: str,index: int,request: Request):
     check_origin(request);job=lookup(key)
-    if not job['ingress'].acquire(blocking=False): raise HTTPException(409,'Hay otro fotograma en curso.')
+    if not job['ingress'].acquire(blocking=False): raise HTTPException(409,'Another frame is being processed.')
     try:
         data=bytearray()
         async for chunk in request.stream():
             data.extend(chunk)
-            if len(data)>MAX_BYTES: raise HTTPException(413,'Fotograma demasiado grande.')
+            if len(data)>MAX_BYTES: raise HTTPException(413,'Frame is too large.')
         return await run_in_threadpool(append_frame,job,index,data)
     except ClientDisconnect:
         with jobs_lock: jobs.pop(key,None)
@@ -184,11 +184,11 @@ async def frame(key: str,index: int,request: Request):
 
 def finish_job(job):
     with job['lock']:
-        if job['status']!='rendering' or job['index']!=job['frames']: raise HTTPException(409,'Faltan fotogramas.')
+        if job['status']!='rendering' or job['index']!=job['frames']: raise HTTPException(409,'Frames are missing.')
         job['status']='finalizing'; job['proc'].stdin.close()
         try: code=job['proc'].wait(timeout=300)
-        except subprocess.TimeoutExpired: job['proc'].kill(); job['proc'].wait(); raise HTTPException(500,'FFmpeg no finalizó a tiempo.')
-        if job['cancel'].is_set() or code!=0 or not os.path.isfile(job['output']) or not os.path.getsize(job['output']): raise HTTPException(500,'FFmpeg no produjo un MP4 válido.')
+        except subprocess.TimeoutExpired: job['proc'].kill(); job['proc'].wait(); raise HTTPException(500,'FFmpeg did not finish in time.')
+        if job['cancel'].is_set() or code!=0 or not os.path.isfile(job['output']) or not os.path.getsize(job['output']): raise HTTPException(500,'FFmpeg did not produce a valid MP4.')
         try:
             probe=subprocess.Popen([binary('ffprobe'),'-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_frames:format=duration','-of','json',job['output']],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             job['probe_proc']=probe
@@ -197,11 +197,11 @@ def finish_job(job):
             except subprocess.TimeoutExpired:
                 probe.kill();probe.communicate();raise
             finally: job['probe_proc']=None
-            if probe.returncode!=0 or job['cancel'].is_set(): raise ValueError('ffprobe interrumpido')
+            if probe.returncode!=0 or job['cancel'].is_set(): raise ValueError('ffprobe was interrupted')
             import json
             metadata=json.loads(output); stream=metadata['streams'][0]
-            if stream['codec_name']!='h264' or stream['pix_fmt']!='yuv420p' or int(stream['width'])!=job['width'] or int(stream['height'])!=job['height'] or int(stream['nb_read_frames'])!=job['frames'] or Fraction(stream['avg_frame_rate'])!=job['fps'] or abs(float(metadata['format']['duration'])-job['frames']/job['fps'])>0.001: raise ValueError('Metadatos no coinciden')
-        except (OSError,subprocess.SubprocessError,ValueError,ZeroDivisionError,KeyError,IndexError) as exc: raise HTTPException(500,'No se pudo verificar el MP4 terminado.') from exc
+            if stream['codec_name']!='h264' or stream['pix_fmt']!='yuv420p' or int(stream['width'])!=job['width'] or int(stream['height'])!=job['height'] or int(stream['nb_read_frames'])!=job['frames'] or Fraction(stream['avg_frame_rate'])!=job['fps'] or abs(float(metadata['format']['duration'])-job['frames']/job['fps'])>0.001: raise ValueError('Metadata does not match')
+        except (OSError,subprocess.SubprocessError,ValueError,ZeroDivisionError,KeyError,IndexError) as exc: raise HTTPException(500,'Could not verify the finished MP4.') from exc
         job['metadata']=metadata;job['status']='completed';job['touched']=time.monotonic()
         return {'status':'completed','metadata':metadata,'bytes':os.path.getsize(job['output'])}
 
@@ -218,11 +218,11 @@ def verify_decoding(job):
             proc.kill()
         _, error = proc.communicate(timeout=300)
         if proc.returncode or job['cancel'].is_set():
-            raise HTTPException(500, 'El MP4 no se decodificó completamente.')
+            raise HTTPException(500, 'The MP4 could not be decoded completely.')
         return {'decoded': True, 'stderr_bytes': len(error)}
     except subprocess.TimeoutExpired as exc:
         proc.kill();proc.communicate()
-        raise HTTPException(500, 'La verificación del MP4 agotó el tiempo.') from exc
+        raise HTTPException(500, 'MP4 verification timed out.') from exc
     finally:
         job['verify_proc'] = None
 
@@ -260,7 +260,7 @@ def cancel(key: str,request: Request):
 @router.get('/jobs/{key}/result')
 def result(key: str):
     job=lookup(key)
-    if job['status']!='completed': raise HTTPException(409,'El vídeo aún no ha terminado.')
+    if job['status']!='completed': raise HTTPException(409,'The video is not finished yet.')
     def remove():
         with jobs_lock: jobs.pop(key,None)
         cleanup(job)

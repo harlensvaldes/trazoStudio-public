@@ -36,23 +36,23 @@
 
   // The runtime and capability discovery use exactly the same schemas.
   function check(value,schema,path='$'){
-    if(schema.anyOf){if(!schema.anyOf.some(s=>{try{check(value,s,path);return true;}catch{return false;}}))error('INVALID_INPUT',`${path}: tipo de referencia no válido.`);return;}
-    if(schema.oneOf){if(schema.oneOf.filter(s=>{try{check(value,s,path);return true;}catch{return false;}}).length!==1)error('INVALID_INPUT',`${path}: operación desconocida o parámetros no válidos.`);return;}
-    if(schema.const!==undefined&&value!==schema.const)error('INVALID_INPUT',`${path}: valor no admitido.`);
-    if(schema.enum&&!schema.enum.includes(value))error('INVALID_INPUT',`${path}: valor no admitido.`);
+    if(schema.anyOf){if(!schema.anyOf.some(s=>{try{check(value,s,path);return true;}catch{return false;}}))error('INVALID_INPUT',`${path}: invalid reference type.`);return;}
+    if(schema.oneOf){if(schema.oneOf.filter(s=>{try{check(value,s,path);return true;}catch{return false;}}).length!==1)error('INVALID_INPUT',`${path}: unknown operation or invalid parameters.`);return;}
+    if(schema.const!==undefined&&value!==schema.const)error('INVALID_INPUT',`${path}: unsupported value.`);
+    if(schema.enum&&!schema.enum.includes(value))error('INVALID_INPUT',`${path}: unsupported value.`);
     const type=value===null?'null':Array.isArray(value)?'array':typeof value;
-    if(schema.type&&!(schema.type==='integer'?Number.isInteger(value):type===schema.type))error('INVALID_INPUT',`${path}: se requiere ${schema.type}.`);
-    if(type==='number'&&(!Number.isFinite(value)||(schema.minimum!==undefined&&value<schema.minimum)))error('INVALID_INPUT',`${path}: número fuera de rango.`);
-    if(type==='string'&&((schema.minLength&&value.trim().length<schema.minLength)||(schema.maxLength&&value.length>schema.maxLength)||(schema.pattern&&!new RegExp(schema.pattern).test(value))))error('INVALID_INPUT',`${path}: texto no válido.`);
+    if(schema.type&&!(schema.type==='integer'?Number.isInteger(value):type===schema.type))error('INVALID_INPUT',`${path}: ${schema.type} is required.`);
+    if(type==='number'&&(!Number.isFinite(value)||(schema.minimum!==undefined&&value<schema.minimum)))error('INVALID_INPUT',`${path}: number out of range.`);
+    if(type==='string'&&((schema.minLength&&value.trim().length<schema.minLength)||(schema.maxLength&&value.length>schema.maxLength)||(schema.pattern&&!new RegExp(schema.pattern).test(value))))error('INVALID_INPUT',`${path}: invalid text.`);
     if(type==='array'){
-      if((schema.minItems&&value.length<schema.minItems)||(schema.maxItems!==undefined&&value.length>schema.maxItems)||(schema.uniqueItems&&new Set(value.map(v=>JSON.stringify(v))).size!==value.length))error('INVALID_INPUT',`${path}: cardinalidad o unicidad no válida.`);
+      if((schema.minItems&&value.length<schema.minItems)||(schema.maxItems!==undefined&&value.length>schema.maxItems)||(schema.uniqueItems&&new Set(value.map(v=>JSON.stringify(v))).size!==value.length))error('INVALID_INPUT',`${path}: invalid cardinality or uniqueness.`);
       if(schema.items)value.forEach((v,i)=>check(v,schema.items,`${path}[${i}]`));
     }
     if(type==='object'){
-      for(const key of schema.required||[])if(!Object.hasOwn(value,key))error('INVALID_INPUT',`${path}: falta ${key}.`);
+      for(const key of schema.required||[])if(!Object.hasOwn(value,key))error('INVALID_INPUT',`${path}: missing ${key}.`);
       for(const key of Object.keys(value)){
         if(schema.properties?.[key])check(value[key],schema.properties[key],`${path}.${key}`);
-        else if(schema.additionalProperties===false)error('INVALID_INPUT',`${path}: parámetro no admitido ${key}.`);
+        else if(schema.additionalProperties===false)error('INVALID_INPUT',`${path}: unsupported parameter ${key}.`);
       }
     }
   }
@@ -108,9 +108,9 @@
   }
   const order=d=>({policy:d.orderPolicy,stale:d.orderStale,manualOrder:d.manualOrder,sequence:d.strokes.map(s=>s.id)});
   function filter(kit,inventory,query){
-    check(query,QUERY);const known=(list,values)=>{if(values?.some(id=>!list.some(x=>x.id===id)))error('UNKNOWN_REFERENCE','La consulta contiene IDs desconocidos.');};
+    check(query,QUERY);const known=(list,values)=>{if(values?.some(id=>!list.some(x=>x.id===id)))error('UNKNOWN_REFERENCE','The query contains unknown IDs.');};
     known(inventory.strokes,query.ids);known(inventory.zones,query.zones);known(inventory.groups,query.groups);
-    for(const prefix of ['length','width','boundsWidth','boundsHeight'])if(query[prefix+'Min']!==undefined&&query[prefix+'Max']!==undefined&&query[prefix+'Min']>query[prefix+'Max'])error('INVALID_INPUT',`Rango invertido: ${prefix}.`);
+    for(const prefix of ['length','width','boundsWidth','boundsHeight'])if(query[prefix+'Min']!==undefined&&query[prefix+'Max']!==undefined&&query[prefix+'Min']>query[prefix+'Max'])error('INVALID_INPUT',`Reversed range: ${prefix}.`);
     const selected=new Set(kit.inspector.select(inventory,query));
     return inventory.strokes.filter(s=>{
       if(!selected.has(s.id))return false;
@@ -129,22 +129,22 @@
       for(const [alias,entry] of aliases)if(entry.kind===kind&&entry.id===id)aliases.delete(alias);
     };
     const shot=d=>kit.project.read(d,{type:'activo'}),inversions=kit.inversions.create(kit.canonical.fingerprint(before));
-    const strokeIds=values=>{check(values,ids);const known=new Set(next.strokes.map(s=>s.id));if(values.some(id=>!known.has(id)))error('UNKNOWN_STROKE','ID de trazo desconocido.');return values;};
+    const strokeIds=values=>{check(values,ids);const known=new Set(next.strokes.map(s=>s.id));if(values.some(id=>!known.has(id)))error('UNKNOWN_STROKE','Unknown stroke ID.');return values;};
     const resolve=(value,kind,nullable=false)=>{
       if(value===null&&nullable)return null;
-      let id=value;if(object(value)){const entry=aliases.get(value.ref);if(!entry||entry.kind!==kind)error('UNKNOWN_REFERENCE','Alias inexistente o de otro tipo.');id=entry.id;}
-      if(retired[kind].has(id))error('UNKNOWN_REFERENCE',`La referencia de ${kind} fue eliminada en este lote.`);
-      if(!next[kind].some(x=>x.id===id))error('UNKNOWN_REFERENCE',`ID de ${kind} desconocido.`);return id;
+      let id=value;if(object(value)){const entry=aliases.get(value.ref);if(!entry||entry.kind!==kind)error('UNKNOWN_REFERENCE','Alias does not exist or is of another type.');id=entry.id;}
+      if(retired[kind].has(id))error('UNKNOWN_REFERENCE',`The ${kind} reference was deleted in this batch.`);
+      if(!next[kind].some(x=>x.id===id))error('UNKNOWN_REFERENCE',`Unknown ${kind} ID.`);return id;
     };
     const stale=()=>{next.orderStale=next.orderPolicy!=='manual';};
     for(const operation of operations){
-      const {type}=operation,schema=OPERATIONS[type];if(!schema)error('UNKNOWN_OPERATION','Operación desconocida.');
+      const {type}=operation,schema=OPERATIONS[type];if(!schema)error('UNKNOWN_OPERATION','Unknown operation.');
       check(operation,{...schema,properties:{type:{const:type},...schema.properties},required:['type',...schema.required]});
       const chosen=operation.ids===undefined?null:strokeIds(operation.ids);
       switch(type){
         case 'permute':next=E.permute(next,chosen);explicit=[...chosen];break;
         case 'createZone':case 'createGroup':{
-          if(declared.has(operation.as))error('DUPLICATE_ALIAS','Alias repetido dentro del lote.');
+          if(declared.has(operation.as))error('DUPLICATE_ALIAS','Duplicate alias within the batch.');
           const kind=type==='createZone'?'zones':'groups',prior=new Set(next[kind].map(x=>x.id));
           const prefix=kind==='zones'?'zone-user-':'group-';let number=1;while(reserved[kind].has(prefix+number))number++;
           const freshId=prefix+number;reserved[kind].add(freshId);
@@ -164,7 +164,7 @@
         }
         case 'moveZone':next=E.moveZone(next,resolve(operation.zone,'zones'),resolve(operation.before,'zones',true));break;
         case 'deleteZone':{
-          const id=resolve(operation.zone,'zones'),target=resolve(operation.reassignTo,'zones',true);if(id===target)error('INVALID_REFERENCE','Una zona eliminada no puede ser el destino.');
+          const id=resolve(operation.zone,'zones'),target=resolve(operation.reassignTo,'zones',true);if(id===target)error('INVALID_REFERENCE','A deleted zone cannot be the destination.');
           next=E.assignZone(next,next.strokes.filter(s=>s.zone===id).map(s=>s.id),target);next.zones=next.zones.filter(z=>z.id!==id);retire('zones',id);break;
         }
         case 'setGroupMembers':case 'addGroupMembers':case 'removeGroupMembers':{
@@ -174,16 +174,16 @@
         case 'deleteGroup':{const id=resolve(operation.group,'groups');next.groups=next.groups.filter(g=>g.id!==id);retire('groups',id);break;}
         case 'setPass':next=E.setPass(next,chosen,operation.pass);break;
         case 'setPins':{
-          if(operation.zonePinned===undefined&&operation.passPinned===undefined)error('INVALID_INPUT','Indica al menos una fijación.');
+          if(operation.zonePinned===undefined&&operation.passPinned===undefined)error('INVALID_INPUT','Specify at least one pinned property.');
           const wanted=new Set(chosen);for(const s of next.strokes)if(wanted.has(s.id))for(const key of ['zonePinned','passPinned'])if(operation[key]!==undefined)s[key]=operation[key];break;
         }
         case 'reverseStrokes':{
-          if(!chosen.length)error('INVALID_INPUT','La inversión necesita al menos un ID.');
+          if(!chosen.length)error('INVALID_INPUT','Reversal requires at least one ID.');
           const prior=E.clone(next),wanted=new Set(chosen);for(const s of next.strokes)if(wanted.has(s.id))s.d=E.reversePath(s.d);
           kit.inversions.record(inversions,'invertir',chosen,prior,next);stale();break;
         }
         case 'setOrderPolicy':
-          if(explicit&&operation.policy!=='manual')error('PERMUTATION_CONFLICT','Una política posterior no puede sobrescribir la permutación explícita.');
+          if(explicit&&operation.policy!=='manual')error('PERMUTATION_CONFLICT','A later policy cannot override the explicit permutation.');
           next=E.setOrderPolicy(next,operation.policy);break;
         case 'pruneEmpty':{
           const prior=next;next=E.pruneEmpty(next);for(const kind of ['zones','groups'])for(const entity of prior[kind])if(!next[kind].some(y=>y.id===entity.id))retire(kind,entity.id);break;
@@ -191,9 +191,9 @@
       }
       next=E.validate(next);
     }
-    if(explicit&&!kit.canonical.equal(explicit,next.strokes.map(s=>s.id)))error('PERMUTATION_CONFLICT','La secuencia final no coincide con la permutación explícita.');
+    if(explicit&&!kit.canonical.equal(explicit,next.strokes.map(s=>s.id)))error('PERMUTATION_CONFLICT','The final sequence does not match the explicit permutation.');
     const integrity=kit.integrity.compare(shot(before),shot(next),{inversions});
-    if(integrity.documentVerdict!=='PASS')throw Object.assign(new Error(`El lote no supera la integridad documental: ${integrity.rules.filter(r=>r.scope!=='proyecto'&&r.status!=='PASS').map(r=>r.id).join(', ')}.`),{code:'INTEGRITY_FAILED',integrity});
+    if(integrity.documentVerdict!=='PASS')throw Object.assign(new Error(`The batch fails document integrity: ${integrity.rules.filter(r=>r.scope!=='proyecto'&&r.status!=='PASS').map(r=>r.id).join(', ')}.`),{code:'INTEGRITY_FAILED',integrity});
     const inventory=kit.inspector.inspect(shot(next)),beforeById=new Map(before.strokes.map((s,i)=>[s.id,{stroke:s,index:i}]));
     const affectedIds=next.strokes.filter((s,i)=>beforeById.get(s.id).index!==i||!kit.canonical.equal(beforeById.get(s.id).stroke,s)||
       !kit.canonical.equal(before.groups.filter(g=>g.members.includes(s.id)),next.groups.filter(g=>g.members.includes(s.id)))||
@@ -208,13 +208,13 @@
   // Adapter contract: read, scope (changes on history replacement), revision,
   // available, commit (only E.commit), afterCommit (dirty/render), selection/select.
   function create(E,kit,adapter,sessionId,operationalState=null){
-    if(!kit?.editorDocument?.matches)error('DEPENDENCY_MISMATCH','EditorDocument no está verificado contra el lock.');
-    if(typeof sessionId!=='string'||!sessionId)error('INVALID_SESSION','Se necesita una identidad nueva de sesión.');
+    if(!kit?.editorDocument?.matches)error('DEPENDENCY_MISMATCH','EditorDocument is not verified against the lock.');
+    if(typeof sessionId!=='string'||!sessionId)error('INVALID_SESSION','A new session identity is required.');
     const records=new Map(),scopes=new WeakMap();let serial=0;
     if(operationalState?.records){
-      if(!Array.isArray(operationalState.records)||operationalState.records.length>MAX_REQUESTS)error('INVALID_REGISTRY','Registro de peticiones no válido.');
+      if(!Array.isArray(operationalState.records)||operationalState.records.length>MAX_REQUESTS)error('INVALID_REGISTRY','Invalid request registry.');
       for(const entry of operationalState.records){
-        if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||typeof entry[1]?.hash!=='string'||!object(entry[1].receipt)||records.has(entry[0]))error('INVALID_REGISTRY','Registro de peticiones no válido.');
+        if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||typeof entry[1]?.hash!=='string'||!object(entry[1].receipt)||records.has(entry[0]))error('INVALID_REGISTRY','Invalid request registry.');
         records.set(entry[0],copyRegistry(entry[1]));
       }
     }
@@ -224,11 +224,11 @@
     const base=(requestId=null)=>({status:'rejected',requestId,beforeFingerprint:null,afterFingerprint:null,operations:[],operationsApplied:[],affectedIds:[],created:{zones:[],groups:[]},deleted:{zones:[],groups:[]},
       inversions:null,integrity:null,order:null,warnings:[],errors:[],historyEntries:0});
     const failed=(result,e)=>({...result,status:'rejected',operationsApplied:[],validation:{ok:false},integrity:e.integrity||result.integrity,errors:[{code:e.code||'OPERATION_FAILED',message:e.message||String(e)}]});
-    function guard(value){check(value,EXPECTED);if(!adapter.available())error('NOT_AVAILABLE','El Studio no tiene un documento activo disponible para organizar.');if(!kit.canonical.equal(value,expected()))error('STALE_DOCUMENT','El documento, la revisión o la sesión han cambiado. Consulta de nuevo.');}
-    function getDocument(){let result=base();try{if(!adapter.available())error('NOT_AVAILABLE','No hay documento activo disponible.');const document=copy(adapter.read()),stamp=expected();return {...result,status:'ok',beforeFingerprint:stamp.fingerprint,afterFingerprint:stamp.fingerprint,expected:stamp,document,order:order(document),history:adapter.historyInfo?.()||null,selection:adapter.selection()};}catch(e){return failed(result,e);}}
+    function guard(value){check(value,EXPECTED);if(!adapter.available())error('NOT_AVAILABLE','Studio has no active document available for organization.');if(!kit.canonical.equal(value,expected()))error('STALE_DOCUMENT','The document, revision, or session has changed. Query again.');}
+    function getDocument(){let result=base();try{if(!adapter.available())error('NOT_AVAILABLE','No active document available.');const document=copy(adapter.read()),stamp=expected();return {...result,status:'ok',beforeFingerprint:stamp.fingerprint,afterFingerprint:stamp.fingerprint,expected:stamp,document,order:order(document),history:adapter.historyInfo?.()||null,selection:adapter.selection()};}catch(e){return failed(result,e);}}
     function inspect(){const result=getDocument();if(result.status!=='ok')return result;try{return {...result,inventory:kit.inspector.inspect(kit.project.read(result.document,{type:'activo'}))};}catch(e){return failed(result,e);}}
     function query(criteria={}){const result=inspect();if(result.status!=='ok')return result;try{return {...result,ids:filter(kit,result.inventory,criteria)};}catch(e){return failed(result,e);}}
-    function select(request){let result=base();try{check(request,op({expected:EXPECTED,ids}));guard(request.expected);const before=adapter.read();filter(kit,kit.inspector.inspect(kit.project.read(before)),{ids:request.ids});adapter.select([...request.ids]);const current=expected();if(!kit.canonical.equal(current,request.expected))error('SELECTION_MUTATED_DOCUMENT','La selección modificó el documento.');return {...result,status:'selected',beforeFingerprint:current.fingerprint,afterFingerprint:current.fingerprint,ids:adapter.selection(),order:order(before)};}catch(e){return failed(result,e);}}
+    function select(request){let result=base();try{check(request,op({expected:EXPECTED,ids}));guard(request.expected);const before=adapter.read();filter(kit,kit.inspector.inspect(kit.project.read(before)),{ids:request.ids});adapter.select([...request.ids]);const current=expected();if(!kit.canonical.equal(current,request.expected))error('SELECTION_MUTATED_DOCUMENT','Selection modified the document.');return {...result,status:'selected',beforeFingerprint:current.fingerprint,afterFingerprint:current.fingerprint,ids:adapter.selection(),order:order(before)};}catch(e){return failed(result,e);}}
     function transaction(raw,simulate){
       let result=base(),request=null,hash=null,before=null,next=null,committed=false,stamp=null;
       try{
@@ -236,31 +236,31 @@
         kit.canonical.canonicalize(raw);request=copy(raw);result.requestId=typeof request?.requestId==='string'?request.requestId:null;
         check(request?.requestId,string);result.expected=request.expected||null;hash=kit.canonical.sha256(kit.canonical.canonicalize(request));result.contentHash=hash;
         if(!simulate&&records.has(request.requestId)){
-          const entry=records.get(request.requestId);if(entry.hash!==hash)error('REQUEST_CONFLICT','Esta identidad de petición ya tiene otro contenido.');
-          if(entry.pending)error('REQUEST_IN_PROGRESS','La petición con ese ID sigue en curso; consulta su estado antes de reintentar.');
+          const entry=records.get(request.requestId);if(entry.hash!==hash)error('REQUEST_CONFLICT','This request ID already has different content.');
+          if(entry.pending)error('REQUEST_IN_PROGRESS','The request with that ID is still running; check its status before retrying.');
           const receipt=copy(entry.receipt),current=expected();return {...receipt,replayed:true,current, currentMatchesReceipt:current.documentId===receipt.expected?.documentId&&current.fingerprint===receipt.afterFingerprint,
             warnings:[...receipt.warnings,'Recibo original; no se ha repetido el commit. Comprueba current antes de continuar.']};
         }
         check(request,REQUEST);guard(request.expected);stamp=expected();before=copy(adapter.read());result.beforeFingerprint=stamp.fingerprint;result.afterFingerprint=stamp.fingerprint;result.expected=stamp;
-        if(!simulate&&records.size>=MAX_REQUESTS)error('REGISTRY_FULL','Registro de sesión completo; no se expulsan recibos. Guarda y reconcilia antes de iniciar otra sesión.');
+        if(!simulate&&records.size>=MAX_REQUESTS)error('REGISTRY_FULL','Session registry full; receipts are not evicted. Save and reconcile before starting another session.');
         const prepared=prepare(E,kit,before,request.operations);next=prepared.next;Object.assign(result,prepared.summary);
         result.afterFingerprint=fingerprint(next);result.referencePlan=adapter.referencePlan?.(before,next)||null;const changed=result.afterFingerprint!==result.beforeFingerprint;
         if(simulate)return {...result,status:'simulated',changed,proposal:copy(request)};
         guard(stamp); // Revalidate at the actual commit boundary.
         if(!changed){result.status='no_change';records.set(request.requestId,{hash,receipt:copy(result)});return result;}
-        const accepted=adapter.commit(copy(next),'Organización estructurada');
+        const accepted=adapter.commit(copy(next),'Structured organization');
         const current=expected();committed=current.documentId===stamp.documentId&&current.fingerprint===result.afterFingerprint;
-        if(!accepted||!committed)error('COMMIT_NOT_CONFIRMED','El resultado observado no confirma el commit solicitado.');
+        if(!accepted||!committed)error('COMMIT_NOT_CONFIRMED','The observed result does not confirm the requested commit.');
         result.status='applied';result.historyEntries=1;result.operationsApplied=copy(request.operations);result.reference=adapter.referenceStatus?.()||null;
-        try{adapter.afterCommit();}catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_COMMIT_FAILED',message:e.message||String(e)});result.warnings.push('El commit ya ocurrió; no se afirma rollback.');}
+        try{adapter.afterCommit();}catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_COMMIT_FAILED',message:e.message||String(e)});result.warnings.push('The commit has occurred; rollback is not asserted.');}
         result.current=expected();
-        if(result.current.documentId!==stamp.documentId||result.current.fingerprint!==result.afterFingerprint){result.status='indeterminate';result.errors.push({code:'POST_COMMIT_STATE_CHANGED',message:'El estado cambió después del commit; reconciliar antes de repetir.'});}
+        if(result.current.documentId!==stamp.documentId||result.current.fingerprint!==result.afterFingerprint){result.status='indeterminate';result.errors.push({code:'POST_COMMIT_STATE_CHANGED',message:'State changed after the commit; reconcile before retrying.'});}
         records.set(request.requestId,{hash,receipt:copy(result)});return copy(result);
       }catch(e){
         if(before&&next&&!simulate){
           try{const current=expected(),actual=copy(adapter.read()),fp=current.fingerprint;
             if(current.documentId===stamp.documentId&&fp===fingerprint(next)&&fp!==fingerprint(before)){
-              result={...result,status:'applied_visualization_failed',operationsApplied:copy(request.operations),historyEntries:1,current,errors:[{code:e.code||'COMMIT_ACK_FAILED',message:e.message||String(e)}],warnings:[...result.warnings,'El documento final está aplicado. No se afirma rollback; reconciliar antes de repetir.']};
+              result={...result,status:'applied_visualization_failed',operationsApplied:copy(request.operations),historyEntries:1,current,errors:[{code:e.code||'COMMIT_ACK_FAILED',message:e.message||String(e)}],warnings:[...result.warnings,'The final document is applied. Rollback is not asserted; reconcile before retrying.']};
             }else if(committed||!kit.canonical.equal(current,stamp)||!kit.canonical.equal(actual,before))result={...result,status:'indeterminate',current,errors:[{code:'COMMIT_INDETERMINATE',message:e.message||String(e)}]};
             else result=failed({...result,afterFingerprint:result.beforeFingerprint},e);
           }catch(observationError){result={...result,status:'indeterminate',errors:[{code:'OBSERVATION_FAILED',message:observationError.message}]};}
@@ -274,8 +274,8 @@
     }
     function strokeMutation(kind){
       const merge=kind==='mergeStrokes';
-      if(!merge&&kind!=='deleteStrokes')error('UNKNOWN_OPERATION','Operación documental desconocida.');
-      return {schema:merge?mergeRequest:deletionRequest,label:merge?'Fusionar recorridos':'Eliminar recorridos',integrityCode:merge?'MERGE_INTEGRITY_FAILED':'DELETION_INTEGRITY_FAILED',
+      if(!merge&&kind!=='deleteStrokes')error('UNKNOWN_OPERATION','Unknown document operation.');
+      return {schema:merge?mergeRequest:deletionRequest,label:merge?'Merge strokes':'Delete strokes',integrityCode:merge?'MERGE_INTEGRITY_FAILED':'DELETION_INTEGRITY_FAILED',
         prepare:(document,request)=>merge?kit.merge.prepare(document,request.ids,request.reverseIds||[],request.config||{}):kit.deletion.prepare(document,request.ids),
         simulate:(document,request,options)=>merge?kit.merge.simulate(document,request.ids,request.reverseIds||[],request.config||{},options):kit.deletion.simulate(document,request.ids,request.config||{},options),
         operation:(request,evidence={})=>({type:kind,ids:[...request.ids],...(merge?{reverseIds:[...(request.reverseIds||[])],...copy(evidence)}:{})}),
@@ -286,8 +286,8 @@
         },
         validate:(prepared,simulated,apply=false)=>{
           if(!merge||prepared.geometry.mode!=='proximity')return;
-          for(const assessment of [prepared.geometry.connector?.intersectionAssessment,simulated.impact?.geometry?.connector?.intersectionAssessment])if(assessment?.status!=='clear')error('MERGE_TOPOLOGY_UNRESOLVED','La conexión no tiene una comprobación de intersecciones completa y libre de conflictos.');
-          if(apply&&(simulated.impact?.status!=='complete'||simulated.impact?.coverage?.status!=='complete'||simulated.impact?.connectorCoverage?.status!=='complete'))error('MERGE_COMPARISON_INCOMPLETE','La comparación por proximidad es parcial; inspecciona la evidencia y vuelve a simular antes de aplicar.');
+          for(const assessment of [prepared.geometry.connector?.intersectionAssessment,simulated.impact?.geometry?.connector?.intersectionAssessment])if(assessment?.status!=='clear')error('MERGE_TOPOLOGY_UNRESOLVED','The connection does not have a complete, conflict-free intersection check.');
+          if(apply&&(simulated.impact?.status!=='complete'||simulated.impact?.coverage?.status!=='complete'||simulated.impact?.connectorCoverage?.status!=='complete'))error('MERGE_COMPARISON_INCOMPLETE','The proximity comparison is partial; inspect the evidence and simulate again before applying.');
         },
       };
     }
@@ -298,10 +298,10 @@
       try{
         kit.canonical.canonicalize(raw);const request=copy(raw);check(request,spec.schema(false));guard(request.expected);
         const stamp=expected(),before=copy(adapter.read()),prepared=spec.prepare(before,request);
-        if(prepared.integrity?.ok!==true)error(spec.integrityCode,'La preparación no garantiza la conservación del documento restante.');
+        if(prepared.integrity?.ok!==true)error(spec.integrityCode,'Preparation does not guarantee preservation of the remaining document.');
         const simulated=await spec.simulate(before,request,options);
         guard(stamp);
-        if(simulated.integrity?.ok!==true||!kit.canonical.equal(prepared.next,simulated.next))error(spec.integrityCode,'El estado simulado no coincide con la modificación validada.');
+        if(simulated.integrity?.ok!==true||!kit.canonical.equal(prepared.next,simulated.next))error(spec.integrityCode,'The simulated state does not match the validated modification.');
         spec.validate(prepared,simulated);
         return {...result,status:'simulated',expected:copy(stamp),ids:[...request.ids],affectedIds:[...request.ids],beforeFingerprint:stamp.fingerprint,afterFingerprint:fingerprint(simulated.next),hypothetical:copy(simulated.next),impact:copy(simulated.impact),referencePlan:adapter.referencePlan?.(before,simulated.next)||null,warnings:copy(simulated.impact?.warnings||[]),integrity:copy(simulated.integrity),...spec.evidence(prepared,simulated),historyEntries:0};
       }catch(e){return failed(result,e);}
@@ -314,19 +314,19 @@
         // Share the registry with organization requests, with a distinct operation domain.
         hash=kit.canonical.sha256(kit.canonical.canonicalize({kind,request}));result.contentHash=hash;
         if(records.has(request.requestId)){
-          const entry=records.get(request.requestId);if(entry.hash!==hash)error('REQUEST_CONFLICT','Esta identidad de petición ya tiene otro contenido.');
-          if(entry.pending)error('REQUEST_IN_PROGRESS','La modificación con ese ID sigue en curso.');
-          const receipt=copy(entry.receipt),current=expected();return {...receipt,replayed:true,current,currentMatchesReceipt:current.documentId===receipt.expected?.documentId&&current.fingerprint===receipt.afterFingerprint,warnings:[...receipt.warnings,'Recibo original; no se ha repetido la modificación.']};
+          const entry=records.get(request.requestId);if(entry.hash!==hash)error('REQUEST_CONFLICT','This request ID already has different content.');
+          if(entry.pending)error('REQUEST_IN_PROGRESS','The modification with that ID is still running.');
+          const receipt=copy(entry.receipt),current=expected();return {...receipt,replayed:true,current,currentMatchesReceipt:current.documentId===receipt.expected?.documentId&&current.fingerprint===receipt.afterFingerprint,warnings:[...receipt.warnings,'Original receipt; the modification has not been repeated.']};
         }
         check(request,spec.schema(true));guard(request.expected);stamp=expected();before=copy(adapter.read());
         result.beforeFingerprint=stamp.fingerprint;result.afterFingerprint=stamp.fingerprint;result.expected=copy(stamp);
-        if(records.size>=MAX_REQUESTS)error('REGISTRY_FULL','Registro de sesión completo; no se expulsan recibos.');
-        records.set(request.requestId,{hash,pending:true,receipt:{...base(request.requestId),errors:[{code:'REQUEST_IN_PROGRESS',message:'Modificación en curso; no se ha confirmado un commit.'}]}});reserved=true;
+        if(records.size>=MAX_REQUESTS)error('REGISTRY_FULL','Session registry full; receipts are not evicted.');
+        records.set(request.requestId,{hash,pending:true,receipt:{...base(request.requestId),errors:[{code:'REQUEST_IN_PROGRESS',message:'Modification in progress; no commit confirmed.'}]}});reserved=true;
         const prepared=spec.prepare(before,request);
-        if(prepared.integrity?.ok!==true)error(spec.integrityCode,'La preparación no garantiza la conservación del documento restante.');
+        if(prepared.integrity?.ok!==true)error(spec.integrityCode,'Preparation does not guarantee preservation of the remaining document.');
         const simulated=await spec.simulate(before,request,options);next=simulated.next;
-        if(options.signal?.aborted)error('CANCELLED','Operación cancelada antes de aplicar cambios.');
-        if(simulated.integrity?.ok!==true||!kit.canonical.equal(next,prepared.next))error(spec.integrityCode,'El estado simulado no coincide con la modificación validada.');
+        if(options.signal?.aborted)error('CANCELLED','Operation cancelled before applying changes.');
+        if(simulated.integrity?.ok!==true||!kit.canonical.equal(next,prepared.next))error(spec.integrityCode,'The simulated state does not match the validated modification.');
         spec.validate(prepared,simulated,true);
         guard(stamp); // Async preview must never race a human edit or a reopened document.
         const evidence=spec.evidence(prepared,simulated);
@@ -334,17 +334,17 @@
         if(result.afterFingerprint===result.beforeFingerprint){result.status='no_change';records.set(request.requestId,{hash,receipt:copy(result)});return copy(result);}
         commitAttempted=true;const accepted=adapter.commit(copy(next),spec.label);const current=expected();
         committed=current.documentId===stamp.documentId&&current.fingerprint===result.afterFingerprint;
-        if(!accepted||!committed)error('COMMIT_NOT_CONFIRMED','El resultado observado no confirma la modificación solicitada.');
+        if(!accepted||!committed)error('COMMIT_NOT_CONFIRMED','The observed result does not confirm the requested modification.');
         result.status='applied';result.historyEntries=1;result.operationsApplied=copy(result.operations);result.reference=adapter.referenceStatus?.()||null;
         try{
           adapter.afterCommit();const remaining=new Set(next.strokes.map(s=>s.id));adapter.select(adapter.selection().filter(id=>remaining.has(id)));
-        }catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_COMMIT_FAILED',message:e.message||String(e)});result.warnings.push('La modificación ya está aplicada; no se afirma rollback. Usa historial o reconcilia el recibo.');}
-        result.current=expected();if(result.current.documentId!==stamp.documentId||result.current.fingerprint!==result.afterFingerprint){result.status='indeterminate';result.errors.push({code:'POST_COMMIT_STATE_CHANGED',message:'El estado cambió después del commit; reconciliar antes de repetir.'});}
+        }catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_COMMIT_FAILED',message:e.message||String(e)});result.warnings.push('The modification is applied; rollback is not asserted. Use history or reconcile the receipt.');}
+        result.current=expected();if(result.current.documentId!==stamp.documentId||result.current.fingerprint!==result.afterFingerprint){result.status='indeterminate';result.errors.push({code:'POST_COMMIT_STATE_CHANGED',message:'State changed after the commit; reconcile before retrying.'});}
         records.set(request.requestId,{hash,receipt:copy(result)});return copy(result);
       }catch(e){
         if(before&&next&&commitAttempted){
           try{const current=expected(),actual=copy(adapter.read());
-            if(current.documentId===stamp.documentId&&current.fingerprint===fingerprint(next)&&current.fingerprint!==fingerprint(before))result={...result,status:'applied_visualization_failed',afterFingerprint:current.fingerprint,current,operationsApplied:copy(result.operations),historyEntries:1,errors:[{code:e.code||'COMMIT_ACK_FAILED',message:e.message||String(e)}],warnings:[...result.warnings,'El documento final está aplicado. No se afirma rollback.']};
+            if(current.documentId===stamp.documentId&&current.fingerprint===fingerprint(next)&&current.fingerprint!==fingerprint(before))result={...result,status:'applied_visualization_failed',afterFingerprint:current.fingerprint,current,operationsApplied:copy(result.operations),historyEntries:1,errors:[{code:e.code||'COMMIT_ACK_FAILED',message:e.message||String(e)}],warnings:[...result.warnings,'The final document is applied. Rollback is not asserted.']};
             else if(committed||!kit.canonical.equal(current,stamp)||!kit.canonical.equal(actual,before))result={...result,status:'indeterminate',current,errors:[{code:'COMMIT_INDETERMINATE',message:e.message||String(e)}]};
             else result=failed({...result,afterFingerprint:result.beforeFingerprint},e);
           }catch(observationError){result={...result,status:'indeterminate',errors:[{code:'OBSERVATION_FAILED',message:observationError.message}]};}
@@ -360,38 +360,38 @@
     function historyTransition(kind,request){
       let result=base(),before=null,stamp=null;
       try{check(request,op({expected:EXPECTED}));guard(request.expected);stamp=expected();before=copy(adapter.read());
-        if(typeof adapter[kind]!=='function')error('UNSUPPORTED_HISTORY','El adaptador no expone el historial real.');
+        if(typeof adapter[kind]!=='function')error('UNSUPPORTED_HISTORY','The adapter does not expose actual history.');
         const accepted=adapter[kind]();let current=expected();
         result={...result,expected:copy(stamp),beforeFingerprint:stamp.fingerprint,afterFingerprint:current.fingerprint,current,operations:[{type:kind}],historyEntries:0};
-        if(!accepted){if(!kit.canonical.equal(before,adapter.read())||current.documentId!==stamp.documentId)error('HISTORY_INDETERMINATE','La transición no confirmó su resultado.');return {...result,status:'no_change'};}
+        if(!accepted){if(!kit.canonical.equal(before,adapter.read())||current.documentId!==stamp.documentId)error('HISTORY_INDETERMINATE','The transition did not confirm its result.');return {...result,status:'no_change'};}
         result.status='applied';result.operationsApplied=[{type:kind}];result.reference=adapter.referenceStatus?.()||null;
-        try{adapter.afterCommit();const remaining=new Set(adapter.read().strokes.map(s=>s.id));adapter.select(adapter.selection().filter(id=>remaining.has(id)));}catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_HISTORY_FAILED',message:e.message||String(e)});result.warnings.push('El historial ya cambió; no se afirma rollback.');}
-        const observed=expected();if(observed.documentId!==stamp.documentId||observed.fingerprint!==current.fingerprint){result.status='indeterminate';result.errors.push({code:'POST_HISTORY_STATE_CHANGED',message:'El estado cambió tras restaurar historial.'});}result.current=observed;return copy(result);
+        try{adapter.afterCommit();const remaining=new Set(adapter.read().strokes.map(s=>s.id));adapter.select(adapter.selection().filter(id=>remaining.has(id)));}catch(e){result.status='applied_visualization_failed';result.errors.push({code:'POST_HISTORY_FAILED',message:e.message||String(e)});result.warnings.push('History has changed; rollback is not asserted.');}
+        const observed=expected();if(observed.documentId!==stamp.documentId||observed.fingerprint!==current.fingerprint){result.status='indeterminate';result.errors.push({code:'POST_HISTORY_STATE_CHANGED',message:'State changed after restoring history.'});}result.current=observed;return copy(result);
       }catch(e){if(before){try{if(!kit.canonical.equal(before,adapter.read()))return {...result,status:'indeterminate',current:expected(),errors:[{code:'HISTORY_INDETERMINATE',message:e.message||String(e)}]};}catch{}}return failed(result,e);}
     }
     let diagnosticReport=operationalState?.diagnosticReport||null;
-    function currentDiagnostic(){const now=getDocument();if(now.status!=='ok'||!diagnosticReport||!kit.canonical.equal(now.expected,diagnosticReport.expected))error('STALE_DIAGNOSTIC','Ejecuta un diagnóstico para el documento vigente.');return diagnosticReport;}
-    async function diagnose(configuration={},options={}){const shot=inspect();if(shot.status!=='ok')return shot;try{check(configuration,diagnosticSchema());const report=await kit.diagnostics.runAsync(shot.inventory,configuration,options);const now=getDocument();if(now.status!=='ok'||!kit.canonical.equal(now.expected,shot.expected))error('STALE_DIAGNOSTIC','El documento cambió durante el análisis.');diagnosticReport={report,expected:shot.expected};return {status:'ok',expected:copy(shot.expected),report:copy(report)};}catch(e){return failed(base(),e);}}
+    function currentDiagnostic(){const now=getDocument();if(now.status!=='ok'||!diagnosticReport||!kit.canonical.equal(now.expected,diagnosticReport.expected))error('STALE_DIAGNOSTIC','Run a diagnostic for the current document.');return diagnosticReport;}
+    async function diagnose(configuration={},options={}){const shot=inspect();if(shot.status!=='ok')return shot;try{check(configuration,diagnosticSchema());const report=await kit.diagnostics.runAsync(shot.inventory,configuration,options);const now=getDocument();if(now.status!=='ok'||!kit.canonical.equal(now.expected,shot.expected))error('STALE_DIAGNOSTIC','The document changed during analysis.');diagnosticReport={report,expected:shot.expected};return {status:'ok',expected:copy(shot.expected),report:copy(report)};}catch(e){return failed(base(),e);}}
     function diagnosticResults(criteria={}){try{check(criteria,capabilities().methods.diagnosticResults.input);const d=currentDiagnostic();return {status:'ok',expected:copy(d.expected),report:{...copy(d.report),findings:kit.diagnostics.query(d.report,criteria).map(copy)}};}catch(e){return failed(base(),e);}}
     function diagnosticEvidence(id){try{check(id,string);const d=currentDiagnostic();return {status:'ok',expected:copy(d.expected),evidence:kit.diagnostics.evidence(d.report,id)};}catch(e){return failed(base(),e);}}
     function compareGeometry(request){const shot=inspect();if(shot.status!=='ok')return shot;try{check(request,op({a:string,b:string,config:{type:'object'}},['a','b']));return {status:'ok',expected:shot.expected,config:kit.diagnostics.config(request.config),comparison:kit.diagnostics.compare(shot.inventory,request.a,request.b,request.config)};}catch(e){return failed(base(),e);}}
     function getPlaybackSettings(request={}){try{check(request,op({}));const settings=adapter.getPlaybackSettings?.()||{microstrokes:'draw'};check(settings,PLAYBACK);return {status:'ok',settings:copy(settings)};}catch(e){return failed(base(),e);}}
-    function setPlaybackSettings(request){try{check(request,PLAYBACK);if(typeof adapter.setPlaybackSettings!=='function')error('PLAYBACK_UNAVAILABLE','El adaptador no expone la configuración de reproducción.');const settings=adapter.setPlaybackSettings(copy(request));check(settings,PLAYBACK);return {status:'ok',settings:copy(settings)};}catch(e){return failed(base(),e);}}
+    function setPlaybackSettings(request){try{check(request,PLAYBACK);if(typeof adapter.setPlaybackSettings!=='function')error('PLAYBACK_UNAVAILABLE','The adapter does not expose playback settings.');const settings=adapter.setPlaybackSettings(copy(request));check(settings,PLAYBACK);return {status:'ok',settings:copy(settings)};}catch(e){return failed(base(),e);}}
     return {getPlaybackSettings,setPlaybackSettings,getCapabilities:capabilities,getDocument,inspect,query,select,diagnose,diagnosticResults,diagnosticEvidence,compareGeometry,simulateDeleteStrokes,inspectDeletionImpact:simulateDeleteStrokes,deleteStrokes,findMergeCandidates,simulateMergeStrokes,mergeStrokes,undo:request=>historyTransition('undo',request),redo:request=>historyTransition('redo',request),
       operationalState:()=>({records:[...records].map(copy),diagnosticReport:diagnosticReport?copy(diagnosticReport):null}),
       simulateOrganization:request=>transaction(request,true),applyOrganization:request=>transaction(request,false),
-      getRequestStatus(requestId){try{check(requestId,string);return records.has(requestId)?copy(records.get(requestId).receipt):{...base(requestId),status:'unknown',warnings:['No hay registro en esta sesión; inspecciona el estado y reconcilia un recibo antes de repetir.']};}catch(e){return failed(base(),e);}},
+      getRequestStatus(requestId){try{check(requestId,string);return records.has(requestId)?copy(records.get(requestId).receipt):{...base(requestId),status:'unknown',warnings:['No record in this session; inspect the state and reconcile a receipt before retrying.']};}catch(e){return failed(base(),e);}},
       reconcile(receipt){const result=base(receipt?.requestId);try{check(receipt,op({requestId:string,contentHash:string,afterFingerprint:string}));const current=expected();return {...result,status:adapter.available()&&current.fingerprint===receipt.afterFingerprint?'matches_receipt':'indeterminate',current,receipt:copy(receipt),warnings:['Coincidencia de contenido observado; no acredita el historial ni recupera el registro perdido. No ejecuta operaciones.']};}catch(e){return failed(result,e);}},
     };
   }
   function attach(E,adapter){
     let api=null,problem=null;const facade={getCapabilities:capabilities};
     facade.ready=Promise.all([
-      fetch('/herramientas/trazos-deterministas/editor-document.lock.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('No se pudo leer el lock.');return r.json();}),
-      fetch(document.querySelector('script[src*="/editor-document.js"]').src,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('No se pudo verificar EditorDocument.');return r.text();}),
+      fetch('/herramientas/trazos-deterministas/editor-document.lock.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Could not read the lock.');return r.json();}),
+      fetch(document.querySelector('script[src*="/editor-document.js"]').src,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Could not verify EditorDocument.');return r.text();}),
     ]).then(([lock,source])=>{
       const sha256Lf=globalThis.TrazosDeterministas.canonical.sha256(source.replace(/\r\n/g,'\n'));
-      if(sha256Lf!==lock.sha256Lf)error('DEPENDENCY_MISMATCH','EditorDocument no coincide con el lock; recarga la distribución.');
+      if(sha256Lf!==lock.sha256Lf)error('DEPENDENCY_MISMATCH','EditorDocument does not match the lock; reload the distribution.');
       const kit=globalThis.TrazosDeterministas.create(E,{origin:'studio',path:lock.path,sha256Lf,pinned:lock.sha256Lf,matches:true});
       api=create(E,kit,adapter,requestId());return {status:'ready',contract:CONTRACT,version:VERSION};
     }).catch(e=>{problem={code:e.code||'INITIALIZATION_FAILED',message:e.message};return {status:'rejected',errors:[problem]};});

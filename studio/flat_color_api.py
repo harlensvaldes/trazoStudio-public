@@ -112,13 +112,13 @@ async def _inputs(sketch,reference):
     result=[]
     for file in (sketch,reference):
         raw=await file.read(MAX_BYTES+1)
-        if len(raw)>MAX_BYTES: raise HTTPException(413,'Imagen demasiado grande')
+        if len(raw)>MAX_BYTES: raise HTTPException(413,'Image is too large')
         result.append(raw)
     return result
 
 
 def _failure(error):
-    return HTTPException(422,detail=str(error) or 'No se pudo procesar la transferencia de color')
+    return HTTPException(422,detail=str(error) or 'Could not process the color transfer')
 
 
 @router.post('/analyze')

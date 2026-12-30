@@ -28,6 +28,21 @@ session_state|read||Read identity, counts and a page of stroke summaries without
 undo|edit|document,undo_available|Undo the latest reversible edit using the current identity.
 redo|edit|document,redo_available|Redo the latest undone edit using the current identity.
 document_readiness|read||Inspect snapshot-scoped document prerequisites without returning the document.
+scene_create|resource||Create a versioned Scene composition document with optional explicit timeline, camera and audio.
+scene_inspect|read|scene_document|Validate and inspect an explicit Scene document without changing it.
+scene_apply|edit|scene_document,expected_fingerprint|Apply one validated Scene operation (including optional camera and audio tracks) to an explicit document; return a new snapshot.
+scene_asset_preview|evidence|illustration_project|Render an editable Illustration at its settled state on a transparent background.
+scene_render|evidence|scene_document|Render a Scene static composition PNG with the shared compositor.
+scene_timeline_inventory|read|scene_document,element_id|Inspect the embedded Illustration native stroke IDs, groups and zones for one scene instance.
+scene_timeline_zone_plan|read|scene_document,timeline,clip_id|Inspect the proposed automatic subdivision of a selected v2 clip by its real stroke zones without changing the Scene.
+scene_timeline_zone_fit_plan|read|scene_document,timeline,clip_id|Inspect the explicit duration increase and downstream ripple required to split a short clip by its real zones without editing the Scene.
+scene_timeline_merge_plan|read|scene_document,timeline,clip_ids|Inspect a proposed merge of two touching clips of one Illustration instance without editing the Scene.
+scene_timeline_reorder_plan|read|scene_document,timeline,clip_ids|Preview a new chronological order of a contiguous segment of v2 drawing clips of one Illustration instance.
+scene_timeline_frame|evidence|scene_document,timeline|Render one native Scene timeline frame with temporal activity, spatial composition and optional camera viewport.
+scene_audio_import|resource||Import local audio bytes as bounded canonical stereo PCM, without changing a Scene.
+scene_audio_waveform|read||Inspect exact signed PCM extrema by sample bins without returning audio bytes.
+scene_timeline_preflight|read|scene_document,timeline|Inspect exact Scene output constraints, native asset readiness, and optional sampled camera safe-frame geometry. No export or render is started.
+scene_timeline_video|evidence|scene_document,timeline|Preflight exact Scene snapshot and produce a verified MP4 with native frames, optional camera and audio and Studio encoder; bounded to 600 frames.
 """,
 "prepare": """
 mask_options|read||Read detector modes, brush limits and experimental controls.
@@ -112,6 +127,9 @@ discover_operations|read||Browse paginated operations and explicitly unavailable
 discover_operation|read||Read one operational contract and, optionally, its reusable OpenAPI components.
 discover_errors|read||Look up stable error semantics and safe recovery guidance.
 discover_manual|read||Read the self-contained operator manual served by this service.
+discover_contract|read||Read the current versioned engine contract and obtain a fresh single-use acknowledgement challenge.
+discover_contract_reference|read||Read an installed allowlisted skill or production procedure referenced by the current engine contract.
+acknowledge_contract|read||Acknowledge the exact current contract digest and challenge; returns a time-limited receipt, not proof of understanding.
 """,
 }
 
@@ -137,8 +155,8 @@ EXPERIMENTAL = {
 }
 
 UNAVAILABLE = {
-    "audio_export": ("deliver", "Embedded audio export is not implemented."),
-    "scene_story": ("animate", "Scene and story orchestration are not implemented."),
+    "audio_export": ("deliver", "Embedded audio export is not implemented for Illustration; Scene supports native Voice and Music tracks."),
+    "scene_story": ("animate", "Scene composition, element-level temporal blocks and explicit disjoint native stroke selections (B2) are available; a native camera track with pan, zoom and easing is available; two independent native embedded Voice and Music tracks are available; regional color and Story orchestration are not implemented."),
     "mcp": ("execution", "MCP is not implemented; this is the HTTP contract."),
     "image_gateway": ("prepare", "Automatic master-image generation is not part of this API."),
     "durable_jobs": ("execution", "Jobs and artifacts do not have durable restart recovery."),
@@ -149,6 +167,7 @@ UNAVAILABLE = {
 
 # Only audited replay tables, never guess from the presence of a request_id.
 REPLAY = {
+    "scene_apply": "Pure snapshot operation: same document, explicit operation IDs and expected fingerprint produce the same next snapshot; no server state is changed.",
     "apply_organization": "Replay is scoped to the current session and exact proposal; inspect the request receipt first if uncertain.",
     "apply_mask": "Replay a retained request only with the same request_id, expected identity and body.",
     "generate_from_mask": "A retained identical request can replay; inspect mask status before deciding to regenerate.",
@@ -165,6 +184,20 @@ OPTIONS = {"prepare": ("mask_options",), "color": ("color_options",),
            "deliver": ("export_options",), "execution": ("execution_capabilities",)}
 
 RULES = {
+    "scene_timeline_inventory": ["Use actual stroke IDs, named groups and zones from the embedded Illustration. The inventory is read-only and lists strokes in original native order. Select a proper subset to split a block; no invented IDs."],
+    "scene_timeline_zone_plan": ["Read-only proposal, selected v2 clip ID. Each nonempty zone intersection and unassigned strokes is retained exactly once. Order is by first original stroke; duration and other clips are preserved. If the clip is too short for the minimum duration per part, the plan explains what is needed and cannot be applied."],
+    "scene_timeline_zone_fit_plan": ["Read-only proposal for a selected v2 clip that is too short to split by zones. The minimum extension preserves each gap and the final hold; later clips shift by the same increment. The plan reports exact before/after durations and affected clip starts. Confirm explicitly with fitAndSplitTimelineZones; this is one reversible edit. If the clip already fits or the scene limit prohibits extension, the plan is blocked."],
+    "scene_timeline_reorder_plan": ["Read-only explicit permutation of at least two contiguous v2 drawing clips of one Illustration instance. The plan reports exact old/new starts and ends, original clip lengths and ordinal gaps, unchanged segment interval; no other clip, camera or audio shift. No omitted/intervening/foreign clips or duplicate IDs. Apply reorderTimelineParts with that permutation and current expected fingerprint."],
+    "scene_timeline_merge_plan": ["Read-only proposal for two distinct version-2 clips of the same Illustration instance that touch with no intervening gap. Combined interval and all strokes are preserved; original stroke order within the merged clip may change the former in-time order. Preview changesStrokeOrder and the proposed label, then apply mergeTimelineClips with the explicit label."],
+    "scene_timeline_frame": ["Explicit timeline required. Frame index is zero-based; optional camera and audio diagnostics, one active draw (whole Illustration B1 or part B2), hand disabled. B2 retains completed ink while waiting and settles color only on the last part. Preview <=640 long edge; full canvas PNG."],
+    "scene_timeline_video": ["Automatically checks the exact Scene snapshot, format and supplied strict safe-frame policy before preparing the native frames; use explicit preflight for details. Returns the preflight SHA-256. Uses native Scene frame preparation and official Studio encoder; optional camera and independent embedded Voice and Music tracks; hand disabled. Max 600 frames at 30 FPS. Preview <=640 long edge; full exact even Scene size up to Full HD. Response headers identify fingerprint, SHA-256, frame count, FPS and dimensions."],
+    "scene_audio_import": ["POST supplied local audio bytes (WAV, MP3, FLAC, Ogg or M4A; 32 MiB input, 180 s decoded), application/octet-stream and URL-encoded X-Audio-Name basename. Returns canonical stereo PCM s16le at 48000 Hz with exact per-channel sample count and SHA-256. No remote URL or path accepted."],
+    "scene_audio_waveform": ["Pass canonical embedded audio source. Optional sample range is half-open and per channel; 1..1024 bins, exact signed min/max on each channel; no audio payload in result."],
+    "scene_create": ["Starts with a static composition; explicitly enable timeline, camera and audio as needed. Save the returned versioned trazo-scene JSON snapshot as .scene; .trazo is reserved for Illustration."],
+    "scene_inspect": ["Pass the complete trazo-scene envelope saved as .scene. Earlier pilot .trazo Scene envelopes remain readable by content; ordinary .trazo Illustration files are not Scene. Resources are embedded editable Illustration JSON and optional canonical PCM audio; inspection omits all resource payload bytes. No file path is accepted."],
+    "scene_apply": ["Pass the exact current scene plus its inspection fingerprint. The operation returns a new document; no server session or hidden undo history. Retain the prior snapshot for undo.", "x and y are scene pixels at the element center; scale is a uniform ratio; rotation is degrees clockwise. Layer order is independent of future drawing order. reorderLayers.ids is the exact permutation of all element IDs, from bottom/back to top/front. This is one reversible visual edit; it does not change temporal or Illustration stroke order. enableTimeline explicitly seeds the initial schedule from current visual order; setTimeline edits the whole timeline atomically. Clips are integer frames at 30 fps, mutually exclusive with gaps allowed. enableStrokeTimeline explicitly upgrades a B1 timeline to v2, preserving times; splitTimelineClip divides a block into a proper ordered stroke selection and complement, preserving total interval. splitTimelineZones divides a selected version-2 clip by its real zones atomically; inspect scene_timeline_zone_plan first. It preserves the clip interval, all strokes and other clips, with no silent shifting. fitAndSplitTimelineZones explicitly extends an insufficient clip to the zone minimum, shifts following clips by that increment and extends total scene duration to preserve gaps and final hold, then splits atomically; inspect scene_timeline_zone_fit_plan first. mergeTimelineClips combines two touching clips of the same instance, keeping the first identity and exact combined interval. Read scene_timeline_merge_plan first and confirm the explicit label; stroke order becomes original Illustration order. setTimeline v2 requires a complete disjoint partition per instance; Z remains independent. reorderTimelineParts applies an exact permutation of a contiguous same-instance v2 segment; inspect scene_timeline_reorder_plan first. Preserves each clip duration, internal stroke order, IDs, segment interval and ordinal gaps; camera/audio absolute timing and all outside clips unchanged. Legacy audio v1 remains unchanged. setAudio/updateAudio only edit v1 or install legacy v1. migrateAudioToTrack explicitly assigns legacy audio to Voice or Music. Audio v2 supports setAudioTrack(role,track), null removes the selected role; last removal returns a silent Scene. updateAudioTrack patches only startFrame, trimStartFrame, durationFrames, gainPermille (0..1000), muted. Timing is integer frames, 1600 samples per frame, no implicit extension/stretching; last partial frame is zero-padded. Independent unmuted positive gains are normalized by a fixed denominator for the whole Scene only when clip ranges overlap: max(1000,sum of gains). There is no ducking or dynamic gain. Inspect audioMix for effective gains and shared sample ranges. Per-source max 180 s and combined Scene limit 64 MiB."],
+    "scene_asset_preview": ["Payload is the UTF-8 Illustration project JSON text, not its filename or base64. Native settled preview preserves transparency and does not change the source."],
+    "scene_render": ["Returns a static PNG preview using the common compositor. Not a video or a Scene timeline export. The asset previews share the same 1024-pixel long-edge cap as Studio."],
     "create_source_project": ["The source is base64 without a data-URL prefix; declared MIME and decoded image must match."],
     "open_project": ["Pass the project JSON envelope as project, not its filename, ZIP, or base64 .trazo.", "Use the returned identity; old transient handles do not carry over."],
     "session_state": ["Do not use the project fingerprint in the expected.fingerprint field."],

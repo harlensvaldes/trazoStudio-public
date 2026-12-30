@@ -19,7 +19,7 @@ test('a document that EditorDocument rejects is never drawn, so its values canno
   const shot = snapshot(hostile), inventory = inspector.inspect(shot);
   assert.equal(shot.status.complete, true, 'the reader accepts it as readable');
   assert.equal(inventory.validation.ok, false);
-  assert.throws(() => render.view(inventory), /no es válido/);
+  assert.throws(() => render.view(inventory), /invalid/);
   const dir = temp(), file = path.join(dir, 'hostile.json'), out = path.join(dir, 'view.svg');
   fs.writeFileSync(file, JSON.stringify(hostile));
   assert.equal(run('render', file, '--out', out).status, 65);

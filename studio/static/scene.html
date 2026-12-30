@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Trazo Studio — Scene</title>
+  <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
+  <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
+  <link rel="stylesheet" href="/static/theme.css?v=1">
+  <link rel="stylesheet" href="/static/scene.css?v=scene004-loading1">
+</head>
+<body class="scene-app">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
+  <symbol id="sc-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="sc-open" viewBox="0 0 24 24"><path d="M3 19V6h6l2 3h10v10zM3 12h18"/></symbol>
+  <symbol id="sc-save" viewBox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zM7 3v7h10V3M7 21v-7h10v7"/></symbol>
+  <symbol id="sc-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="sc-undo" viewBox="0 0 24 24"><path d="m9 6-5 5 5 5M4 11h10a5 5 0 0 1 5 5v2"/></symbol>
+  <symbol id="sc-redo" viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a5 5 0 0 0-5 5v2"/></symbol>
+  <symbol id="sc-layer" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="sc-grip" viewBox="0 0 24 24"><circle cx="9" cy="5" r="1.25"/><circle cx="15" cy="5" r="1.25"/><circle cx="9" cy="12" r="1.25"/><circle cx="15" cy="12" r="1.25"/><circle cx="9" cy="19" r="1.25"/><circle cx="15" cy="19" r="1.25"/></symbol>
+  <symbol id="sc-up" viewBox="0 0 24 24"><path d="m6 11 6-6 6 6M12 5v14"/></symbol>
+  <symbol id="sc-down" viewBox="0 0 24 24"><path d="m6 13 6 6 6-6M12 19V5"/></symbol>
+  <symbol id="sc-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="sc-delete" viewBox="0 0 24 24"><path d="M5 6h14M9 6V3h6v3M7 6l1 15h8l1-15M10 10v7M14 10v7"/></symbol>
+  <symbol id="sc-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-5 4 4 4-5 5 6"/></symbol>
+  <symbol id="sc-export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol>
+</svg>
+<header class="scene-topbar">
+  <div class="brand"><img class="brand-logo" src="/static/brand/logo-symbol.svg" alt="" width="42" height="42"><span class="brand-name">trazoStudio</span></div>
+  <nav class="studio-mode-switch" aria-label="Work mode">
+    <a class="studio-mode-tab" href="/">Illustration</a>
+    <a class="studio-mode-tab" href="/scene" aria-current="page">Scene</a>
+  </nav>
+  <div class="scene-current"><label for="scene-title">Scene</label><input id="scene-title" type="text" maxlength="120" value="Untitled scene" aria-label="Scene name"><span id="scene-save-state" class="scene-save-state">No changes</span></div>
+  <div class="scene-top-actions">
+    <button class="scene-icon-btn" id="scene-undo" type="button" aria-label="Undo" title="Undo (Ctrl+Z)"><svg><use href="#sc-undo"/></svg></button>
+    <button class="scene-icon-btn" id="scene-redo" type="button" aria-label="Redo" title="Redo (Ctrl+Y)"><svg><use href="#sc-redo"/></svg></button>
+    <span class="scene-divider"></span>
+    <button class="scene-btn" id="scene-new" type="button"><svg><use href="#sc-plus"/></svg><span>New</span></button>
+    <button class="scene-btn" id="scene-open" type="button" title="Open a .scene file; legacy pilot .trazo scenes are also supported"><svg><use href="#sc-open"/></svg><span>Open</span></button>
+    <button class="scene-btn scene-primary" id="scene-save" type="button" title="Save as a .scene file"><svg><use href="#sc-save"/></svg><span>Save scene</span></button>
+    <button class="scene-icon-btn scene-theme-toggle" type="button" data-theme-toggle aria-label="Toggle theme"><svg><use href="#sc-theme"/></svg></button>
+  </div>
+</header>
+<div id="scene-banner" class="scene-banner" role="status" aria-live="polite" hidden>
+  <span id="scene-loading-spinner" class="scene-loading-spinner" aria-hidden="true" hidden></span><span id="scene-banner-text"></span><button id="scene-cancel" class="scene-btn" type="button" hidden>Cancel</button><button id="scene-dismiss" class="scene-icon-btn" type="button" aria-label="Dismiss message" hidden>×</button>
+</div>
+<main class="scene-layout" id="scene-layout">
+  <aside class="scene-sidebar scene-left" aria-label="Assets and layers">
+    <section class="scene-panel-section scene-assets">
+      <div class="scene-section-head"><div class="scene-kicker">Library</div><h2>Illustrations <span class="scene-count" id="scene-asset-count">0</span></h2></div>
+      <button id="scene-import" class="scene-btn scene-add" type="button"><svg><use href="#sc-plus"/></svg> Add Illustration</button>
+      <p class="scene-help">Projects <code>.trazo</code> with prepared strokes.</p>
+      <div id="scene-assets" class="scene-list scene-asset-list" aria-label="Imported illustrations"></div>
+      <p id="scene-assets-empty" class="scene-empty-note">Import an existing illustration; the scene retains its editable document.</p>
+    </section>
+    <section class="scene-panel-section scene-layers">
+      <div class="scene-section-head scene-layer-heading"><div><div class="scene-kicker">Composition</div><h2>Layers <span class="scene-count" id="scene-layer-count">0</span></h2></div><svg><use href="#sc-layer"/></svg></div>
+      <div class="scene-order-hint"><strong>Visual order</strong><span>Front ↓ Back</span></div>
+      <p class="scene-layer-help" id="scene-layer-order-help">Drag layers to reorder front to back. This does not change drawing order.</p>
+      <div id="scene-layers" class="scene-list scene-layer-list" aria-label="Scene layers, visual order from front to back"></div>
+      <p id="scene-layers-empty" class="scene-empty-note">Your elements will appear here.</p>
+    </section>
+  </aside>
+  <section class="scene-workspace" aria-label="Composition canvas">
+    <div class="scene-workspace-head">
+      <span class="scene-canvas-label"><svg><use href="#sc-image"/></svg> Canvas</span>
+      <span class="scene-workspace-meta" id="scene-workspace-meta">1920 × 1080 · 16:9</span>
+      <button id="scene-preview" class="scene-btn" type="button" title="Generate a static PNG with Headless"><svg><use href="#sc-export"/></svg><span>Scene PNG</span></button>
+    </div>
+    <div class="scene-stage" id="scene-stage" tabindex="0" aria-label="Scrollable editing viewport. Ctrl and wheel to zoom, Space and drag or middle button to pan.">
+      <div class="scene-scroll-space" id="scene-scroll-space">
+      <div class="scene-paper" id="scene-paper">
+        <canvas id="scene-canvas" tabindex="0" width="1920" height="1080" aria-label="Scene canvas; select and drag elements, use the four corner handles to resize, or adjust the numeric scale in Properties. Arrow keys move the element."></canvas>
+<div id="scene-timeline-media" class="scene-timeline-media" hidden><span id="scene-timeline-media-badge" class="scene-timeline-media-badge"></span><canvas id="scene-timeline-live-canvas" width="1" height="1" aria-label="Interactive scene preview" hidden></canvas></div>
+        <div id="scene-camera-overlay" class="scene-camera-overlay" aria-label="Camera framing editor" hidden>
+          <div id="scene-camera-viewport" class="scene-camera-viewport" aria-label="Camera viewport">
+            <span class="scene-camera-overlay-label">Camera framing</span>
+            <span class="scene-camera-cross" aria-hidden="true">+</span>
+            <button type="button" class="scene-camera-handle" data-corner="nw" aria-label="Resize camera from top left" title="Resize camera from top left"></button>
+            <button type="button" class="scene-camera-handle" data-corner="ne" aria-label="Resize camera from top right" title="Resize camera from top right"></button>
+            <button type="button" class="scene-camera-handle" data-corner="se" aria-label="Resize camera from bottom right" title="Resize camera from bottom right"></button>
+            <button type="button" class="scene-camera-handle" data-corner="sw" aria-label="Resize camera from bottom left" title="Resize camera from bottom left"></button>
+          </div>
+        </div>
+        <div class="scene-empty-canvas" id="scene-empty-canvas">
+          <div class="scene-empty-illustration"><svg><use href="#sc-image"/></svg></div>
+          <strong>Your next story starts here</strong>
+          <p>Combine your illustrations in one frame.</p>
+          <button class="scene-btn scene-primary" id="scene-empty-import" type="button"><svg><use href="#sc-plus"/></svg>Add Illustration</button>
+        </div>
+      </div>
+      </div>
+    </div>
+    <div class="scene-workspace-foot">
+      <span id="scene-selection-meta" aria-live="polite">No element selected</span>
+      <span class="scene-pan-hint" title="Space and drag, middle mouse button, or scrollbars to pan. Ctrl and wheel to zoom in or out.">Space + drag · Ctrl + wheel</span>
+      <div class="scene-zoom-controls" role="group" aria-label="Editor zoom">
+        <button id="scene-zoom-out" class="scene-icon-btn" type="button" aria-label="Zoom out" title="Zoom out of the canvas">−</button>
+        <span id="scene-fit" class="scene-zoom-readout" title="Editor zoom; does not change the output format"><span id="scene-fit-mode" hidden>Fit </span><output id="scene-zoom-value" aria-live="polite">100 %</output></span>
+        <button id="scene-zoom-in" class="scene-icon-btn" type="button" aria-label="Zoom in" title="Zoom in on the canvas">+</button>
+        <button id="scene-zoom-fit" class="scene-btn" type="button" aria-pressed="true" title="Fit the entire page to the viewport">Fit</button>
+      </div>
+    </div>
+  </section>
+  <aside class="scene-sidebar scene-inspector" aria-label="Properties">
+    <section class="scene-panel-section">
+      <div class="scene-section-head"><div class="scene-kicker">Output</div><h2>Format</h2></div>
+      <form id="scene-format-form" class="scene-form">
+        <label for="scene-format">Aspect ratio</label><select id="scene-format" aria-label="Scene format">
+          <option value="landscape">16:9 · Landscape</option><option value="portrait">9:16 · Portrait</option><option value="square">1:1 · Square</option><option value="custom">Custom</option>
+        </select>
+        <div class="scene-field-grid">
+          <div><label for="scene-format-width">Width (px)</label><input id="scene-format-width" type="number" min="64" max="4096" step="1" required></div>
+          <div><label for="scene-format-height">Height (px)</label><input id="scene-format-height" type="number" min="64" max="4096" step="1" required></div>
+        </div>
+        <div class="scene-color-field"><label for="scene-background">Background</label><input id="scene-background" type="color" value="#ffffff" title="Background color"><output id="scene-background-value">#FFFFFF</output></div>
+        <button class="scene-btn scene-full" type="submit">Apply format</button>
+      </form>
+    </section>
+    <section class="scene-panel-section scene-element-panel">
+      <div class="scene-section-head"><div class="scene-kicker">Element</div><h2>Properties</h2></div>
+      <p id="scene-inspector-empty" class="scene-empty-note">Select an illustration on the canvas or in Layers to edit its position, scale and rotation.</p>
+      <div id="scene-element-controls" hidden>
+        <div id="scene-resource-note" class="scene-resource-note"></div>
+        <form id="scene-element-form" class="scene-form">
+          <label for="scene-element-name">Name</label><input id="scene-element-name" maxlength="120" required>
+          <div class="scene-field-grid">
+            <div><label for="scene-element-x">Center X (px)</label><input type="number" id="scene-element-x" min="-65536" max="65536" step="any" required></div>
+            <div><label for="scene-element-y">Center Y (px)</label><input type="number" id="scene-element-y" min="-65536" max="65536" step="any" required></div>
+            <div><label for="scene-element-scale">Scale (%)</label><input type="number" id="scene-element-scale" min="0.1" max="10000" step="any" required></div>
+            <div><label for="scene-element-rotation">Rotation (°)</label><input type="number" id="scene-element-rotation" min="-360" max="360" step="any" required></div>
+          </div>
+          <label class="scene-check"><input id="scene-element-visible" type="checkbox"> Visible in the scene</label>
+          <button class="scene-btn scene-full" type="submit">Apply properties</button>
+        </form>
+        <div class="scene-element-actions">
+          <button id="scene-forward" class="scene-btn" type="button" title="Move one layer forward"><svg><use href="#sc-up"/></svg> Bring forward</button>
+          <button id="scene-backward" class="scene-btn" type="button" title="Move one layer backward"><svg><use href="#sc-down"/></svg> Send backward</button>
+          <button id="scene-duplicate" class="scene-btn" type="button"><svg><use href="#sc-copy"/></svg> Duplicate</button>
+          <button id="scene-remove" class="scene-btn scene-danger" type="button"><svg><use href="#sc-delete"/></svg> Delete</button>
+        </div>
+        <button id="scene-download-illustration" class="scene-btn scene-full scene-plain" type="button"><svg><use href="#sc-export"/></svg> Save original Illustration</button>
+      </div>
+    </section>
+  </aside>
+</main>
+<section id="scene-timeline" class="scene-timeline" aria-label="Scene timeline">
+  <header class="scene-timeline-head">
+    <strong>Timeline <span class="scene-timeline-badge">30 fps</span></strong>
+    <span id="scene-timeline-summary" class="scene-timeline-summary">Drawing order independent of layer order</span>
+    <button id="scene-timeline-enable" type="button" class="scene-btn scene-primary">Create timeline</button>
+    <button id="scene-timeline-upgrade" class="scene-btn" type="button" title="Direct parts of an Illustration separately" hidden>Enable parts</button>
+    <button id="scene-timeline-toggle" type="button" class="scene-btn" aria-expanded="true" aria-controls="scene-timeline-body" hidden>Collapse</button>
+  </header>
+  <div id="scene-timeline-empty" class="scene-timeline-empty">Enable the timeline to schedule each Illustration and add pauses.</div>
+  <div id="scene-timeline-body" hidden>
+    <div class="scene-timeline-tools">
+      <div class="scene-timeline-seek-tools">
+        <label for="scene-timeline-seek">Position</label>
+        <button id="scene-timeline-prev-frame" class="scene-icon-btn" type="button" aria-label="Previous frame" title="Previous frame">‹</button>
+        <input id="scene-timeline-seek" type="range" min="0" max="0" step="1" value="0">
+        <button id="scene-timeline-next-frame" class="scene-icon-btn" type="button" aria-label="Next frame" title="Next frame">›</button>
+        <output id="scene-timeline-time">0.00 s</output>
+        <button id="scene-timeline-frame" type="button" class="scene-btn">View frame</button><output id="scene-timeline-preview-status" aria-live="polite"></output>
+      </div>
+      <div class="scene-timeline-render-tools">
+        <button id="scene-timeline-split" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-split-form" hidden>Split clip</button>
+        <button id="scene-timeline-split-zones" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-zones-panel" title="Preview subdivision by saved stroke zones" hidden>Split by zones</button>
+        <button id="scene-timeline-merge" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-merge-panel" title="Preview merge of touching clips of the same Illustration instance" hidden>Merge clips</button>
+        <button id="scene-timeline-edit" type="button" class="scene-btn" title="Stop preview and return to editing" hidden>Back to editing</button>
+        <button id="scene-timeline-play" type="button" class="scene-btn" aria-pressed="false" title="Play an interactive preview">Play</button>
+        <button id="scene-timeline-export" type="button" class="scene-btn scene-primary"><svg><use href="#sc-export"/></svg> MP4</button>
+      </div>
+    </div>
+    <div id="scene-timeline-reorder-tools" class="scene-timeline-reorder-tools" hidden>
+      <strong>Drawing order</strong><button id="scene-timeline-earlier" type="button" class="scene-btn" title="Move the selected part one step earlier">Move earlier</button><button id="scene-timeline-later" type="button" class="scene-btn" title="Move the selected part one step later">Move later</button><span id="scene-timeline-reorder-status" role="status" aria-live="polite">Drag over a neighboring part to reorder, or into free space to move in time.</span>
+    </div>
+    <div class="scene-timeline-grid">
+      <div class="scene-timeline-label"><div class="scene-drawing-label"><strong>Drawing</strong><small>1 channel</small></div><div class="scene-camera-label"><strong>Camera</strong><small id="scene-camera-key-count">0 keyframes</small></div><div class="scene-audio-label"><strong>Voice</strong><small id="scene-audio-label-status">No track</small></div><div class="scene-music-label"><strong>Music</strong><small id="scene-music-label-status">No track</small></div></div>
+      <div id="scene-timeline-scroll" class="scene-timeline-scroll">
+        <div id="scene-timeline-track" class="scene-timeline-track" tabindex="0" aria-label="Illustration drawing channel; press Space to play or pause">
+          <div id="scene-timeline-ruler" class="scene-timeline-ruler" tabindex="0" aria-label="Timeline ruler; drag or use arrow keys to seek"></div>
+          <div id="scene-timeline-clips" class="scene-timeline-clips"></div>
+          <div id="scene-camera-track" class="scene-camera-track" aria-label="Camera keyframe track"><div id="scene-camera-keyframes"></div><span id="scene-camera-empty" class="scene-camera-empty">No keyframes</span></div>
+          <div id="scene-audio-track" class="scene-audio-track" aria-label="Voice track"><button id="scene-audio-empty" type="button" class="scene-audio-empty">+ Import voice</button><button id="scene-audio-clip" type="button" class="scene-audio-clip" hidden><canvas id="scene-audio-waveform" width="512" height="42" aria-hidden="true"></canvas><span id="scene-audio-clip-name"></span></button></div>
+          <div id="scene-music-track" class="scene-music-track" aria-label="Music track"><button id="scene-music-empty" type="button" class="scene-audio-empty">+ Import music</button><button id="scene-music-clip" type="button" class="scene-audio-clip scene-music-clip" hidden><canvas id="scene-music-waveform" width="512" height="42" aria-hidden="true"></canvas><span id="scene-music-clip-name"></span></button></div>
+          <div id="scene-timeline-playhead" class="scene-timeline-playhead"><button id="scene-timeline-playhead-handle" type="button" aria-label="Drag playhead; arrow keys move one frame" title="Drag playhead; arrow keys move one frame"></button></div>
+        </div>
+      </div>
+      <form id="scene-timeline-form" class="scene-timeline-form">
+        <label for="scene-timeline-duration">Scene (s)</label><input id="scene-timeline-duration" type="number" step="any" min="1" required>
+        <label for="scene-timeline-start">Start (s)</label><input id="scene-timeline-start" type="number" step="any" min="0" required>
+        <label for="scene-timeline-clip-duration">Clip (s)</label><input id="scene-timeline-clip-duration" type="number" step="any" min="1" required>
+        <button id="scene-timeline-apply" type="submit" class="scene-btn">Apply timing</button>
+      </form>
+    </div>
+    <section id="scene-camera-controls" class="scene-camera-controls" aria-label="Camera keyframe controls">
+      <div class="scene-camera-actions">
+        <button id="scene-camera-edit" class="scene-btn" type="button" aria-pressed="false" title="Edit camera framing on the full paper">Edit camera</button>
+        <button id="scene-camera-add" class="scene-btn" type="button" title="Add a camera keyframe at the playhead">Add keyframe</button>
+        <span id="scene-camera-status" role="status" aria-live="polite"></span>
+      </div>
+      <form id="scene-camera-form" class="scene-camera-form" hidden>
+        <label>Time (s)<input id="scene-camera-time" type="number" min="0" step="any" required></label>
+        <label>Center X (%)<input id="scene-camera-center-x" type="number" min="0" max="100" step="any" required></label>
+        <label>Center Y (%)<input id="scene-camera-center-y" type="number" min="0" max="100" step="any" required></label>
+        <label>Zoom (×)<input id="scene-camera-zoom" type="number" min="1" max="8" step="any" required></label>
+        <label>Incoming easing<select id="scene-camera-easing"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="cut">Cut</option></select></label>
+        <div><button id="scene-camera-apply" class="scene-btn scene-primary" type="submit">Apply keyframe</button><button id="scene-camera-delete" class="scene-btn scene-danger" type="button">Delete keyframe</button></div>
+      </form>
+    </section>
+
+    <section id="scene-audio-controls" class="scene-audio-controls" aria-label="Audio settings">
+      <div class="scene-audio-actions"><div class="scene-audio-role" role="group" aria-label="Audio track"><button id="scene-audio-role-voice" type="button" class="scene-btn" aria-pressed="true">Voice</button><button id="scene-audio-role-music" type="button" class="scene-btn" aria-pressed="false">Music</button></div><button id="scene-audio-import" class="scene-btn" type="button">Import voice</button><input id="scene-audio-file" type="file" accept=".wav,.mp3,.m4a,.flac,.ogg,.opus,audio/wav,audio/mpeg,audio/mp4,audio/flac,audio/ogg" hidden><button id="scene-audio-edit" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-audio-form" hidden>Voice settings</button><span id="scene-audio-status" role="status" aria-live="polite">No audio. Import narration or music.</span><span id="scene-audio-headroom" role="status" aria-live="polite"></span></div>
+      <div id="scene-audio-legacy" class="scene-audio-legacy" hidden><span>Legacy audio is shown in Voice; assign its role before adding a second track. Assignment preserves the audio and timing.</span><button id="scene-audio-legacy-voice" class="scene-btn" type="button">Assign legacy to Voice</button><button id="scene-audio-legacy-music" class="scene-btn" type="button">Assign legacy to Music</button></div>
+      <form id="scene-audio-form" class="scene-audio-form" hidden>
+        <p id="scene-audio-source-info" class="scene-audio-source-info"></p>
+        <label>Start (s)<input id="scene-audio-start" type="number" min="0" step="any" required></label>
+        <label>Trim in (s)<input id="scene-audio-trim" type="number" min="0" step="any" required></label>
+        <label>Duration (s)<input id="scene-audio-duration" type="number" min="0.0333" step="any" required></label>
+        <label>Volume (%)<input id="scene-audio-gain" type="number" min="0" max="100" step="0.1" required></label>
+        <label class="scene-audio-mute"><input id="scene-audio-muted" type="checkbox"> Mute</label>
+        <div class="scene-audio-buttons"><button id="scene-audio-apply" class="scene-btn scene-primary" type="submit">Apply audio settings</button><button id="scene-audio-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-audio-remove" class="scene-btn scene-danger" type="button">Remove audio</button></div>
+        <output id="scene-audio-plan" role="status" aria-live="polite"></output>
+      </form>
+    </section>
+
+    <form id="scene-timeline-split-form" class="scene-timeline-split-form" hidden>
+      <div class="scene-timeline-split-intro"><strong>Select strokes</strong><small id="scene-timeline-split-info"></small></div>
+      <label>Selection<select id="scene-timeline-split-method" aria-label="Stroke selection"><option value="first">First N strokes in clip</option></select></label>
+      <label id="scene-timeline-split-count-wrap">Count<input id="scene-timeline-split-count" type="number" min="1" step="1" required></label>
+      <label>First part name<input id="scene-timeline-split-label" type="text" maxlength="120" placeholder="First part"></label>
+      <label>First part (s)<input id="scene-timeline-split-duration" type="number" min="1" step="any" required></label>
+      <output id="scene-timeline-split-result"></output>
+      <div class="scene-timeline-split-actions"><button id="scene-timeline-split-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-timeline-split-apply" class="scene-btn scene-primary" type="submit">Split clip</button></div>
+    </form>
+
+    <section id="scene-timeline-zones-panel" class="scene-timeline-zones-panel" aria-label="Zone split preview" hidden>
+      <div class="scene-timeline-zones-head">
+        <div><strong>Zone split preview</strong><small id="scene-timeline-zones-info"></small></div>
+        <div id="scene-timeline-zones-summary" role="status" aria-live="polite"></div>
+        <div class="scene-timeline-split-actions"><button id="scene-timeline-zones-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-timeline-zones-apply" class="scene-btn scene-primary" type="button">Apply zone split</button><button id="scene-timeline-zones-fit-apply" class="scene-btn scene-primary" type="button" hidden>Apply fit &amp; split</button></div>
+      </div>
+      <div id="scene-timeline-zones-fit-preview" class="scene-timeline-zones-fit-preview" hidden>
+        <strong>Fit &amp; split preview</strong>
+        <span id="scene-timeline-zones-fit-summary" role="status" aria-live="polite"></span>
+        <ul id="scene-timeline-zones-fit-shifts" aria-label="Following clips to shift"></ul>
+      </div>
+
+      <ol id="scene-timeline-zones-list" class="scene-timeline-zones-list" aria-label="Proposed clips in drawing order"></ol>
+      <p class="scene-timeline-zones-note">Each clip has at least 1 second. Durations are redistributed within the original clip interval, not identical per-stroke timing. Other clips and scene duration stay unchanged.</p>
+    </section>
+
+    <section id="scene-timeline-merge-panel" class="scene-timeline-zones-panel scene-timeline-merge-panel" aria-label="Merge clips preview" hidden>
+      <div class="scene-timeline-zones-head">
+        <div><strong>Merge clips preview</strong><small id="scene-timeline-merge-info"></small></div>
+        <div id="scene-timeline-merge-summary" role="status" aria-live="polite"></div>
+        <div class="scene-timeline-split-actions"><button id="scene-timeline-merge-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-timeline-merge-apply" class="scene-btn scene-primary" type="button">Apply merge</button></div>
+      </div>
+      <div class="scene-timeline-merge-fields">
+        <label>Other clip<select id="scene-timeline-merge-other" aria-label="Other clip to merge"></select></label>
+        <label>Merged clip name<input id="scene-timeline-merge-label" type="text" maxlength="120" placeholder="Merged clip"></label>
+        <div id="scene-timeline-merge-parts" class="scene-timeline-merge-parts"></div>
+      </div>
+      <p class="scene-timeline-zones-note">Only touching clips of the same Illustration instance can merge. Internal stroke timing is recalculated; other clips and scene duration stay unchanged.</p>
+    </section>
+
+    <p id="scene-timeline-help" class="scene-timeline-help">Drag a clip to move it in time or edit its timing. Gaps are pauses; a clip includes the color phase if present. Interactive preview has no MP4 export limit. Silent MP4 export · maximum 20 s in this version.</p>
+  </div>
+</section>
+
+<footer class="scene-footer"><span><span class="scene-status-dot"></span> Scene · Composition and drawing</span><span>Scene <code>.scene</code> · Illustration assets <code>.trazo</code></span></footer>
+<input id="scene-import-file" type="file" accept=".trazo,application/json" hidden>
+<input id="scene-open-file" type="file" accept=".scene,.trazo,application/json" title="Scene files (.scene) or legacy pilot scenes (.trazo)" hidden>
+<script src="/static/editor-document.js?v=rc4" defer></script>
+<script src="/static/hand-assets.js?v=ts094d" defer></script>
+<script src="/herramientas/trazos-deterministas/src/canonical.js?v=rc3" defer></script>
+<script src="/static/structured-compaction.js?v=ts003-ux5" defer></script>
+<script src="/static/project-format.js?v=ts094d" defer></script>
+<script src="/static/request-id.js?v=lan2" defer></script>
+<script src="/static/scene-timeline.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-camera.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-audio.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-document.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-composition.js?v=scene004-loading1" defer></script>
+<script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
+<script src="/static/audiovisual-defaults.js?v=1" defer></script>
+<script src="/static/animation-timeline.js?v=ts094d" defer></script>
+<script src="/static/hand-motion.js?v=ts094d-en1" defer></script>
+<script src="/static/animation-renderer.js?v=ts094d-en1" defer></script>
+<script src="/static/color-regions.js?v=1" defer></script>
+<script src="/static/color-editor-core.js?v=1-en1" defer></script>
+<script src="/static/illustration-visual-core.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-visual-core.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-interactive.js?v=scene004-loading1" defer></script>
+<script src="/static/headless-contract-client.js?v=contract1" defer></script>
+<script src="/static/scene-audio-ui.js?v=contract1" defer></script>
+<script src="/static/scene-timeline-ui.js?v=contract1" defer></script>
+<script src="/static/scene-ui.js?v=contract1" defer></script>
+</body>
+</html>

@@ -13,14 +13,15 @@ from pathlib import Path
 from shutil import which
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import execution_api, production_api
 from .api import ERRORS, HeadlessRoute, MAX_PROJECT_BYTES, SESSION_TTL_SECONDS, _error, _execute, _get, _lock
 from .discovery_errors import ERRORS_BY_CODE, FAMILIES
+from .contract_gate import issue_challenge, acknowledge, access, mode, reference_text
 from .discovery_metadata import CATEGORIES, EXPERIMENTAL, OPERATIONS, OPTIONS, REPLAY, RULES, UNAVAILABLE
 
 PREFIX = "/api/headless"
@@ -61,6 +62,7 @@ class ServiceInfo(BaseModel):
     resources: dict[str, Any]
     persistence: dict[str, bool]
     compatibility: str
+    contract_mode: str
 
 
 class OperationDetail(BaseModel):
@@ -88,6 +90,7 @@ class OperationDetail(BaseModel):
     conditions: list[str]
     units: dict[str, str]
     relevant_errors: list[str]
+    contract_access: Literal["public", "required"]
 
 
 class ErrorAdvice(BaseModel):
@@ -187,11 +190,13 @@ async def discover_service(request: Request) -> ServiceInfo:
                        discovery_contract_version=CONTRACT_VERSION,
                        build_id=build if build and re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", build) else None,
                        project_formats=[{"extension": ".trazo", "format": properties["format"]["const"],
-                                         "version": properties["version"]["const"]}],
+                                         "version": properties["version"]["const"]},
+                                        {"extension": ".scene", "format": "trazo-scene", "version": 1, "scope": "composition, timeline, camera and audio"}],
                        categories=[{"id": key, "name": label, "operations": counts[key],
                                     "link": f"{URL}/operations?category={key}"} for key, label in CATEGORIES.items()],
                        links={"catalog": f"{URL}/operations", "openapi": "/openapi.json",
                               "manual": f"{URL}/manual", "errors": f"{URL}/errors",
+                              "contract": f"{URL}/contract",
                               "legacy_catalog": f"{PREFIX}/capabilities",
                               "resources": f"{PREFIX}/execution", "export_options": f"{PREFIX}/exports/options",
                               "readiness": f"{PREFIX}/sessions/{{session_id}}/readiness"},
@@ -203,8 +208,48 @@ async def discover_service(request: Request) -> ServiceInfo:
                                   "idle_session_ttl_seconds": SESSION_TTL_SECONDS},
                        persistence={"sessions": False, "simulations": False, "preparations": False,
                                     "jobs": False, "server_artifacts": False, "downloaded_projects": True},
-                       compatibility="Existing HTTP v1 operations are unchanged. Ignore unknown additive fields; "
+                       contract_mode=mode(), compatibility="Existing v1 operation schemas retained; productive operations require an acknowledged current contract by default. Explicit legacy mode is transitional. Ignore unknown additive fields; "
                                      "do not invent unsupported operations; exact format constraints are in OpenAPI and options.")
+
+
+class MarkdownResponse(PlainTextResponse):
+    media_type = "text/markdown"
+
+
+class ContractAck(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    challenge: str = Field(min_length=1, max_length=160)
+    contract_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ContractBootstrap(BaseModel):
+    manifest: dict[str, Any]
+    contract_digest: str
+    challenge: str
+    expires_in_seconds: int
+
+
+class ContractReceipt(BaseModel):
+    receipt: str
+    contract_digest: str
+    expires_in_seconds: int
+
+
+@router.get("/discovery/contract", response_model=ContractBootstrap, responses=ERRORS)
+def discover_contract(request: Request, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return issue_challenge(request.app)
+
+
+@router.post("/discovery/contract/ack", response_model=ContractReceipt, responses=ERRORS)
+def acknowledge_contract(body: ContractAck, request: Request, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return acknowledge(request.app, body.challenge, body.contract_digest)
+
+
+@router.get("/discovery/contract/references/{reference_id}", response_class=MarkdownResponse, responses=ERRORS)
+def discover_contract_reference(reference_id: str, request: Request):
+    return MarkdownResponse(reference_text(request.app, reference_id), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/discovery/operations", response_model=Page, responses=ERRORS)
@@ -262,14 +307,16 @@ async def discover_operation(request: Request, operation_id: str, include_schema
         requires = ["live_session", *requires]
     families = FAMILIES[meta["category"]]
     codes = sorted(k for k, v in ERRORS_BY_CODE.items() if v["family"] in families)
-    return OperationDetail(id=operation_id, category=meta["category"], summary=meta["summary"],
+    if access(operation_id) == "required":
+        codes = sorted(set(codes) | {"CONTRACT_REQUIRED", "CONTRACT_INVALID", "CONTRACT_EXPIRED", "CONTRACT_STALE"})
+    return OperationDetail(contract_access=access(operation_id), id=operation_id, category=meta["category"], summary=meta["summary"],
                            method=method.upper(), path=path, openapi_operation_id=operation["operationId"],
                            openapi_pointer=_pointer(path, method), availability="implemented",
                            experimental=EXPERIMENTAL.get(operation_id), parameters=params, request_body=body,
                            responses=replies, schemas=_schema_roots([params, body, replies], schema_source) if include_schema else None,
                            prerequisites=requires, options_links=options, effect=effect, writes_document=effect in {"edit", "replace"},
                            undoable=effect == "edit" and operation_id not in {"undo", "redo"}, asynchronous=effect == "async",
-                           identity_fields=["document_id", "revision", "fingerprint"] if "expected" in props else [],
+                           identity_fields=(["fingerprint"] if operation_id == "scene_apply" else ["document_id", "revision", "fingerprint"]) if "expected" in props else [],
                            replay=replay, units=units, conditions=RULES.get(operation_id, []), relevant_errors=codes)
 
 
@@ -284,8 +331,6 @@ async def discover_errors(code: str | None = Query(None, max_length=80), offset:
                      channels=["HTTP detail.code", "terminal job error.code", "operation-specific receipt or diagnostics"])
 
 
-class MarkdownResponse(PlainTextResponse):
-    media_type = "text/markdown"
 
 
 @router.get("/discovery/manual", response_class=MarkdownResponse, responses=ERRORS)

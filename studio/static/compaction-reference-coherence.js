@@ -12,35 +12,35 @@
     return {removed,added,geometry,width,mask,affectsReference:Boolean(removed.length||added.length||geometry.length||width.length||mask)};
   }
   function validateArchive(entries,E){
-    if(!Array.isArray(entries)||entries.length>1000)throw Error('Archivo de referencias de compactación inválido.');
+    if(!Array.isArray(entries)||entries.length>1000)throw Error('Invalid compaction reference file.');
     const ids=new Set();
     for(const entry of entries){
       const ref=entry?.reference;
       if(!entry||typeof entry.id!=='string'||ids.has(entry.id)||typeof entry.reason!=='string'||!ref||ref.version!==1||
         typeof ref.id!=='string'||!Number.isInteger(ref.width)||!Number.isInteger(ref.height)||
         !/^[a-f0-9]{64}$/.test(ref.initialFingerprint)||!ref.strokes||typeof ref.strokes!=='object'||Array.isArray(ref.strokes)||
-        !Array.isArray(ref.appliedPasses)||!Array.isArray(ref.parameters))throw Error('Referencia histórica de compactación inválida.');
+        !Array.isArray(ref.appliedPasses)||!Array.isArray(ref.parameters))throw Error('Invalid historical compaction reference.');
       ids.add(entry.id);
       for(const [id,s] of Object.entries(ref.strokes)){
-        if(!id||!s||typeof s.d!=='string'||!Number.isFinite(s.width)||s.width<=0)throw Error('Recorrido histórico inválido.');
+        if(!id||!s||typeof s.d!=='string'||!Number.isFinite(s.width)||s.width<=0)throw Error('Invalid historical stroke path.');
         E.pathSegments(s.d);
       }
       for(const pass of ref.appliedPasses){
-        if(!pass||!Array.isArray(pass.ids)||!pass.afterD||pass.ids.some(id=>!ref.strokes[id]||typeof pass.afterD[id]!=='string'))throw Error('Pasada histórica inválida.');
+        if(!pass||!Array.isArray(pass.ids)||!pass.afterD||pass.ids.some(id=>!ref.strokes[id]||typeof pass.afterD[id]!=='string'))throw Error('Invalid historical pass.');
         for(const id of pass.ids)E.pathSegments(pass.afterD[id]);
       }
     }
     return true;
   }
   function create(E,adapter){
-    if(!E?.commit||!E?.undo||!E?.redo||!adapter?.get||!adapter?.set)throw Error('Falta el historial o el adaptador de referencias.');
+    if(!E?.commit||!E?.undo||!E?.redo||!adapter?.get||!adapter?.set)throw Error('History or reference adapter is missing.');
     const snapshot=()=>({active:clone(adapter.get()),archive:clone(adapter.getArchive?.()||[])});
     const plan=(history,next)=>{const change=impact(history.present,next),active=adapter.get();return {action:active&&change.affectsReference?'archive':'preserve',
       reason:change.mask?'mask_changed':change.removed.length||change.added.length?'stroke_identity_changed':change.width.length?'stroke_width_changed':change.geometry.length?'stroke_geometry_changed':null,
       affected:change,activeReferenceId:active?.id||null};};
     function commit(history,label,next,options={}){
       const before=snapshot(),change=impact(history.present,next),invalidate=Boolean(before.active&&change.affectsReference&&!options.compactionPass);
-      if(invalidate&&before.archive.length>=1000)throw Error('El archivo de referencias de compactación alcanzó su límite.');
+      if(invalidate&&before.archive.length>=1000)throw Error('The compaction reference file has reached its limit.');
       let after=null;
       if(invalidate){
         const entry={id:`${before.active.id}:${before.archive.length+1}`,reason:change.mask?'mask_changed':change.removed.length||change.added.length?'stroke_identity_changed':change.width.length?'stroke_width_changed':'stroke_geometry_changed',

@@ -1,7 +1,7 @@
 {
   "name": "optimizacion-geometrica",
   "version": "0.2.1",
-  "release": "TS-ILLUSTRATION-COMPACTION-PIN-RECONCILIATION-001",
+  "release": "PUBLIC-SCENE-HEADLESS-CONTRACT",
   "status": "stable operational contract; per-assignment validation required",
   "files": [
     {
@@ -16,8 +16,8 @@
     },
     {
       "path": "dependencies.json",
-      "bytes": 2276,
-      "sha256": "f6d03793a2a1b2b09b2e7e7cc77bea3b964952c29a092b97b75f175e3ff041c7"
+      "bytes": 2360,
+      "sha256": "54604ab4a366e449dc90f78c234877201eaab56a2b028afb94c040a2182f6199"
     },
     {
       "path": "INSTALLATION.md",
@@ -27,7 +27,7 @@
     {
       "path": "INVENTORY.txt",
       "bytes": 353,
-      "sha256": "5381abbebd26d604d51daac78b5385a6163e704c73993ded354a5adbf31210e5"
+      "sha256": "247605c8575453b37623b3f3a77fcc8ccbea028faa7999177d9834c089e3a958"
     },
     {
       "path": "LICENSE",
@@ -61,8 +61,8 @@
     },
     {
       "path": "runtime-sources.json",
-      "bytes": 13065,
-      "sha256": "c5bcec4625cc3fdbed65d9bd5f4556766e2db9b7d7803c119e3e42282faad80c"
+      "bytes": 13461,
+      "sha256": "f873188f655167a62d674b1f96ad23ee7b38827f83ccaaab1fb2587b8e0c5a3b"
     },
     {
       "path": "SKILL.md",
@@ -71,12 +71,6 @@
     }
   ],
   "reconciliation": {
-    "task": "TS-091 focused organizer pin reconciliation",
-    "base": "3685885c140ca00c450878850b240a22b81e157e",
-    "authority": "Owner focused mandate sections 5-6; validated existing runtime only",
-    "publication": "NOT_PUBLISHED",
-    "promotion": "NONE; operational skill 0.2.1 and agent 1.2.0-rc.6 unchanged",
-    "priorSnapshot": "TS-003-TS-074-PROGRESSIVE-COMPACTION-SKILL-001",
-    "scope": "Candidate metadata overlay; historical release archives and manifests remain immutable"
+    "scope": "Public source edition reconciled to actual public bytes, no private artifacts."
   }
 }

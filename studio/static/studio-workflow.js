@@ -5,32 +5,32 @@
   if(!editor||!document.body.classList.contains('manual-studio'))return;
   const $=selector=>document.querySelector(selector);
   const stages={
-    prepare:{number:'01',label:'Preparar',subtitle:'Imagen, tinta y máscara',title:'Prepara la tinta',description:'Revisa la máscara efectiva antes de construir el dibujo.',mode:'mask',tasks:[['prepare-ink','Tinta'],['prepare-brush','Corregir máscara'],['prepare-lab','Calibración avanzada']]},
-    traces:{number:'02',label:'Trazos',subtitle:'Dibujo y recorridos',title:'Construye el dibujo',description:'Genera, organiza y revisa recorridos sobre la obra.',mode:'traces',tasks:[['traces-generate','Generar'],['traces-organize','Organizar'],['traces-inspect','Inspeccionar'],['traces-repair','Reparar'],['traces-compact','Compactar'],['traces-lab','Laboratorio']]},
-    color:{number:'03',label:'Color',subtitle:'Paleta y sombras',title:'Da forma al color',description:'Edita la paleta y comprueba su relación con la tinta.',mode:'color',tasks:[['color-palette','Paleta'],['color-reference','Desde referencia'],['color-shadows','Sombras'],['color-lab','Laboratorio']]},
-    animate:{number:'04',label:'Animar',subtitle:'Secuencia y mano',title:'Haz visible el proceso',description:'Explora el orden y el ritmo del dibujo.',mode:'traces',tasks:[['animate-sequence','Secuencia'],['animate-playback','Reproducción']]},
-    deliver:{number:'05',label:'Entregar',subtitle:'Imagen, vídeo y capas',title:'Prepara la entrega',description:'Elige el archivo final según su destino.',mode:'color',tasks:[['deliver-image','Imagen'],['deliver-video','Vídeo'],['deliver-layers','Capas'],['deliver-quick','Vista rápida']]}
+    prepare:{number:'01',label:'Prepare',subtitle:'Image, ink and mask',title:'Prepare the ink',description:'Review the effective mask before building the drawing.',mode:'mask',tasks:[['prepare-ink','Ink'],['prepare-brush','Correct mask'],['prepare-lab','Advanced calibration']]},
+    traces:{number:'02',label:'Strokes',subtitle:'Drawing and paths',title:'Build the drawing',description:'Generate, organize and review paths on the artwork.',mode:'traces',tasks:[['traces-generate','Generate'],['traces-organize','Organize'],['traces-inspect','Inspect'],['traces-repair','Repair'],['traces-compact','Compact'],['traces-lab','Laboratory']]},
+    color:{number:'03',label:'Color',subtitle:'Palette and shadows',title:'Shape the color',description:'Edit the palette and check its relationship to the ink.',mode:'color',tasks:[['color-palette','Palette'],['color-reference','From reference'],['color-shadows','Shadows'],['color-lab','Laboratory']]},
+    animate:{number:'04',label:'Animate',subtitle:'Sequence and hand',title:'Make the process visible',description:'Explore the drawing order and rhythm.',mode:'traces',tasks:[['animate-sequence','Sequence'],['animate-playback','Playback']]},
+    deliver:{number:'05',label:'Deliver',subtitle:'Image, video and layers',title:'Prepare the delivery',description:'Choose the final file for its intended use.',mode:'color',tasks:[['deliver-image','Image'],['deliver-video','Video'],['deliver-layers','Layers'],['deliver-quick','Quick preview']]}
   };
   const taskCopy={
-    'prepare-ink':['Selección de tinta','Ajusta el detector sobre la máscara efectiva.'],
-    'prepare-brush':['Corregir máscara','Añade o quita tinta y compara con la imagen maestra.'],
-    'prepare-lab':['Calibración avanzada','Opciones exploratorias para casos difíciles.'],
-    'traces-generate':['Construcción vectorial','Define cómo se extraen los recorridos.'],
-    'traces-organize':['Zonas y grupos','Ordena el dibujo por partes y pasadas.'],
-    'traces-inspect':['Recorridos','Busca, encuadra y examina trazos concretos.'],
-    'traces-repair':['Diagnóstico y edición','Simula las operaciones antes de aplicarlas.'],
-    'traces-compact':['Compactación adaptativa','Evalúa los estados calculados con evidencia visual.'],
-    'traces-lab':['Vectorización experimental','Ensaya algoritmos y revisa la compatibilidad.'],
-    'color-palette':['Grupos de color','Analiza regiones y modifica la paleta.'],
-    'color-reference':['Color desde referencia','Transfiere color desde una imagen alineada.'],
-    'color-shadows':['Sombras','Añade una capa de profundidad independiente.'],
-    'color-lab':['Tratamientos experimentales','Comprueba el suavizado antes de actualizar.'],
-    'animate-sequence':['Orden de dibujo','La organización define cómo aparece cada parte.'],
-    'animate-playback':['Reproducción','Ajusta la mano y revisa el resultado en el reproductor.'],
-    'deliver-image':['Imagen profesional','Compón un PNG a la resolución que necesitas.'],
-    'deliver-video':['Vídeo profesional','Controla resolución, fotogramas y duración.'],
-    'deliver-layers':['Archivos de trabajo','Descarga las capas editadas o las originales.'],
-    'deliver-quick':['Vista rápida','Prepara un GIF ligero para revisión.']
+    'prepare-ink':['Ink selection','Adjust the detector against the effective mask.'],
+    'prepare-brush':['Correct mask','Add or remove ink and compare with the master image.'],
+    'prepare-lab':['Advanced calibration','Exploratory options for difficult cases.'],
+    'traces-generate':['Vector construction','Define how paths are extracted.'],
+    'traces-organize':['Zones and groups','Order the drawing by parts and passes.'],
+    'traces-inspect':['Paths','Find, frame and examine specific strokes.'],
+    'traces-repair':['Diagnostics and editing','Simulate operations before applying them.'],
+    'traces-compact':['Adaptive compaction','Evaluate calculated states with visual evidence.'],
+    'traces-lab':['Experimental vectorization','Try algorithms and review compatibility.'],
+    'color-palette':['Color groups','Analyze regions and edit the palette.'],
+    'color-reference':['Color from reference','Transfer color from an aligned image.'],
+    'color-shadows':['Shadows','Add a separate depth layer.'],
+    'color-lab':['Experimental treatments','Check smoothing before updating.'],
+    'animate-sequence':['Drawing order','Organization determines how each part appears.'],
+    'animate-playback':['Playback','Adjust the hand and review the result in the player.'],
+    'deliver-image':['Professional image','Compose a PNG at the resolution you need.'],
+    'deliver-video':['Professional video','Control resolution, frames and duration.'],
+    'deliver-layers':['Working files','Download edited or original layers.'],
+    'deliver-quick':['Quick preview','Prepare a lightweight GIF for review.']
   };
   const taskIcons={
     'prepare-ink':'i-stage-prepare','prepare-brush':'i-task-brush','prepare-lab':'i-task-calibrate',
@@ -39,7 +39,7 @@
     'animate-sequence':'i-task-sequence','animate-playback':'i-task-playback',
     'deliver-image':'i-image','deliver-video':'i-task-video','deliver-layers':'i-layers','deliver-quick':'i-task-quick'
   };
-  const taskTileLabels={'prepare-brush':'Corregir','prepare-lab':'Calibrar','traces-inspect':'Inspección','traces-lab':'Lab','color-reference':'Referencia','color-lab':'Lab'};
+  const taskTileLabels={'prepare-brush':'Correct','prepare-lab':'Calibrate','traces-inspect':'Inspection','traces-lab':'Lab','color-reference':'Reference','color-lab':'Lab'};
   const left=$('#left-panel-content'),inspector=$('.settings-content'),canvas=$('.canvas-section');
   const create=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
   const button=(label,className)=>{const node=create('button',className,label);node.type='button';return node;};
@@ -48,45 +48,45 @@
   $('.workspace').classList.remove('left-collapsed','right-collapsed');
 
   // Primary file actions remain the original wired buttons.
-  const fileActions=create('div','ts-file-actions');fileActions.setAttribute('role','group');fileActions.setAttribute('aria-label','Acciones de archivo');
+  const fileActions=create('div','ts-file-actions');fileActions.setAttribute('role','group');fileActions.setAttribute('aria-label','File actions');
   fileActions.append($('#open-project'),$('#save-project'));
   $('.project').after(fileActions);
   const fileMenu=$('.editor-file-menu');fileActions.after(fileMenu);
   $('#open-project').innerHTML='<svg aria-hidden="true"><use href="#i-folder-open"/></svg>';
   $('#save-project').innerHTML='<svg aria-hidden="true"><use href="#i-save-project"/></svg>';
   const preference=$('.playback-default-preference'),prefGroup=create('details','ts-file-preferences');
-  prefGroup.append(create('summary','', 'Preferencias'),preference);$('.editor-file-menu .editor-menu-items').append(prefGroup);
+  prefGroup.append(create('summary','', 'Preferences'),preference);$('.editor-file-menu .editor-menu-items').append(prefGroup);
   $('.editor-file-menu .editor-menu-items').append($('#editor-versions'));
-  const deliverTop=button('Entregar ↗','ts-deliver-top');$('.top-actions').append(deliverTop);
+  const deliverTop=button('Deliver ↗','ts-deliver-top');$('.top-actions').append(deliverTop);
 
-  const stageNav=create('nav','ts-stage-nav');stageNav.setAttribute('aria-label','Etapas de producción');
+  const stageNav=create('nav','ts-stage-nav');stageNav.setAttribute('aria-label','Production stages');
   for(const [id,config] of Object.entries(stages)){
     const item=button('','ts-stage-button');item.dataset.tsStage=id;
     item.innerHTML=`<svg aria-hidden="true"><use href="#i-stage-${id}"/></svg><span class="ts-stage-label">${config.label}</span>`;
     item.setAttribute('aria-label',config.label);item.title=`${config.label} · ${config.subtitle}`;
     stageNav.append(item);
   }
-  left.querySelector('.panel-rule').before(create('div','ts-flow-label','Flujo de trabajo'),stageNav);
-  const layersClose=button('Cerrar capas','ts-layers-close');left.prepend(layersClose);
+  left.querySelector('.panel-rule').before(create('div','ts-flow-label','Workflow'),stageNav);
+  const layersClose=button('Close layers','ts-layers-close');left.prepend(layersClose);
   const labButton=button('','ts-lab-button');
-  labButton.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-5.8 9.2A2 2 0 0 0 5.9 21h12.2a2 2 0 0 0 1.7-2.8L14 9V3M8 16h8"/></svg><span><strong>Laboratorio</strong><small>Opciones experimentales</small></span><span class="ts-lab-arrow" aria-hidden="true">↗</span>';
+  labButton.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-5.8 9.2A2 2 0 0 0 5.9 21h12.2a2 2 0 0 0 1.7-2.8L14 9V3M8 16h8"/></svg><span><strong>Laboratory</strong><small>Experimental options</small></span><span class="ts-lab-arrow" aria-hidden="true">↗</span>';
   left.append(labButton);
   $('#open-side').hidden=true;
   const labDialog=create('dialog','ts-lab-dialog');labDialog.id='ts-lab-dialog';labDialog.setAttribute('aria-labelledby','ts-lab-title');
-  labDialog.innerHTML=`<div class="ts-lab-head"><h2 id="ts-lab-title">Laboratorio</h2><button type="button" class="ts-lab-close" aria-label="Cerrar laboratorio">×</button></div><p>Controles de investigación y opciones conservadas por compatibilidad. Cada resultado se revisa sobre la obra.</p><div class="ts-lab-links"><button type="button" data-ts-go="prepare-lab">Calibración de máscara</button><button type="button" data-ts-go="traces-lab">Vectorización experimental</button><button type="button" data-ts-go="color-lab">Color experimental</button><button type="button" data-ts-go="deliver-layers">Pintado por capas</button></div>`;
+  labDialog.innerHTML=`<div class="ts-lab-head"><h2 id="ts-lab-title">Laboratory</h2><button type="button" class="ts-lab-close" aria-label="Close laboratory">×</button></div><p>Research controls and options retained for compatibility. Review each result on the artwork.</p><div class="ts-lab-links"><button type="button" data-ts-go="prepare-lab">Mask calibration</button><button type="button" data-ts-go="traces-lab">Experimental vectorization</button><button type="button" data-ts-go="color-lab">Experimental color</button><button type="button" data-ts-go="deliver-layers">Layered painting</button></div>`;
   document.body.append(labDialog);
   labButton.addEventListener('click',()=>labDialog.showModal());
   labDialog.querySelector('.ts-lab-close').addEventListener('click',()=>labDialog.close());
   labDialog.addEventListener('click',event=>{if(event.target===labDialog)labDialog.close();const go=event.target.closest('[data-ts-go]');if(!go)return;labDialog.close();activate(go.dataset.tsGo.split('-')[0],go.dataset.tsGo);});
 
   const stageHead=create('header','ts-stage-head');
-  stageHead.innerHTML='<div><span class="ts-stage-index"></span><h1></h1><p></p></div><div class="ts-mobile-actions"><button type="button" class="ts-mobile-layers" aria-controls="left-panel-content" aria-expanded="false">Capas</button><button type="button" class="ts-mobile-inspector" aria-controls="right-panel-content" aria-expanded="false">Ajustes</button></div>';
-  const taskNav=create('nav','ts-task-nav');taskNav.setAttribute('role','tablist');taskNav.setAttribute('aria-label','Herramientas de la etapa');
+  stageHead.innerHTML='<div><span class="ts-stage-index"></span><h1></h1><p></p></div><div class="ts-mobile-actions"><button type="button" class="ts-mobile-layers" aria-controls="left-panel-content" aria-expanded="false">Layers</button><button type="button" class="ts-mobile-inspector" aria-controls="right-panel-content" aria-expanded="false">Settings</button></div>';
+  const taskNav=create('nav','ts-task-nav');taskNav.setAttribute('role','tablist');taskNav.setAttribute('aria-label','Stage tools');
   stageHead.append(taskNav);canvas.prepend(stageHead);
   const inspectorTitle=$('.settings-title');
-  inspectorTitle.innerHTML='<div><span class="ts-inspector-context"></span><h2></h2><p></p></div><button type="button" class="ts-inspector-handle" aria-label="Abrir ajustes" aria-expanded="false">⌃</button>';
+  inspectorTitle.innerHTML='<div><span class="ts-inspector-context"></span><h2></h2><p></p></div><button type="button" class="ts-inspector-handle" aria-label="Open settings" aria-expanded="false">⌃</button>';
   const mobileInspector=stageHead.querySelector('.ts-mobile-inspector'),mobileLayers=stageHead.querySelector('.ts-mobile-layers'),sheetHandle=inspectorTitle.querySelector('.ts-inspector-handle');
-  function setSheet(open){document.body.classList.toggle('ts-inspector-open',open);mobileInspector.setAttribute('aria-expanded',String(open));sheetHandle.setAttribute('aria-expanded',String(open));sheetHandle.setAttribute('aria-label',open?'Plegar ajustes':'Abrir ajustes');}
+  function setSheet(open){document.body.classList.toggle('ts-inspector-open',open);mobileInspector.setAttribute('aria-expanded',String(open));sheetHandle.setAttribute('aria-expanded',String(open));sheetHandle.setAttribute('aria-label',open?'Collapse settings':'Open settings');}
   function setLayers(open){document.body.classList.toggle('ts-layers-open',open);mobileLayers.setAttribute('aria-expanded',String(open));if(open)setSheet(false);}
   mobileInspector.addEventListener('click',()=>setSheet(!document.body.classList.contains('ts-inspector-open')));
   mobileLayers.addEventListener('click',()=>setLayers(!document.body.classList.contains('ts-layers-open')));
@@ -98,16 +98,16 @@
   const topActions=$('.top-actions'),themeSwitch=$('.theme-switch'),history=$('.editor-history-actions'),focusMode=$('#focus-mode');
   const mobileUtilities=create('div','ts-mobile-utilities');
   const historyHolder=create('div','ts-mobile-utility');
-  historyHolder.append(create('span','', 'Historial'));
+  historyHolder.append(create('span','', 'History'));
   mobileUtilities.append(historyHolder);
   function placeFileMenu(){
     if(mobileMedia.matches){
-      projectLabel.textContent='Nombre del proyecto';$('#source-card').after(project);project.after(mobileUtilities);left.append(fileMenu);
+      projectLabel.textContent='Project name';$('#source-card').after(project);project.after(mobileUtilities);left.append(fileMenu);
       historyHolder.append(history);
     }else{
       topActions.prepend(history);topActions.insertBefore(themeSwitch,focusMode);mobileUtilities.remove();
-      if(compactProjectMedia.matches){projectLabel.textContent='Nombre del proyecto';$('#source-card').after(project);}
-      else{projectLabel.textContent='ESPACIO DE TRABAJO';fileActions.before(project);}
+      if(compactProjectMedia.matches){projectLabel.textContent='Project name';$('#source-card').after(project);}
+      else{projectLabel.textContent='WORKSPACE';fileActions.before(project);}
       fileActions.after(fileMenu);
     }
   }
@@ -152,36 +152,36 @@
   into('deliver-video','#editor-export-professional-video');
   editor.pngExportUi.dock(panes.get('deliver-image'));
   editor.professionalVideoUi.dock(panes.get('deliver-video'));
-  for(const [id,title] of [['video-duration','Duración de animación (s)'],['video-intro-duration','Duración de presentación inicial (s)']]){
+  for(const [id,title] of [['video-duration','Animation duration (s)'],['video-intro-duration','Intro duration (s)']]){
     const label=$('#'+id).closest('label');label.firstChild.textContent=title+' ';
     for(const node of [...label.childNodes])if(node.nodeType===Node.TEXT_NODE&&node!==label.firstChild&&node.textContent.trim()==='s')node.remove();
   }
   into('deliver-quick','#editor-export-animation');
-  $('#editor-export-animation').textContent='Exportar GIF de vista rápida';
-  $('#animation-export-title').textContent='Exportar GIF de vista rápida';
-  $('#animation-export-dialog > p').textContent='El GIF termina con el color editado si analizaste los grupos; en caso contrario, usa el color original.';
+  $('#editor-export-animation').textContent='Export quick preview GIF';
+  $('#animation-export-title').textContent='Export quick preview GIF';
+  $('#animation-export-dialog > p').textContent='GIF ends with edited colors if groups were analyzed; otherwise it uses original color.';
   const previewFormat=$('#animation-format option[value="mp4"]');if(previewFormat)previewFormat.remove();
   $('label[for="animation-format"]').hidden=true;$('#animation-format').hidden=true;
   const moveDownloads=()=>{const downloads=$('#individual-downloads');if(downloads&&downloads.parentElement!==panes.get('deliver-layers'))panes.get('deliver-layers').append(downloads);};
   new MutationObserver(moveDownloads).observe(generate,{childList:true});moveDownloads();
   for(const id of ['traces-organize','traces-inspect','traces-repair','traces-compact','animate-sequence','animate-playback','deliver-image','deliver-video','deliver-layers','deliver-quick']){
-    const note=create('p','ts-empty-message','Genera trazos para utilizar esta herramienta.');panes.get(id).prepend(note);
+    const note=create('p','ts-empty-message','Generate strokes to use this tool.');panes.get(id).prepend(note);
   }
-  panes.get('prepare-lab').prepend(create('p','ts-experiment-note','Detector V2, preparación y reducción de textura. Compara cada ajuste con la máscara efectiva.'));
-  panes.get('traces-lab').prepend(create('p','ts-experiment-note','Bézier adaptativo y borde exterior siguen siendo experimentales. El orden vertical y la eliminación por longitud se conservan aquí solo para proyectos existentes.'));
-  panes.get('color-lab').prepend(create('p','ts-experiment-note','El suavizado de color puede reconstruir detalles de forma aproximada. Compara antes de actualizar.'));
-  panes.get('deliver-image').prepend(create('p','ts-export-intro','Resolución, fondo y capas se configuran antes de descargar el PNG profesional.'));
-  panes.get('deliver-video').prepend(create('p','ts-export-intro','El MP4 profesional incluye los trazos, el color y las sombras disponibles aunque estén ocultos en el visor. Conserva los ajustes de animación, mano y calidad.'));
-  panes.get('deliver-quick').prepend(create('p','ts-export-intro','GIF ligero para una revisión rápida.'));
+  panes.get('prepare-lab').prepend(create('p','ts-experiment-note','V2 detector, preparation and texture reduction. Compare each setting against the effective mask.'));
+  panes.get('traces-lab').prepend(create('p','ts-experiment-note','Adaptive Bézier and outer contour remain experimental. Vertical order and length-based removal are retained here only for existing projects.'));
+  panes.get('color-lab').prepend(create('p','ts-experiment-note','Color smoothing may reconstruct details approximately. Compare before updating.'));
+  panes.get('deliver-image').prepend(create('p','ts-export-intro','Configure resolution, background and layers before downloading professional PNG.'));
+  panes.get('deliver-video').prepend(create('p','ts-export-intro','Professional MP4 includes available strokes, color and shadows even if hidden in the viewer. Preserves animation, hand and quality settings.'));
+  panes.get('deliver-quick').prepend(create('p','ts-export-intro','Lightweight GIF for quick review.'));
 
   // The effective mask and compaction share one draggable, keyboard-accessible curtain.
-  const artboard=$('#artboard'),master=create('img','ts-mask-master');master.alt='Imagen maestra para comparar con la máscara';master.draggable=false;
-  const divider=create('div','ts-mask-divider ts-curtain-divider');divider.setAttribute('aria-label','Cortinilla entre máscara efectiva e imagen maestra');
+  const artboard=$('#artboard'),master=create('img','ts-mask-master');master.alt='Master image for comparing with the mask';master.draggable=false;
+  const divider=create('div','ts-mask-divider ts-curtain-divider');divider.setAttribute('aria-label','Divider between effective mask and master image');
   const maskHandle=create('span','ts-curtain-handle','‹ ›');maskHandle.setAttribute('aria-hidden','true');divider.append(maskHandle);
   artboard.append(master,divider);
-  const maskCompare=create('div','ts-mask-compare');maskCompare.innerHTML='<span>Máscara efectiva</span><span class="ts-mask-compare-help">Arrastra el eje naranja para comparar</span><span>Imagen maestra</span>';
+  const maskCompare=create('div','ts-mask-compare');maskCompare.innerHTML='<span>Effective mask</span><span class="ts-mask-compare-help">Drag the orange divider to compare</span><span>Master image</span>';
   $('.editor-comparison').prepend(maskCompare);
-  StudioCurtain.attach({surface:artboard,divider,initial:.5,valueText:percent=>`${percent} % de máscara efectiva visible`,render:position=>artboard.style.setProperty('--ts-mask-cut',`${position*100}%`)});
+  StudioCurtain.attach({surface:artboard,divider,initial:.5,valueText:percent=>`${percent} % effective mask visible`,render:position=>artboard.style.setProperty('--ts-mask-cut',`${position*100}%`)});
   const original=$('#view-original');
   function updateMaster(){master.src=original.currentSrc||original.src||'';}
   new MutationObserver(updateMaster).observe(original,{attributes:true,attributeFilter:['src']});updateMaster();
@@ -219,7 +219,7 @@
     const config=stages[stage];if(!config)return;
     if(!config.tasks.some(([id])=>id===task))task=config.tasks[0][0];
     if(current.task==='deliver-video'&&task!=='deliver-video'&&editor.professionalVideoUi.busy()){
-      toast('Espera o cancela la exportación antes de salir de Vídeo.');return;
+      toast('Wait for or cancel export before leaving Video.');return;
     }
     if(current.task==='animate-playback'&&task!=='animate-playback')editor.playbackUi.close();
     if(current.task==='deliver-image'&&task!=='deliver-image')editor.pngExportUi.close();

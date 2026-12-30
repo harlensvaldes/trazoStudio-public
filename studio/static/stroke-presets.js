@@ -7,14 +7,14 @@
     'min-path-length':'0', 'stroke-order':'proximity', pupils:'trace'
   });
   const presets = Object.freeze({
-    cartoon: {help:'Ideal para ilustraciones con contorno grueso y colores planos.', values:{}},
-    texture: {help:'Punto de partida para dibujos con lápiz, plumas o tramas; revisa los detalles.',
+    cartoon: {help:'Ideal for illustrations with thick outlines and flat colors.', values:{}},
+    texture: {help:'Starting point for pencil, pen or textured drawings; check the details.',
       values:{'auto-threshold':true, 'suppress-dark-texture':true}},
-    fine: {help:'Conserva más detalle en radios, rejillas y otras líneas finas.',
+    fine: {help:'Retains more detail in spokes, grids and other fine lines.',
       values:{'auto-threshold':true, 'ink-mode':'all', simplify:'0.65'}}
   });
   function presetValues(name) {
-    if (!Object.hasOwn(presets, name)) throw new Error('Ajuste preestablecido no válido.');
+    if (!Object.hasOwn(presets, name)) throw new Error('Invalid preset.');
     return {...base, ...presets[name].values};
   }
   function strokeRequestValues(values) {
@@ -31,7 +31,7 @@
     const strokePreset = ui.strokePreset === undefined ? 'custom' : ui.strokePreset;
     const advancedOpen = ui.advancedOpen === undefined ? false : ui.advancedOpen;
     if (!(strokePreset === 'custom' || Object.hasOwn(presets, strokePreset)) || typeof advancedOpen !== 'boolean')
-      throw new Error('Los ajustes de vista del proyecto no son válidos.');
+      throw new Error('Invalid project view settings.');
     return {strokePreset, advancedOpen};
   }
   const api = {presets, presetValues, strokeRequestValues, normalizePresetUi};

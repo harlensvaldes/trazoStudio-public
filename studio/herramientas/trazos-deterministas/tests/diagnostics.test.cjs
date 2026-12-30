@@ -40,7 +40,7 @@ test('oversized geometry is skipped explicitly before walking and makes the repo
  const i=inv(['M 0 0 L 10 0 L 20 0 L 30 0']);
  const r=kit.diagnostics.run(i,{maxSegments:2});
  assert.equal(r.status,'partial');assert.equal(r.stats.preparedStrokes,0);assert.deepEqual(r.skippedStrokes.map(s=>s.id),['s-0']);
- assert.throws(()=>kit.diagnostics.compare(i,'s-0','s-0',{maxSegments:2}),/Límite/);
+ assert.throws(()=>kit.diagnostics.compare(i,'s-0','s-0',{maxSegments:2}),/limit/);
 });
 test('spatial candidate enumeration is bounded and explicitly incomplete',()=>{
  const r=kit.diagnostics.run(inv(Array.from({length:20},()=> 'M 0 0 L 10 0')),{maxCandidateChecks:3});

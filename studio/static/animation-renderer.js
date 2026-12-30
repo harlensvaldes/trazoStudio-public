@@ -43,7 +43,7 @@
     function load(source,options={}){
       clear();const parsed=new DOMParser().parseFromString(source,'image/svg+xml');
       const box=parsed.documentElement.getAttribute('viewBox');viewBox=(box||'').trim().split(/[\s,]+/).map(Number);
-      if(viewBox.length!==4||!viewBox.every(Number.isFinite)||viewBox[2]<=0||viewBox[3]<=0)throw new Error('El dibujo no tiene dimensiones válidas.');
+      if(viewBox.length!==4||!viewBox.every(Number.isFinite)||viewBox[2]<=0||viewBox[3]<=0)throw new Error('The drawing does not have valid dimensions.');
       drawing.setAttribute('viewBox',box);
       for(const path of parsed.querySelectorAll('path')){
         const copy=document.createElementNS(ns,'path');
@@ -52,7 +52,7 @@
         copy.style.visibility='hidden';copy.style.strokeDasharray=length?`${length} ${length}`:'none';copy.style.strokeDashoffset=length;
         items.push({id:path.getAttribute('id'),path:copy,length,pointAtLength:d=>copy.getPointAtLength(d)});
       }
-      if(!items.length)throw new Error('No hay trazos para animar.');configure(options);
+      if(!items.length)throw new Error('There are no strokes to animate.');configure(options);
     }
     function render({drawingProgress,colorProgress=0,phase},{enabled=false,size=100}={}){
       const state=plan.sample(drawingProgress,phase);
@@ -85,7 +85,7 @@
     const canvas=makeCanvas(width,height),completed=makeCanvas(width,height);
     canvas.width=completed.width=width;canvas.height=completed.height=height;
     const ctx=canvas.getContext('2d'),base=completed.getContext('2d'),scale=Math.min(width/box.width,height/box.height);
-    if(!ctx||!base)throw new Error('El navegador no pudo crear los lienzos de exportación.');
+    if(!ctx||!base)throw new Error('The browser could not create the export canvases.');
     const x=(width-box.width*scale)/2,y=(height-box.height*scale)/2;
     const paths=artwork?artwork.paths.map(item=>({id:item.id,length:item.length,pointAtLength:item.pointAtLength,shape:makePath(item.d),
       color:item.color||'#000',width:item.width||1,cap:item.cap||'round',join:item.join||'round'})):
@@ -93,9 +93,9 @@
         pointAtLength:distance=>element.getPointAtLength(distance),shape:makePath(element.getAttribute('d')),
         color:element.getAttribute('stroke')||'#000',width:Number(element.getAttribute('stroke-width'))||1,
         cap:element.getAttribute('stroke-linecap')||'butt',join:element.getAttribute('stroke-linejoin')||'miter'}));
-    if(!paths.length)throw new Error('No hay trazos para exportar.');
+    if(!paths.length)throw new Error('There are no strokes to export.');
     const handSourceWidth=hand?.naturalWidth||hand?.width,handSourceHeight=hand?.naturalHeight||hand?.height;
-    if(includeHand&&(!hand||hand.complete===false||!handSourceWidth||!handSourceHeight))throw new Error('No se pudo cargar la imagen de la mano.');
+    if(includeHand&&(!hand||hand.complete===false||!handSourceWidth||!handSourceHeight))throw new Error('Could not load the hand image.');
     // Scale the hand with the fitted artwork, not with letterbox/pillarbox space.
     const plan=preparedSequence??schedule(paths,box,{microstrokes,passesById,handMotion,drawingDurationMs,fps});
     const assets=plan.plan||handAsset!=='D'?(root.HandAssets??require('./hand-assets.js')):null;

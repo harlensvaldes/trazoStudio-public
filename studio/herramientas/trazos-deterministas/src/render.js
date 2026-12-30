@@ -9,7 +9,7 @@
   'use strict';
   const ZONE_COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#008b8b', '#8c564b', '#c2185b', '#5d6d7e', '#827717', '#005f73', '#ae2012', '#3a5a40', '#5a189a', '#bb3e03', '#00695c'];
   const PASS_COLORS = {main: '#111111', detail: '#1565c0', micro: '#c62828'};
-  const PASS_NAMES = {main: 'Principal', detail: 'Interior y detalles', micro: 'Microdetalle'};
+  const PASS_NAMES = {main: 'Main', detail: 'Interior and details', micro: 'Micro detail'};
   const LABEL_COLORS = ['#b00020', '#0b5cad', '#1b7f3b', '#7b2cbf', '#b45f06', '#00707a', '#8f1d5c', '#3d3d3d'];
   const DIRECTIONS = [[1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, -1], [0, 1]];
   const esc = text => String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'}[c]));
@@ -29,9 +29,9 @@
       // Views are built only from documents that EditorDocument accepts: its
       // validation is what guarantees that identifiers, colours, sizes and
       // path text cannot carry markup into the SVG.
-      if (inventory?.validation?.ok !== true) throw new Error('El documento no es válido para EditorDocument; no se generan vistas a partir de él.');
+      if (inventory?.validation?.ok !== true) throw new Error('The document is invalid for EditorDocument; no views are generated from it.');
       const canvasWidth = Number(inventory.canvas.width), canvasHeight = Number(inventory.canvas.height);
-      if (!(Number.isFinite(canvasWidth) && Number.isFinite(canvasHeight) && canvasWidth > 0 && canvasHeight > 0)) throw new Error('Las dimensiones del lienzo no son válidas.');
+      if (!(Number.isFinite(canvasWidth) && Number.isFinite(canvasHeight) && canvasWidth > 0 && canvasHeight > 0)) throw new Error('Invalid canvas dimensions.');
       const all = inventory.strokes, known = new Set(all.map(s => s.id));
       const focus = options.focus ? new Set(options.focus.filter(id => known.has(id))) : null;
       const rest = options.rest || (focus ? 'dim' : 'normal'), colorBy = options.colorBy || 'stroke';
@@ -99,7 +99,7 @@
         const color = dimmed ? '#9aa0a6' : /^#[0-9a-f]{6}$/i.test(highlight||'') ? highlight : tagged || (offPage ? '#b4b4b4' : focus && chosen && colorBy === 'stroke' ? '#d0006f' : base(s));
         out.push(`<path data-id="${esc(s.id)}" d="${esc(s.d)}" fill="none" stroke="${esc(color)}" stroke-width="${n(options.thin ? 2 * unit : Math.max(s.width, minimum))}" stroke-linecap="round" stroke-linejoin="round"${dimmed ? ' opacity="0.22"' : ''}/>`);
       }
-      if (interactive) for (const s of drawn) out.push(`<path class="hit" data-id="${esc(s.id)}" d="${esc(s.d)}" fill="none" stroke="transparent" stroke-width="${n(Math.max(s.width, 10 * unit))}" pointer-events="stroke"><title>${esc(`${s.id} · posición ${s.position} · ${s.zoneName ?? 'sin zona'} · ${PASS_NAMES[s.pass] || s.pass}`)}</title></path>`);
+      if (interactive) for (const s of drawn) out.push(`<path class="hit" data-id="${esc(s.id)}" d="${esc(s.d)}" fill="none" stroke="transparent" stroke-width="${n(Math.max(s.width, 10 * unit))}" pointer-events="stroke"><title>${esc(`${s.id} · position ${s.position} · ${s.zoneName ?? 'no zone'} · ${PASS_NAMES[s.pass] || s.pass}`)}</title></path>`);
 
       // Direction: marks along the route, start dot and end arrow.
       if (options.route) for (const s of focused.slice(0, 12)) {
@@ -130,13 +130,13 @@
       // Footer: what the view shows and where it comes from.
       const source = inventory.snapshot.source, fp = inventory.snapshot.fingerprint.value;
       const lines = [
-        options.title || `${canonical.TOOL.name} ${canonical.TOOL.version} · vista de solo lectura`,
-        `Fuente: ${source.type}${source.container ? ` (${source.container})` : ''}${source.label ? ` · ${source.label}` : ''} · huella ${fp.slice(0, 16)}… · lienzo ${canvas[2]} × ${canvas[3]} px · ${all.length} trazos`,
-        `Encuadre: x ${n(frame[0])}, y ${n(frame[1])}, ${n(frame[2])} × ${n(frame[3])} px${options.thin ? ' · trazo fino: se dibuja el eje, no el grosor real' : ''}${focus ? ` · resaltados: ${focused.length}${options.filter ? ` (${options.filter})` : ''} · resto: ${rest === 'dim' ? 'atenuado' : rest === 'hide' ? 'oculto' : 'normal'}` : ''}`
-          + (labels === 'none' ? '' : ` · etiquetas ${labelText === 'id' ? '(identificador real)' : `(${labelText === 'position' ? 'posición en la secuencia · ' : ''}${prefix ? `sufijo del identificador real; prefijo «${prefix}»` : 'identificador real'})`}: página ${page} de ${pages}, ${onPage.length} de ${anchored.length}`),
+        options.title || `${canonical.TOOL.name} ${canonical.TOOL.version} · read-only view`,
+        `Source: ${source.type}${source.container ? ` (${source.container})` : ''}${source.label ? ` · ${source.label}` : ''} · fingerprint ${fp.slice(0, 16)}… · canvas ${canvas[2]} × ${canvas[3]} px · ${all.length} strokes`,
+        `Framing: x ${n(frame[0])}, y ${n(frame[1])}, ${n(frame[2])} × ${n(frame[3])} px${options.thin ? ' · thin stroke: centerline, not actual width' : ''}${focus ? ` · highlighted: ${focused.length}${options.filter ? ` (${options.filter})` : ''} · remaining: ${rest === 'dim' ? 'dimmed' : rest === 'hide' ? 'hidden' : 'normal'}` : ''}`
+          + (labels === 'none' ? '' : ` · labels ${labelText === 'id' ? '(actual ID)' : `(${labelText === 'position' ? 'sequence position · ' : ''}${prefix ? `actual ID suffix; prefix «${prefix}»` : 'actual ID'})`}: page ${page} of ${pages}, ${onPage.length} of ${anchored.length}`),
       ];
-      if (marked.length || options.route) lines.push('Dirección: punto verde = inicio del trazo · flecha roja = final' + (options.route ? ' · triángulos negros = sentido del recorrido' : ''));
-      const legend = colorBy === 'zone' ? [...inventory.zones.map(z => ({color: ZONE_COLORS[z.index % ZONE_COLORS.length], text: `${z.name} (${z.count})`})), ...(inventory.unzoned.length ? [{color: '#8a8a8a', text: `Sin zona (${inventory.unzoned.length})`}] : [])]
+      if (marked.length || options.route) lines.push('Direction: green dot = stroke start · red arrow = end' + (options.route ? ' · black triangles = stroke direction' : ''));
+      const legend = colorBy === 'zone' ? [...inventory.zones.map(z => ({color: ZONE_COLORS[z.index % ZONE_COLORS.length], text: `${z.name} (${z.count})`})), ...(inventory.unzoned.length ? [{color: '#8a8a8a', text: `No zone (${inventory.unzoned.length})`}] : [])]
         : colorBy === 'pass' ? Object.keys(PASS_COLORS).map(p => ({color: PASS_COLORS[p], text: `${PASS_NAMES[p]} (${inventory.passes[p]})`})) : [];
       const footer = [], maxChars = Math.max(30, Math.floor((width - 24) / 6.1));
       let y = drawingHeight + 20;

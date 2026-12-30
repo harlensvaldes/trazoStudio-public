@@ -37,21 +37,49 @@ SESSION_TTL_SECONDS = 1800
 
 
 class HeadlessRoute(APIRoute):
+    def __init__(self, *args, **kwargs):
+        from .contract_gate import access, HEADER, DIGEST_HEADER, MODE_HEADER
+        endpoint = kwargs.get("endpoint") or (args[1] if len(args) > 1 else None)
+        name = kwargs.get("name") or getattr(endpoint, "__name__", "")
+        if access(name) == "required":
+            extra = dict(kwargs.get("openapi_extra") or {})
+            params = list(extra.get("parameters", []))
+            if not any(item.get("name") == HEADER for item in params):
+                params.append({"name": HEADER, "in": "header", "required": True,
+                               "schema": {"type": "string"}, "description": "Current engine contract receipt (explicit legacy mode only may omit it)."})
+            extra["parameters"] = params
+            kwargs["openapi_extra"] = extra
+            responses = dict(kwargs.get("responses") or {})
+            responses[428] = {"model": ErrorEnvelope, "description": "Current Headless contract receipt required"}
+            success = dict(responses.get(200) or {})
+            headers = dict(success.get("headers") or {})
+            headers[DIGEST_HEADER] = {"schema": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "description": "Digest of acknowledged installed contract; absent in explicit legacy mode."}
+            headers[MODE_HEADER] = {"schema": {"type": "string", "enum": ["required", "legacy"]}, "description": "Headless contract admission mode; never a secret receipt."}
+            success["headers"] = headers
+            responses[200] = success
+            kwargs["responses"] = responses
+        super().__init__(*args, **kwargs)
+
     def get_route_handler(self):
         handler = super().get_route_handler()
 
         async def structured_validation(request):
             try:
+                from .contract_gate import require_contract
+                admission = require_contract(request, self.name)
                 length = request.headers.get("content-length")
                 if length is not None and (not length.isdecimal() or int(length) > MAX_PROJECT_BYTES):
-                    raise HTTPException(413, {"code": "PROJECT_TOO_LARGE", "message": "La petición supera el límite configurado."})
-                return await handler(request)
+                    raise HTTPException(413, {"code": "PROJECT_TOO_LARGE", "message": "The request exceeds the configured limit."})
+                response = await handler(request)
+                for name, value in admission.items():
+                    response.headers[name] = value
+                return response
             except RequestValidationError as exc:
                 # Expose structured field diagnostics without reflecting submitted
                 # image/project bytes, HTTP headers or arbitrary input in errors.
                 issues = [{"location": list(item["loc"]), "type": item["type"]}
                           for item in exc.errors()[:32]]
-                raise HTTPException(422, {"code": "INVALID_REQUEST", "message": "Parámetros fuera de contrato.",
+                raise HTTPException(422, {"code": "INVALID_REQUEST", "message": "Invalid request parameters.",
                                           "issues": issues}) from exc
 
         return structured_validation
@@ -270,16 +298,16 @@ def _validate_source(source: dict[str, Any]) -> None:
     try:
         data = base64.b64decode(source["data"], validate=True)
         if not 0 < len(data) <= 12 * 1024 * 1024:
-            raise ValueError("Tamaño fuera de contrato")
+            raise ValueError("Invalid size")
         with Image.open(BytesIO(data)) as image:
             if image.format != {"image/png": "PNG", "image/jpeg": "JPEG"}.get(source["type"]):
-                raise ValueError("Tipo de imagen incorrecto")
+                raise ValueError("Incorrect image type")
             if image.width * image.height > 64_000_000:
-                raise ValueError("Dimensiones fuera de contrato")
+                raise ValueError("Invalid dimensions")
             image.verify()
     except (KeyError, TypeError, ValueError, SyntaxError, binascii.Error, OSError,
             UnidentifiedImageError, Image.DecompressionBombError) as exc:
-        raise _error(422, "INVALID_SOURCE", "La imagen fuente no es válida.") from exc
+        raise _error(422, "INVALID_SOURCE", "The source image is invalid.") from exc
 
 
 def _execute(payload: dict[str, Any], *, worker_id: int | None = None, timeout: int | None = None) -> dict[str, Any]:
@@ -288,9 +316,9 @@ def _execute(payload: dict[str, Any], *, worker_id: int | None = None, timeout: 
     from .resource_transport import json_size
     serialized_size = json_size(payload)
     if payload.get("action") in {"open", "create_source"} and serialized_size > MAX_PROJECT_BYTES:
-        raise _error(413, "PROJECT_TOO_LARGE", "El proyecto supera el límite configurado.")
+        raise _error(413, "PROJECT_TOO_LARGE", "The project exceeds the configured limit.")
     if serialized_size > MAX_RUNTIME_BYTES:
-        raise _error(413, "SESSION_TOO_LARGE", "La sesión serializada supera el límite de transporte.")
+        raise _error(413, "SESSION_TOO_LARGE", "The serialized session exceeds the transport limit.")
     try:
         used = pool.call(payload, worker_id=worker_id,
                          timeout=timeout or (600 if payload.get("action") == "compaction_calculate" else 60))
@@ -304,18 +332,18 @@ def _execute(payload: dict[str, Any], *, worker_id: int | None = None, timeout: 
         conflicts = {"STALE_REVISION", "STALE_SOURCE", "STALE_SIMULATION", "MASK_NOT_CURRENT", "SOURCE_MISMATCH", "LAYER_STALE",
                      "PREPARATION_LIMIT", "REQUEST_CONFLICT", "SIMULATION_LIMIT", "SIMULATION_NOT_FOUND"}
         status = 404 if code == "PREPARATION_NOT_FOUND" else 409 if code in conflicts else 422 if code in {"INVALID_INPUT", "INVALID_PROJECT", "INVALID_RESULT", "MASK_TOO_LARGE"} else 400
-        raise _error(status, code, str(detail.get("message", "Operación no válida.")))
+        raise _error(status, code, str(detail.get("message", "Invalid operation.")))
     return {**answer, "_worker_id": used["worker_id"]}
 
 
 def _get(session_id: str) -> dict[str, Any]:
     session = _sessions.get(session_id)
     if session is None:
-        raise _error(404, "SESSION_NOT_FOUND", "La sesión no existe o ha caducado.")
+        raise _error(404, "SESSION_NOT_FOUND", "The session does not exist or has expired.")
     if monotonic() - session["touched"] > SESSION_TTL_SECONDS:
         del _sessions[session_id]
         execution_api.cancel_session_jobs(session_id)
-        raise _error(404, "SESSION_EXPIRED", "La sesión ha caducado.")
+        raise _error(404, "SESSION_EXPIRED", "The session has expired.")
     session["touched"] = monotonic()
     return session
 
@@ -327,7 +355,7 @@ async def _run(session_id: str, payload: dict[str, Any], *, replace: bool = Fals
         with _lock:
             session = _get(session_id)
             if not replace and session["state"] is None:
-                raise _error(400, "NO_DOCUMENT", "La sesión no contiene un proyecto.")
+                raise _error(400, "NO_DOCUMENT", "The session does not contain a project.")
             if session["state"] is not None and not replace:
                 payload["state"] = session["state"]
         answer = await run_in_threadpool(_execute, payload)
@@ -378,7 +406,7 @@ def create_session() -> SessionStatus:
                 del _sessions[key]
                 execution_api.cancel_session_jobs(key)
         if len(_sessions) >= MAX_SESSIONS:
-            raise _error(409, "SESSION_LIMIT", "Se alcanzó el límite de sesiones activas.")
+            raise _error(409, "SESSION_LIMIT", "The active session limit has been reached.")
         session_id = str(uuid4())
         _sessions[session_id] = {"touched": now, "state": None, "lock": asyncio.Lock(), "generation": 0}
         return SessionStatus(session_id=session_id, availability="empty")

@@ -3,7 +3,7 @@
   'use strict';
   function setStrokeWidth(doc,ids,width){
     const next=E.validate(doc),chosen=new Set(ids);
-    if(!chosen.size||!Number.isFinite(width)||width<=0||width>1000||[...chosen].some(id=>!next.strokes.some(s=>s.id===id)))throw new Error('Los datos de edición no son válidos.');
+    if(!chosen.size||!Number.isFinite(width)||width<=0||width>1000||[...chosen].some(id=>!next.strokes.some(s=>s.id===id)))throw new Error('Invalid editing data.');
     for(const stroke of next.strokes)if(chosen.has(stroke.id))stroke.width=width;
     return E.validate(next);
   }

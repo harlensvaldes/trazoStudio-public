@@ -47,9 +47,9 @@ class SelectRequest(QueryRequest):
     @model_validator(mode="after")
     def valid_region(self):
         if self.region and (self.region[0] > self.region[2] or self.region[1] > self.region[3]):
-            raise ValueError("La región debe tener coordenadas mínimas antes de las máximas.")
+            raise ValueError("The region minimum coordinates must precede the maximum coordinates.")
         if self.polygon and any(len(point) != 2 for point in self.polygon):
-            raise ValueError("Cada punto del polígono debe contener x e y.")
+            raise ValueError("Each polygon point must contain x and y.")
         return self
 
 
@@ -320,7 +320,7 @@ class OrganizationRequestStatus(OrganizationResult):
 def _confirmed(result: dict[str, Any]) -> dict[str, Any]:
     response = result.get("response")
     if isinstance(response, dict) and response.get("status") == "rejected":
-        error = (response.get("errors") or [{"code": "ORGANIZATION_REJECTED", "message": "Operación rechazada."}])[0]
+        error = (response.get("errors") or [{"code": "ORGANIZATION_REJECTED", "message": "Operation rejected."}])[0]
         raise _error(409 if error["code"] in {"STALE_DOCUMENT", "REQUEST_CONFLICT"} else 422,
                      error["code"], error["message"])
     return result

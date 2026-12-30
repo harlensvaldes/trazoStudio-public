@@ -1,20 +1,25 @@
-# Public-edition smoke test
+# Public-edition verification
 
-This edition is a separate, source-only snapshot. Historical private tests are not release certificates.
+This is an independently published source snapshot. It contains Illustration and Scene; private test fixtures, rendered projects and production evidence are not shipped.
 
-On Windows x64, with Python 3.12 and Node 22:
-- npm ci using the tracked Headless lockfile completed and native Canvas instantiated.
-- 66/66 focused Node tests passed (animation, motion, timeline, editor document and group operations).
-- Organizer installation verifier: PASS, 85 files from the pinned contract; native Codex recognition and artistic competence were not tested.
-- Live local HTTP smoke: Studio landing HTML, product and Discovery endpoints; original cactus download; source creation, official mask simulation and application, extraction, save and reopen; eight actual 320x240 Headless frames (4 pointer slots x 2 motion modes) and repeated frame pixel equality.
-- Headless GIF decoded at 320x240 (25 frames) and MP4 H.264 at 320x240 (60 frames). Download SHA-256 matched each manifest.
+The December 2026 public update was tested on Windows x64 with Python 3.12 and Node 22:
 
-A fresh Python 3.12 virtual environment was installed from the hash-locked Windows dependencies (cached wheels, 29 packages, pip check PASS). The full local HTTP smoke was repeated using that environment, including complete FFmpeg decode. A fresh Chromium test session loaded the default image, generated layers through Studio UI, downloaded and reopened a .trazo project, opened Animate, verified the updated default pointer loaded at its expected dimensions, and reported zero page errors. This verifies a clean virtual environment on the existing Windows computer, not a clean operating-system installation. No new Mac, Linux, Docker, public SaaS, or installer validation is claimed. No original private graphical assets or rendered videos are included.
+- npm ci from the locked Headless dependencies completed in an isolated checkout; native Canvas was exercised.
+- 81/81 public Node tests passed (animation, motion, timeline, editor document, grouping and synthetic audio mixing).
+- 8/8 independent Headless contract gate tests passed. A missing, invalid or expired receipt is rejected; the receipt is not a user authentication mechanism.
+- Organizer installation verifier: PASS, 85 files from the pinned contract; original source pins are reconciled to public bytes.
+- Live HTTP smoke (required contract mode): Studio and Scene pages, contract acknowledgement, original public cactus source, native mask simulation/application, editable stroke extraction, reopening, eight real preview images (four public drawing-pointer slots × two motion modes), repeated-frame pixel equality, decoded GIF and MP4 with manifest hashes.
+- Scene smoke used the newly generated public cactus Illustration: native composition, stroke timeline, camera keyframes, two synthetic silent audio tracks, strict all-frame preflight, actual 40-frame MP4 with audio sample and fingerprint headers, and complete FFmpeg decode.
+- An isolated Edge browser opened Scene, imported that generated Illustration, created its timeline and requested an interactive frame. The browser automatically acknowledged the contract, completed a protected native asset-preview request, and emitted no page or console errors. The test did not require a privately archived project.
 
-Repeat:
+No clean operating-system installation, new macOS, Linux, Docker, hosted infrastructure, installer or artistic quality certification is claimed. The original public README GIF is retained, not a new verification artifact. There are no new production videos, original private artwork, or generated test evidence in this repository.
+
+Repeat from the repository root:
+
     npm ci --prefix studio/headless
-    node --test tests/*.test.cjs
+    node --test tests/*.test.cjs tests/test_scene_audio_preview.cjs
     python agents/organizador-trazos/verify_install.py --target . --module studio/herramientas/trazos-deterministas --organization-root .
+    python -m pytest -q tests/test_headless_contract_gate.py
     python tests/public_smoke.py
 
-The smoke starts a temporary service on a free loopback port and requires FFmpeg/ffprobe on PATH. It writes no production project or external message. Use a disposable test checkout.
+The HTTP smoke starts a temporary service on a free loopback port and requires FFmpeg/ffprobe on PATH. The contract test uses pytest and HTTPX when necessary. Use a disposable checkout. No external publication, private project modification or third-party account is performed by these tests.

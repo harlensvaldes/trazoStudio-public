@@ -14,7 +14,7 @@
 
   function renderer(limit, includeHand, colorImage, seconds, type, hand, playback=getPlaybackSettings()) {
     const svg = $('#view-animation'), box = svg.viewBox.baseVal;
-    if (!(box.width > 0 && box.height > 0)) throw new Error('No hay trazos para exportar.');
+    if (!(box.width > 0 && box.height > 0)) throw new Error('There are no strokes to export.');
     const {width, height} = AnimationTimeline.previewDimensions(box.width, box.height, limit);
     return AnimationRenderer.createCanvas({svg,width,height,includeHand,hand,size:Number($('#hand-size').value),colorImage,
       ...playback,fps:type==='gif'?10:30,
@@ -23,12 +23,12 @@
 
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
   const asPng = canvas => new Promise((resolve, reject) => canvas.toBlob(blob =>
-    blob ? resolve(blob) : reject(new Error('No se pudo crear un fotograma.')), 'image/png'));
-  function check(signal) { if (signal.aborted) throw new DOMException('Cancelado', 'AbortError'); }
+    blob ? resolve(blob) : reject(new Error('Could not create a frame.')), 'image/png'));
+  function check(signal) { if (signal.aborted) throw new DOMException('Cancelled', 'AbortError'); }
   function checkGifSnapshot(snapshot) {
     if (snapshot.sequence !== state.sequence || snapshot.revision !== state.revision ||
         snapshot.strokesRevision !== outerRevision || !animationColorIsReady())
-      throw new Error('El proyecto cambió durante la exportación. Vuelve a intentarlo.');
+      throw new Error('The project changed during export. Please try again.');
   }
   function update(value, message) {
     progress.value = value;
@@ -45,9 +45,9 @@
     const image = new Image();
     await new Promise((resolve, reject) => {
       const cleanup = () => signal.removeEventListener('abort', cancel);
-      const cancel = () => {cleanup(); image.src = ''; reject(new DOMException('Cancelado', 'AbortError'));};
+      const cancel = () => {cleanup(); image.src = ''; reject(new DOMException('Cancelled', 'AbortError'));};
       image.onload = () => {cleanup(); resolve();};
-      image.onerror = () => {cleanup(); reject(new Error('No se pudo cargar la capa de color para la animación.'));};
+      image.onerror = () => {cleanup(); reject(new Error('Could not load the color layer for animation.'));};
       signal.addEventListener('abort', cancel, {once:true});
       image.src = url;
     });
@@ -56,39 +56,39 @@
   }
 
   async function exportGif(render, seconds, signal, hasColor) {
-    const outdated = 'El servidor de Studio no tiene la exportación GIF actualizada. Reinícialo y vuelve a intentarlo.';
+    const outdated = 'The Studio server does not have the current GIF export feature. Restart it and try again.';
     let health;
     try { health = await fetch('/api/animation/gif', {signal}); }
     catch (error) {
       if (error.name === 'AbortError') throw error;
-      throw new Error('No se pudo conectar con el servidor de Studio.');
+      throw new Error('Could not connect to the Studio server.');
     }
     if (health.status === 404) {
       throw new Error(outdated);
     }
     // Earlier backends with the POST endpoint return 405 for this GET; they
     // can still encode GIFs and must not be mistaken for an outdated server.
-    if (!health.ok && health.status !== 405) throw new Error('No se pudo conectar con el servicio de exportación GIF.');
+    if (!health.ok && health.status !== 405) throw new Error('Could not connect to the GIF export service.');
     const fps = 10, count = seconds * fps, form = new FormData();
     form.append('fps', fps);
     for (let i = 0; i < count; i++) {
       check(signal); const frame = AnimationTimeline.gifFrame(i, count, hasColor); render.draw(frame.drawing, frame.color, frame.phase);
       form.append('frames', await asPng(render.canvas), `frame-${i}.png`);
-      update(Math.round((i + 1) / count * 85), `Preparando fotogramas: ${i + 1} de ${count}`);
+      update(Math.round((i + 1) / count * 85), `Preparing frames: ${i + 1} of ${count}`);
       if (i % 4 === 0) await nextFrame();
     }
-    check(signal); update(90, 'Creando GIF…');
+    check(signal); update(90, 'Creating GIF…');
     const response = await fetch('/api/animation/gif', {method:'POST', body:form, signal});
     if (!response.ok) {
       if (response.status === 404 || response.status === 405) throw new Error(outdated);
       const result = await response.json().catch(() => ({}));
-      throw new Error(result.detail || 'No se pudo crear el GIF.');
+      throw new Error(result.detail || 'Could not create the GIF.');
     }
     return response.blob();
   }
 
   async function exportMp4(render, seconds, signal, hasColor = false) {
-    if (mp4Option.disabled) throw new Error('Este navegador no permite exportar MP4.');
+    if (mp4Option.disabled) throw new Error('This browser does not support MP4 export.');
     const stream = render.canvas.captureStream(StudioAudiovisualDefaults.fps), chunks = [];
     let recorder;
     try {
@@ -96,7 +96,7 @@
       recorder = new MediaRecorder(stream, {mimeType:mp4Type, videoBitsPerSecond:4_000_000});
       const finished = new Promise((resolve, reject) => {
         recorder.ondataavailable = event => {if (event.data.size) chunks.push(event.data);};
-        recorder.onerror = event => reject(event.error || new Error('Falló la grabación MP4.'));
+        recorder.onerror = event => reject(event.error || new Error('MP4 recording failed.'));
         recorder.onstop = () => resolve(new Blob(chunks, {type:'video/mp4'}));
       });
       recorder.start();
@@ -104,14 +104,14 @@
       while (true) {
         check(signal);
         const fraction = Math.min(1, (performance.now() - started) / (seconds * 1000));
-        render.draw(hasColor ? Math.min(1,fraction*seconds/(seconds-.5)) : fraction,hasColor ? Math.max(0,(fraction*seconds-(seconds-.5))/.5) : 0); update(Math.round(fraction * 100), `Grabando MP4: ${Math.round(fraction * 100)} %`);
+        render.draw(hasColor ? Math.min(1,fraction*seconds/(seconds-.5)) : fraction,hasColor ? Math.max(0,(fraction*seconds-(seconds-.5))/.5) : 0); update(Math.round(fraction * 100), `Recording MP4: ${Math.round(fraction * 100)} %`);
         if (fraction >= 1) break;
         await nextFrame();
       }
       await new Promise(resolve => setTimeout(resolve, 100));
       check(signal); recorder.stop();
       const blob = await finished;
-      if (!blob.size) throw new Error('El navegador no produjo un archivo MP4.');
+      if (!blob.size) throw new Error('The browser did not produce an MP4 file.');
       return blob;
     } finally {
       if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -123,7 +123,7 @@
     $('#animation-export-hand').checked = $('#show-hand').checked;
     status.textContent = ''; progress.hidden = true; lastAnnouncedProgress = -1; dialog.showModal();
   });
-  function cancel() {if (aborter) {aborter.abort(); status.textContent = 'Cancelando…';} else dialog.close();}
+  function cancel() {if (aborter) {aborter.abort(); status.textContent = 'Cancelling…';} else dialog.close();}
   $('#animation-export-cancel').addEventListener('click', cancel);
   dialog.addEventListener('cancel', event => {event.preventDefault(); cancel();});
   $('#animation-export-start').addEventListener('click', async () => {
@@ -131,7 +131,7 @@
     aborter = new AbortController(); lastAnnouncedProgress = -1;
     const signal = aborter.signal, type = format.value;
     const controls = [format, $('#animation-duration'), $('#animation-resolution'), $('#animation-export-hand'), $('#animation-export-start')];
-    controls.forEach(element => element.disabled = true); progress.hidden = false; update(0, 'Preparando animación…');
+    controls.forEach(element => element.disabled = true); progress.hidden = false; update(0, 'Preparing animation…');
     let colorSnapshot = null;
     try {
       const snapshot = {sequence:state.sequence, revision:state.revision, strokesRevision:outerRevision};
@@ -147,10 +147,10 @@
       const url = URL.createObjectURL(blob);
       download(url, `${state.packageName}-animacion.${type}`);
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      dialog.close(); toast(`Animación ${type.toUpperCase()} descargada.`);
+      dialog.close(); toast(`${type.toUpperCase()} animation downloaded.`);
     } catch (error) {
-      if (error.name === 'AbortError') {dialog.close(); toast('Exportación cancelada.');}
-      else status.textContent = error.message || 'No se pudo exportar la animación.';
+      if (error.name === 'AbortError') {dialog.close(); toast('Export cancelled.');}
+      else status.textContent = error.message || 'Could not export the animation.';
     } finally {
       if (colorSnapshot) colorSnapshot.release();
       controls.forEach(element => element.disabled = false); aborter = null; progress.hidden = true;

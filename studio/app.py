@@ -35,6 +35,7 @@ from studio.flat_color_api import router as flat_color_router
 from studio.professional_video import router as professional_video_router
 from studio.headless.api import router as headless_router
 from studio.headless.discovery_api import router as discovery_router
+from studio.headless.scene_api import router as scene_router
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).parent / "static"
@@ -52,6 +53,7 @@ app.include_router(flat_color_router)
 app.include_router(professional_video_router)
 app.include_router(headless_router)
 app.include_router(discovery_router)
+app.include_router(scene_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/herramientas/trazos-deterministas", StaticFiles(directory=ROOT / "studio" / "herramientas" / "trazos-deterministas"), name="trazos-deterministas")
 
@@ -101,7 +103,7 @@ async def compaction_simulate(payload: dict = Body(...)):
             not 0.1 <= tolerance <= 2.0 or
              sum(len(p.get("d", "")) + len(p.get("reference_d", "")) for p in paths) +
              sum(len(p.get("d", "")) for p in context) > 16000000):
-        raise HTTPException(422, "Solicitud de compactación fuera de contrato.")
+        raise HTTPException(422, "Invalid compaction request.")
     try:
         from svg_generator.compaction import compact_paths
         return await run_in_threadpool(compact_paths, payload)
@@ -119,7 +121,7 @@ async def compaction_verify_subset(payload: dict = Body(...)):
             not all(isinstance(p, dict) for p in current + candidates) or
             not all(isinstance(p.get("d"), str) for p in current + candidates) or
             sum(len(p.get("d", "")) for p in current + candidates) > 16000000):
-        raise HTTPException(422, "Subconjunto fuera de contrato.")
+        raise HTTPException(422, "Invalid stroke subset.")
     try:
         from svg_generator.compaction import verify_compaction_subset
         return await run_in_threadpool(verify_compaction_subset, payload)
@@ -130,9 +132,9 @@ async def compaction_verify_subset(payload: dict = Body(...)):
 def _studio_error(error):
     message = str(error)
     if message == "No ink selected with the current settings":
-        return "No se ha seleccionado tinta con estos ajustes. Ajusta la máscara antes de generar capas; se conservan las capas anteriores."
+        return "No ink is selected with these settings. Adjust the mask before generating layers; existing layers have been preserved."
     if message == "No visible magenta ink found; use magenta outlines on the image":
-        return "No se encontró tinta magenta visible. Utiliza una imagen con trazos magenta."
+        return "No visible magenta ink was found. Use an image with magenta outlines."
     return message
 
 
@@ -144,7 +146,7 @@ def animation_gif_status():
 @app.post("/api/animation/gif")
 async def animation_gif(frames: list[UploadFile] = File(...), fps: int = Form(10)):
     if not 2 <= len(frames) <= MAX_FRAMES:
-        raise HTTPException(422, "Número de fotogramas no válido.")
+        raise HTTPException(422, "Invalid frame count.")
     payloads = []
     total = 0
     try:
@@ -152,7 +154,7 @@ async def animation_gif(frames: list[UploadFile] = File(...), fps: int = Form(10
             data = await frame.read(MAX_FRAME_BYTES + 1)
             total += len(data)
             if len(data) > MAX_FRAME_BYTES or total > MAX_TOTAL_BYTES:
-                raise HTTPException(413, "La animación supera el tamaño permitido.")
+                raise HTTPException(413, "The animation exceeds the permitted size.")
             payloads.append(data)
         result = await run_in_threadpool(encode_gif, payloads, fps)
         return Response(result, media_type="image/gif")
@@ -176,7 +178,7 @@ def _outer_width_limit(root):
     """Conservative width bound from SVG line/curve control point hulls."""
     view = [float(n) for n in root.get("viewBox", "").split()]
     if len(view) != 4 or not all(math.isfinite(n) for n in view) or view[2] <= 0 or view[3] <= 0:
-        raise ValueError("El lienzo SVG no es válido.")
+        raise ValueError("The SVG canvas is invalid.")
     left, top, canvas_width, canvas_height = view
     limit = 12.0
     found = False
@@ -186,10 +188,10 @@ def _outer_width_limit(root):
         found = True
         data = path.get("d", "")
         if any(command not in "MLC" for command in re.findall(r"[a-df-zA-DF-Z]", data)):
-            raise ValueError("El trazado exterior contiene comandos no compatibles.")
+            raise ValueError("The outer path contains unsupported commands.")
         values = [float(n) for n in re.findall(r"[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?", data)]
         if not values or len(values) % 2 or not all(math.isfinite(v) for v in values):
-            raise ValueError("El trazado exterior no es válido.")
+            raise ValueError("The outer path is invalid.")
         for x, y in zip(values[::2], values[1::2]):
             limit = min(limit, 2 * (x-left), 2 * (left+canvas_width-x),
                         2 * (y-top), 2 * (top+canvas_height-y))
@@ -198,7 +200,7 @@ def _outer_width_limit(root):
 
 def _resize_outer(archive_bytes, width):
     if not math.isfinite(width) or not 1 <= width <= 12:
-        raise ValueError("El grosor exterior debe estar entre 1 y 12 px.")
+        raise ValueError("Outer stroke width must be between 1 and 12 px.")
     try:
         with zipfile.ZipFile(io.BytesIO(archive_bytes)) as source:
             infos = source.infolist()
@@ -210,26 +212,26 @@ def _resize_outer(archive_bytes, width):
                 match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/\1-trazos\.svg", next(
                     (name for name in names if name.endswith("-trazos.svg")), ""))
                 if not match:
-                    raise ValueError("El archivo de capas no es válido.")
+                    raise ValueError("The layer file is invalid.")
                 base = match.group(1)
                 stroke_name = f"{base}/{base}-trazos.svg"
                 allowed = {stroke_name, f"{base}/{base}-color.png", f"{base}/{base}-color.svg", f"{base}/{base}-sombras.png"}
                 if not set(names) <= allowed:
-                    raise ValueError("El archivo de capas no es válido.")
+                    raise ValueError("The layer file is invalid.")
             if (len(names) != len(set(names))
                     or sum(entry.file_size for entry in infos) > MAX_ARCHIVE_BYTES):
-                raise ValueError("El archivo de capas no es válido.")
+                raise ValueError("The layer file is invalid.")
             files = {entry.filename: source.read(entry) for entry in infos}
         root = ElementTree.fromstring(files[stroke_name])
         if root.tag != "{http://www.w3.org/2000/svg}svg":
-            raise ValueError("El SVG no es válido.")
+            raise ValueError("The SVG is invalid.")
         paths = [path for path in root if path.tag == "{http://www.w3.org/2000/svg}path"
                  and path.get("data-outline") == "outer"]
         if not paths:
-            raise ValueError("No hay bordes exteriores detectados en este SVG.")
+            raise ValueError("No outer edges were detected in this SVG.")
         limit = _outer_width_limit(root)
         if limit is None or width > limit:
-            raise ValueError("El grosor excede el margen disponible del lienzo; genera de nuevo con ese grosor.")
+            raise ValueError("The stroke width exceeds the available canvas margin; regenerate using that width.")
         for path in paths:
             path.set("stroke-width", f"{width:g}")
         ElementTree.register_namespace("", "http://www.w3.org/2000/svg")
@@ -241,7 +243,7 @@ def _resize_outer(archive_bytes, width):
         return {"svg": base64.b64encode(files[stroke_name]).decode("ascii"),
                 "zip": base64.b64encode(output.getvalue()).decode("ascii")}
     except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, RuntimeError, OSError) as error:
-        raise ValueError("No se ha podido actualizar el archivo de capas.") from error
+        raise ValueError("Could not update the layer file.") from error
 
 
 @app.post("/api/outer-width")
@@ -249,7 +251,7 @@ async def update_outer_width(file: UploadFile = File(...), width: float = Form(.
     data = await file.read(MAX_ARCHIVE_BYTES + 1)
     await file.close()
     if len(data) > MAX_ARCHIVE_BYTES:
-        raise HTTPException(413, "El archivo de capas es demasiado grande.")
+        raise HTTPException(413, "The layer file is too large.")
     try:
         return await run_in_threadpool(_resize_outer, data, width)
     except ValueError as error:
@@ -277,35 +279,35 @@ def _export_canvas(svg):
                 raise ValueError
         return root, (int(width), int(height))
     except (ElementTree.ParseError, TypeError, ValueError, OverflowError, UnicodeDecodeError) as error:
-        raise ValueError("El lienzo SVG no es válido.") from error
+        raise ValueError("The SVG canvas is invalid.") from error
 
 
 def _validate_export_strokes(svg):
     root, dimensions = _export_canvas(svg)
     if set(root.attrib) - {"version", "width", "height", "viewBox"}:
-        raise ValueError("El SVG de trazos contiene atributos no admitidos.")
+        raise ValueError("The stroke SVG contains unsupported attributes.")
     allowed = {"id", "data-outline", "d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"}
     for path in root:
         try:
             width = float(path.get("stroke-width", ""))
         except ValueError as error:
-            raise ValueError("El grosor de trazo no es válido.") from error
+            raise ValueError("The stroke width is invalid.") from error
         if (path.tag != "{http://www.w3.org/2000/svg}path" or len(path)
                 or set(path.attrib) - allowed or not math.isfinite(width) or width <= 0
                 or not re.fullmatch(r"[MLCAZmlcaz0-9.,eE+\-\s]+", path.get("d", ""))
                 or path.get("fill") != "none"
                 or not re.fullmatch(r"#[0-9a-fA-F]{6}", path.get("stroke", ""))
                 or any(path.get(name, "round") != "round" for name in ("stroke-linecap", "stroke-linejoin"))):
-            raise ValueError("El SVG de trazos contiene elementos no admitidos.")
+            raise ValueError("The stroke SVG contains unsupported elements.")
     return dimensions
 
 
 def _validate_edited_color_svg(svg, canvas):
     root, dimensions = _export_canvas(svg)
     if dimensions != canvas:
-        raise ValueError("Las dimensiones de las capas no coinciden.")
+        raise ValueError("Layer dimensions do not match.")
     if set(root.attrib) - {"version", "width", "height", "viewBox"}:
-        raise ValueError("El SVG de color contiene atributos no admitidos.")
+        raise ValueError("The color SVG contains unsupported attributes.")
     allowed = {"id", "d", "fill", "fill-rule", "stroke"}
     for path in root:
         if (path.tag != "{http://www.w3.org/2000/svg}path" or len(path)
@@ -314,7 +316,7 @@ def _validate_edited_color_svg(svg, canvas):
                 or not re.fullmatch(r"#[0-9a-fA-F]{6}", path.get("fill", ""))
                 or path.get("stroke") != "none"
                 or path.get("fill-rule", "evenodd") != "evenodd"):
-            raise ValueError("El SVG de color contiene trazados no admitidos.")
+            raise ValueError("The color SVG contains unsupported paths.")
 
 
 def _replace_archive_strokes(archive_bytes, strokes_svg):
@@ -325,30 +327,30 @@ def _replace_archive_strokes(archive_bytes, strokes_svg):
             names = [entry.filename for entry in infos]
             if (len(names) != len(set(names)) or not 1 <= len(names) <= 4
                     or sum(entry.file_size for entry in infos) > MAX_ARCHIVE_BYTES):
-                raise ValueError('El archivo de capas no es válido.')
+                raise ValueError('The layer file is invalid.')
             candidates = [name for name in names if name == 'trazos.svg' or name.endswith('-trazos.svg')]
             if len(candidates) != 1:
-                raise ValueError('El archivo de capas no contiene trazos únicos.')
+                raise ValueError('The layer file does not contain unique strokes.')
             stroke_name = candidates[0]
             if stroke_name == 'trazos.svg':
                 allowed = {'trazos.svg', 'color.png', 'color.svg', 'sombras.png'}
             else:
                 match = re.fullmatch(r'([a-z0-9]+(?:-[a-z0-9]+)*)/\1-trazos\.svg', stroke_name)
                 if not match:
-                    raise ValueError('El archivo de capas no es válido.')
+                    raise ValueError('The layer file is invalid.')
                 base = match.group(1)
                 allowed = {f'{base}/{base}-{name}' for name in ('trazos.svg', 'color.png', 'color.svg', 'sombras.png')}
             if not set(names) <= allowed:
-                raise ValueError('El archivo de capas contiene entradas no admitidas.')
+                raise ValueError('The layer file contains unsupported entries.')
             if _validate_export_strokes(source.read(stroke_name)) != _validate_export_strokes(strokes_svg):
-                raise ValueError('Las dimensiones de los trazos no coinciden.')
+                raise ValueError('Stroke dimensions do not match.')
             output = io.BytesIO()
             with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as target:
                 for name in names:
                     target.writestr(name, strokes_svg if name == stroke_name else source.read(name))
             return output.getvalue()
     except (zipfile.BadZipFile, KeyError) as error:
-        raise ValueError('El archivo de capas no es válido.') from error
+        raise ValueError('The layer file is invalid.') from error
 
 
 def _export_edited(archive_bytes, color_svg, color_png, strokes_svg=None):
@@ -361,7 +363,7 @@ def _export_edited(archive_bytes, color_svg, color_png, strokes_svg=None):
             names = [entry.filename for entry in infos]
             if (len(names) != len(set(names)) or len(infos) > 4
                     or sum(entry.file_size for entry in infos) > MAX_ARCHIVE_BYTES):
-                raise ValueError("El archivo de capas no es válido.")
+                raise ValueError("The layer file is invalid.")
             legacy = {"trazos.svg", "color.png", "color.svg", "sombras.png"}
             if "trazos.svg" in names and set(names) <= legacy:
                 stroke_name, shadow_name = "trazos.svg", "sombras.png"
@@ -370,12 +372,12 @@ def _export_edited(archive_bytes, color_svg, color_png, strokes_svg=None):
                 candidates = [name for name in names if name.endswith("-trazos.svg")]
                 match = re.fullmatch(r"([a-z0-9]+(?:-[a-z0-9]+)*)/\1-trazos\.svg", candidates[0] if len(candidates) == 1 else "")
                 if not match:
-                    raise ValueError("El archivo de capas no es válido.")
+                    raise ValueError("The layer file is invalid.")
                 base = match.group(1)
                 stroke_name, shadow_name = f"{base}/{base}-trazos.svg", f"{base}/{base}-sombras.png"
                 allowed = {stroke_name, shadow_name, f"{base}/{base}-color.png", f"{base}/{base}-color.svg"}
                 if not set(names) <= allowed:
-                    raise ValueError("El archivo de capas no es válido.")
+                    raise ValueError("The layer file is invalid.")
                 svg_name, png_name = f"{base}/{base}-color-simplificado.svg", f"{base}/{base}-color-simplificado.png"
             strokes = source.read(stroke_name)
             shadows = source.read(shadow_name) if shadow_name in names else None
@@ -383,7 +385,7 @@ def _export_edited(archive_bytes, color_svg, color_png, strokes_svg=None):
         _validate_edited_color_svg(color_svg, canvas)
         with Image.open(io.BytesIO(color_png)) as image:
             if image.format != "PNG" or image.size != canvas:
-                raise ValueError("El PNG de color no coincide con el lienzo.")
+                raise ValueError("The color PNG does not match the canvas.")
             image.load()
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
@@ -394,7 +396,7 @@ def _export_edited(archive_bytes, color_svg, color_png, strokes_svg=None):
                 target.writestr(shadow_name, shadows)
         return output.getvalue()
     except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, RuntimeError, OSError, Image.DecompressionBombError) as error:
-        raise ValueError("No se ha podido preparar el archivo de capas editadas.") from error
+        raise ValueError("Could not prepare the edited layer file.") from error
 
 
 @app.post("/api/export-edited")
@@ -405,7 +407,7 @@ async def export_edited(file: UploadFile = File(...), color_svg: UploadFile = Fi
     try:
         parts = [await upload.read(MAX_ARCHIVE_BYTES + 1) for upload in uploads]
         if any(len(part) > MAX_ARCHIVE_BYTES for part in parts) or sum(map(len, parts)) > MAX_ARCHIVE_BYTES:
-            raise HTTPException(413, "Las capas superan el tamaño permitido.")
+            raise HTTPException(413, "The layers exceed the permitted size.")
         try:
             archive = await run_in_threadpool(_export_edited, *parts)
         except ValueError as error:
@@ -416,13 +418,17 @@ async def export_edited(file: UploadFile = File(...), color_svg: UploadFile = Fi
             await upload.close()
 
 
+@app.get("/scene")
+def scene_view():
+    return HTMLResponse((STATIC / "scene.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
 @app.get("/")
 def index():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     html = html.replace(
         '<span class="brand-name" aria-hidden="true">trazoStudio</span>',
         '<span class="brand-name" aria-hidden="true">trazoStudio</span>'
-        f'<span class="product-version" aria-label="Versión {PRODUCT_VERSION}">v{PRODUCT_VERSION}</span>',
+        f'<span class="product-version" aria-label="Version {PRODUCT_VERSION}">v{PRODUCT_VERSION}</span>',
         1,
     )
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
@@ -444,7 +450,7 @@ async def export_strokes(file: UploadFile = File(...), strokes: UploadFile = Fil
         archive_data = await file.read(MAX_ARCHIVE_BYTES + 1)
         stroke_data = await strokes.read(MAX_UPLOAD_BYTES + 1)
         if len(archive_data) > MAX_ARCHIVE_BYTES or len(stroke_data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, 'Las capas superan el tamaño permitido.')
+            raise HTTPException(413, 'The layers exceed the permitted size.')
         try:
             archive = await run_in_threadpool(_replace_archive_strokes, archive_data, stroke_data)
         except ValueError as error:
@@ -464,7 +470,7 @@ def _parse_mask_edits(value):
             raise ValueError()
         return edits
     except (ValueError, TypeError) as error:
-        raise HTTPException(422, "Las correcciones de tinta no son válidas.") from error
+        raise HTTPException(422, "Invalid ink corrections.") from error
 
 
 def _processing_image(data, options, ink_source=None, *, allow_empty=False):
@@ -472,7 +478,7 @@ def _processing_image(data, options, ink_source=None, *, allow_empty=False):
     prepared = prepare_image(ink_source, options, allow_empty=allow_empty)
     rgba = decode_rgba(data, options.max_pixels)
     if rgba.shape != prepared.rgba.shape or not np.array_equal(rgba[:, :, 3], prepared.rgba[:, :, 3]):
-        raise ValueError('La fuente de color no coincide con el lienzo y alfa del boceto original.')
+        raise ValueError('The color source does not match the original sketch canvas and alpha channel.')
     alpha = rgba[:, :, 3].astype(np.float32) / 255
     rgb = np.clip(np.rint(rgba[:, :, :3] * alpha[:, :, None] + 255 * (1-alpha[:, :, None])), 0, 255).astype(np.uint8)
     return replace(prepared, rgb=rgb, rgba=rgba, alpha=alpha)
@@ -482,7 +488,7 @@ async def _ink_source_bytes(upload):
     if upload is None: return None
     try: raw = await upload.read(MAX_UPLOAD_BYTES + 1)
     finally: await upload.close()
-    if len(raw) > MAX_UPLOAD_BYTES: raise HTTPException(413, 'El boceto original supera el limite de 12 MB.')
+    if len(raw) > MAX_UPLOAD_BYTES: raise HTTPException(413, 'The original sketch exceeds the 12 MB limit.')
     return raw
 
 
@@ -547,7 +553,7 @@ async def export_masks(file: UploadFile = File(...), threshold: int | None = For
     try:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "La imagen supera el tamaño permitido.")
+            raise HTTPException(413, "The image exceeds the permitted size.")
         edits = _parse_mask_edits(mask_edits)
         options = TraceOptions(threshold=threshold, ink_mode=ink_mode, magenta_sensitivity=magenta_sensitivity,
                                neutral_sensitivity=neutral_sensitivity, magenta_detector=magenta_detector,
@@ -576,7 +582,7 @@ async def preview_mask(file: UploadFile = File(...), threshold: int | None = For
     try:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "La imagen supera el tamaño permitido.")
+            raise HTTPException(413, "The image exceeds the permitted size.")
         try:
             return await run_in_threadpool(_preview_mask, data, threshold, ink_mode, preprocessing,
                                            suppress_dark_texture, pupils, _parse_mask_edits(mask_edits), await _ink_source_bytes(ink_source), magenta_sensitivity, neutral_sensitivity, magenta_detector, magenta_amplitude, magenta_minimum, magenta_luminance)
@@ -589,7 +595,7 @@ async def preview_mask(file: UploadFile = File(...), threshold: int | None = For
 def _color_group_variants(data, fill_under_ink=True, smooth=False, inset=0, simplified_only=False, ink_mode="all", mask_edits=None, ink_source=None, magenta_sensitivity=50, neutral_sensitivity=50, magenta_detector="classic", magenta_amplitude=15.0, magenta_minimum=20.0, magenta_luminance=None):
     """Generate an independent comparison without modifying exported layers."""
     if type(inset) is not int or not 0 <= inset <= 3:
-        raise ValueError("El margen debe estar entre 0 y 3 px.")
+        raise ValueError("The margin must be between 0 and 3 px.")
     prepared = _processing_image(data, TraceOptions(ink_mode=ink_mode, magenta_sensitivity=magenta_sensitivity, neutral_sensitivity=neutral_sensitivity, magenta_detector=magenta_detector, magenta_amplitude=magenta_amplitude, magenta_minimum=magenta_minimum, magenta_luminance=magenta_luminance), ink_source)
     selection = _color_selection(prepared, "auto")
     selection = edited_color_selection(prepared, mask_edits, selection=selection)
@@ -612,7 +618,7 @@ async def color_groups(file: UploadFile = File(...), fill_under_ink: bool = Form
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "La imagen supera el límite de 12 MB.")
+        raise HTTPException(413, "The image exceeds the 12 MB limit.")
     try:
         return await run_in_threadpool(_color_group_variants, data, fill_under_ink, smooth, inset, simplified_only, ink_mode,
                                        _parse_mask_edits(mask_edits), await _ink_source_bytes(ink_source), magenta_sensitivity, neutral_sensitivity, magenta_detector, magenta_amplitude, magenta_minimum, magenta_luminance)
@@ -628,12 +634,12 @@ def _paint_package(data, mask_data, strokes, brush_width, ink_mode, filename, ed
     if edited_color_data is not None:
         with Image.open(io.BytesIO(edited_color_data)) as edited:
             if edited.format != "PNG" or edited.size != canvas:
-                raise ValueError("El color editado debe ser un PNG con el mismo lienzo.")
+                raise ValueError("The edited color must be a PNG with the same canvas.")
             edited.load()
             color_artwork = edited.convert("RGBA")
     with Image.open(io.BytesIO(mask_data)) as mask:
         if mask.format != "PNG" or mask.size != canvas or artwork.size != canvas:
-            raise ValueError("Las capas y la máscara deben tener el mismo lienzo.")
+            raise ValueError("The layers and mask must have the same canvas.")
         mask.load()
         outline = paint_outline_svg(artwork, mask, strokes)
         color, _ = paint_reveal_svg(color_artwork, brush_width=brush_width, ink_mask=mask,
@@ -655,7 +661,7 @@ async def paint_reveal(file: UploadFile = File(...), mask: UploadFile = File(...
         parts = [await upload.read(MAX_UPLOAD_BYTES + 1) for upload in uploads]
         data, mask_data, stroke_data = parts[:3]
         if any(len(part) > MAX_UPLOAD_BYTES for part in parts):
-            raise HTTPException(413, "Las capas superan el tamaño permitido.")
+            raise HTTPException(413, "The layers exceed the permitted size.")
         try:
             archive = await run_in_threadpool(_paint_package, data, mask_data, stroke_data, brush_width,
                                               ink_mode, file.filename, parts[3] if edited_color is not None else None, await _ink_source_bytes(ink_source))
@@ -669,11 +675,11 @@ async def paint_reveal(file: UploadFile = File(...), mask: UploadFile = File(...
 
 def _convert(data, threshold, width, pupils, shadows, strength, spacing, simplify=0.65, progress=None, ink_mode="all", outer_width=None, filename=None, color_format="png", suppress_dark_texture=False, preprocessing="none", min_path_length=0.0, color_canvas="full", stroke_order="proximity", color_fill_under_ink=True, color_smooth=False, mask_edits=None, ink_source=None, magenta_sensitivity=50, neutral_sensitivity=50, magenta_detector="classic", magenta_amplitude=15.0, magenta_minimum=20.0, magenta_luminance=None, vector_algorithm="classic", adaptive_tolerance=0.6):
     if color_format not in {"png", "svg", "both"}:
-        raise ValueError("El formato de color debe ser PNG, SVG o ambos.")
+        raise ValueError("The color format must be PNG, SVG or both.")
     # Accept the former "crop" value from older clients, but always export
     # the full canvas so PNG and SVG share the same pixel coordinates.
     if color_canvas not in {"crop", "full"}:
-        raise ValueError("El lienzo de color debe ser ajustado o completo.")
+        raise ValueError("The color canvas must be fitted or full.")
     common = {"threshold": threshold}
     trace_options = TraceOptions(**common, stroke_color="#000000", stroke_width=width, pupils=pupils,
                                  simplify_tolerance=simplify, vector_algorithm=vector_algorithm, adaptive_tolerance=adaptive_tolerance, ink_mode=ink_mode, magenta_sensitivity=magenta_sensitivity, neutral_sensitivity=neutral_sensitivity, magenta_detector=magenta_detector, magenta_amplitude=magenta_amplitude, magenta_minimum=magenta_minimum, magenta_luminance=magenta_luminance, outer_stroke_width=outer_width,
@@ -820,11 +826,11 @@ async def create_job(file: UploadFile = File(...), threshold: int | None = Form(
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "La imagen supera el límite de 12 MB.")
+        raise HTTPException(413, "The image exceeds the 12 MB limit.")
     if color_format not in {"png", "svg", "both"}:
-        raise HTTPException(422, "El formato de color debe ser PNG, SVG o ambos.")
+        raise HTTPException(422, "The color format must be PNG, SVG or both.")
     if color_canvas not in {"crop", "full"}:
-        raise HTTPException(422, "El lienzo de color debe ser ajustado o completo.")
+        raise HTTPException(422, "The color canvas must be fitted or full.")
     options = dict(threshold=threshold, width=width, pupils=pupils, shadows=shadows,
                    strength=strength, spacing=spacing, simplify=simplify, vector_algorithm=vector_algorithm, adaptive_tolerance=adaptive_tolerance, ink_mode=ink_mode, magenta_sensitivity=magenta_sensitivity, neutral_sensitivity=neutral_sensitivity, magenta_detector=magenta_detector, magenta_amplitude=magenta_amplitude, magenta_minimum=magenta_minimum, magenta_luminance=magenta_luminance, outer_width=outer_width,
                    filename=file.filename, color_format=color_format, suppress_dark_texture=suppress_dark_texture,
@@ -836,7 +842,7 @@ async def create_job(file: UploadFile = File(...), threshold: int | None = Form(
         for key in [key for key, value in JOBS.items() if value["status"] != "running" and now - value["updated"] > JOB_TTL]:
             del JOBS[key]
         if sum(job["status"] == "running" for job in JOBS.values()) >= 2:
-            raise HTTPException(429, "Hay dos conversiones en curso. Espera o cancela una.")
+            raise HTTPException(429, "Two conversions are running. Wait or cancel one.")
         JOBS[job_id] = dict(status="running", stage="preparing", count=None, cancel=Event(), updated=now)
     WORKERS.submit(_run_job, job_id, data, options)
     return {"id": job_id}
@@ -847,7 +853,7 @@ def job_status(job_id: str):
     with JOB_LOCK:
         job = JOBS.get(job_id)
         if job is None:
-            raise HTTPException(404, "Conversión no encontrada.")
+            raise HTTPException(404, "Conversion not found.")
         return {key: job[key] for key in ("status", "stage", "count", "result", "error") if key in job}
 
 
@@ -856,7 +862,7 @@ def cancel_job(job_id: str):
     with JOB_LOCK:
         job = JOBS.get(job_id)
         if job is None:
-            raise HTTPException(404, "Conversión no encontrada.")
+            raise HTTPException(404, "Conversion not found.")
         if job["status"] == "running":
             job["cancel"].set()
         else:
@@ -880,7 +886,7 @@ async def convert(file: UploadFile = File(...), threshold: int | None = Form(Non
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     await file.close()
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "La imagen supera el límite de 12 MB.")
+        raise HTTPException(413, "The image exceeds the 12 MB limit.")
     try:
         return await run_in_threadpool(_convert, data, threshold, width, pupils, shadows, strength, spacing, simplify, None, ink_mode, outer_width, file.filename, color_format, suppress_dark_texture, preprocessing, min_path_length, color_canvas, stroke_order, color_fill_under_ink, color_smooth, _parse_mask_edits(mask_edits), await _ink_source_bytes(ink_source), magenta_sensitivity, neutral_sensitivity, magenta_detector, magenta_amplitude, magenta_minimum, magenta_luminance, vector_algorithm, adaptive_tolerance)
     except (ConversionError, ValueError) as error:

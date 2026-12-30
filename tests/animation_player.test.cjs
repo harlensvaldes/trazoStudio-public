@@ -100,7 +100,7 @@ test('hand controls toggle and resize the hand without restarting playback',asyn
 test('drawing duration excludes independently adjustable color fade',async()=>{
   const f=fixture();await f.player.show();
   const fade=f.nodes['.player-color-duration'];fade.value='2';fade.handlers.change();
-  assert.equal(f.nodes['.player-total'].textContent,'Trazado: 1 s · total 3.0 s');
+  assert.equal(f.nodes['.player-total'].textContent,'Drawing: 1 s · total 3.0 s');
   f.frame(1000);assert.equal(Number(f.nodes['.player-color'].style.opacity),0);
   f.frame(2000);assert.equal(Number(f.nodes['.player-color'].style.opacity),.5);
   assert.equal(f.nodes['.player-clock'].textContent,'2.0 / 3.0 s');

@@ -9,24 +9,24 @@
     return {get builds(){return builds;},read(){
       try{
         for(let attempt=0;attempt<2;attempt++){
-          const snapshot=kit.project.read(source(),{type:'activo',label:'Documento vigente del Studio'});
+          const snapshot=kit.project.read(source(),{type:'activo',label:'Current Studio document'});
           const fingerprint=snapshot.fingerprint?.value;
           const inventory=cached?.snapshot.fingerprint.value===fingerprint?cached:kit.inspector.inspect(snapshot);
           if(inventory!==cached)builds++;
           if(!inventory.validation.ok)throw new Error(inventory.validation.error);
           if(fingerprint===kit.canonical.fingerprint(source()).value){cached=inventory;return inventory;}
         }
-        throw new Error('No se obtuvo una captura coherente tras dos intentos. Vuelve a intentar.');
+        throw new Error('Could not obtain a consistent snapshot after two attempts. Try again.');
       }catch(error){cached=null;throw error;}
     }};
   }
   // Presentation only: one host for the existing diagnostic/edit workflows.
   function createToolsCard(zone,toolbar){
     const card=document.createElement('aside');card.id='editor-stroke-tools';card.className='editor-stroke-tools-card';card.hidden=true;
-    card.setAttribute('aria-label','Diagnóstico y edición de trazos');
-    card.innerHTML=`<header class="stroke-tools-header"><button type="button" class="stroke-tools-handle" aria-label="Mover tarjeta de diagnóstico y edición" title="Arrastra para mover; usa las flechas con el teclado"><span aria-hidden="true">⠿</span><strong>Diagnóstico y edición</strong></button><button type="button" class="stroke-tools-close" aria-label="Cerrar tarjeta de trazos" title="Cerrar">×</button></header>
-      <nav class="stroke-tools-tabs" role="tablist" aria-label="Herramientas de trazos"></nav><div class="stroke-tools-body"></div>`;
-    const launcher=document.createElement('button');launcher.type='button';launcher.id='editor-stroke-tools-toggle';launcher.textContent='Diagnóstico y edición';launcher.hidden=true;
+    card.setAttribute('aria-label','Stroke diagnostics and editing');
+    card.innerHTML=`<header class="stroke-tools-header"><button type="button" class="stroke-tools-handle" aria-label="Move diagnostics and editing panel" title="Drag to move; use the arrow keys on the keyboard"><span aria-hidden="true">⠿</span><strong>Diagnostics and editing</strong></button><button type="button" class="stroke-tools-close" aria-label="Close stroke tools panel" title="Close">×</button></header>
+      <nav class="stroke-tools-tabs" role="tablist" aria-label="Stroke tools"></nav><div class="stroke-tools-body"></div>`;
+    const launcher=document.createElement('button');launcher.type='button';launcher.id='editor-stroke-tools-toggle';launcher.textContent='Diagnostics and editing';launcher.hidden=true;
     launcher.setAttribute('aria-controls',card.id);launcher.setAttribute('aria-expanded','false');toolbar.append(launcher);zone.append(card);
     const handle=card.querySelector('.stroke-tools-handle'),tabs=card.querySelector('.stroke-tools-tabs'),body=card.querySelector('.stroke-tools-body'),sections=new Map();
     let activeTab='merge',opened=false,available=false,position=null,drag=null;
@@ -57,12 +57,12 @@
   function attach(o){
     const $=s=>document.querySelector(s),ns='http://www.w3.org/2000/svg';
     const panel=document.createElement('section');panel.id='editor-stroke-inspector';panel.className='editor-inspection';
-    panel.setAttribute('aria-label','Inspector de trazos');
-    panel.innerHTML=`<fieldset disabled><label for="inspect-id">Buscar ID real</label>
-      <div class="inspect-search"><input id="inspect-id" type="search" placeholder="stroke-0001 o 1" autocomplete="off"><button type="button" id="inspect-reset">Quitar filtros</button></div>
-      <div class="inspect-filters"><label>Zona<select id="inspect-zone"><option value="">Todas</option></select></label><label>Grupo<select id="inspect-group"><option value="">Todos</option></select></label><label>Pasada<select id="inspect-pass"><option value="">Todas</option><option value="main">Principal</option><option value="detail">Detalles</option><option value="micro">Microdetalle</option></select></label></div>
-      <details id="inspect-options"><summary>Inspección visual</summary><div class="inspect-actions"><button type="button" id="inspect-frame">Encuadrar selección</button><button type="button" id="inspect-full">Vista completa</button><label>Resto<select id="inspect-rest"><option value="normal">Normal</option><option value="dim">Atenuar</option><option value="hide">Aislar selección</option></select></label><label><input id="inspect-ids" type="checkbox"> Mostrar IDs</label></div><div id="inspect-label-pages" hidden><button type="button" id="inspect-prev" aria-label="Página anterior de IDs">‹</button><span id="inspect-page"></span><button type="button" id="inspect-next" aria-label="Página siguiente de IDs">›</button></div></details></fieldset>
-      <p id="inspect-status" role="status" aria-live="polite">Verificando inspector…</p>`;
+    panel.setAttribute('aria-label','Stroke inspector');
+    panel.innerHTML=`<fieldset disabled><label for="inspect-id">Find actual ID</label>
+      <div class="inspect-search"><input id="inspect-id" type="search" placeholder="stroke-0001 or 1" autocomplete="off"><button type="button" id="inspect-reset">Clear filters</button></div>
+      <div class="inspect-filters"><label>Zone<select id="inspect-zone"><option value="">All</option></select></label><label>Group<select id="inspect-group"><option value="">All</option></select></label><label>Pass<select id="inspect-pass"><option value="">All</option><option value="main">Main</option><option value="detail">Details</option><option value="micro">Microdetail</option></select></label></div>
+      <details id="inspect-options"><summary>Visual inspection</summary><div class="inspect-actions"><button type="button" id="inspect-frame">Frame selection</button><button type="button" id="inspect-full">Full view</button><label>Others<select id="inspect-rest"><option value="normal">Normal</option><option value="dim">Dim</option><option value="hide">Isolate selection</option></select></label><label><input id="inspect-ids" type="checkbox"> Show IDs</label></div><div id="inspect-label-pages" hidden><button type="button" id="inspect-prev" aria-label="Previous ID page">‹</button><span id="inspect-page"></span><button type="button" id="inspect-next" aria-label="Next ID page">›</button></div></details></fieldset>
+      <p id="inspect-status" role="status" aria-live="polite">Checking inspector…</p>`;
     $('#editor-sequence-body').prepend(panel);
     const info=document.createElement('p');info.id='inspect-geometry';info.className='editor-help';$('#editor-selection-properties').append(info);
     let kit=null,reader=null,inventory=null,visible=new Set(),framed=false,page=1,error='',lastFingerprint=null;
@@ -75,20 +75,20 @@
       el.value=items.some(item=>item.id===value)?value:'';
     }
     const tools=createToolsCard($('#drop-zone'),$('.editor-comparison'));
-    const diagnosticPanel=TrazosDiagnosticPanel.attach(tools.mount('diagnostic','Diagnóstico'),{kit:()=>kit,inventory:()=>inventory,select:ids=>{o.select(ids);framed=true;o.render();}});
-    const deletionPanel=TrazosDeletionPanel.attach(tools.mount('deletion','Eliminación'),{selection:()=>[...selection()]});
-    const mergePanel=TrazosMergePanel.attach(tools.mount('merge','Fusión'),{selection:()=>[...selection()]});
+    const diagnosticPanel=TrazosDiagnosticPanel.attach(tools.mount('diagnostic','Diagnostics'),{kit:()=>kit,inventory:()=>inventory,select:ids=>{o.select(ids);framed=true;o.render();}});
+    const deletionPanel=TrazosDeletionPanel.attach(tools.mount('deletion','Deletion'),{selection:()=>[...selection()]});
+    const mergePanel=TrazosMergePanel.attach(tools.mount('merge','Merge'),{selection:()=>[...selection()]});
     for(const host of document.querySelectorAll('#editor-stroke-tools [role=tabpanel]'))host.firstElementChild.open=true;
     function refresh(){
       if(!reader)return;
       try{
         inventory=reader.read();error='';
         if(inventory.snapshot.fingerprint.value!==lastFingerprint){
-          options('inspect-zone',inventory.zones,'Todas');options('inspect-group',inventory.groups,'Todos');
+          options('inspect-zone',inventory.zones,'All');options('inspect-group',inventory.groups,'All');
           lastFingerprint=inventory.snapshot.fingerprint.value;
         }
         try{visible=new Set(kit.inspector.select(inventory,query()));}catch(e){visible=new Set();error=e.message;}
-      }catch(e){inventory=null;visible=new Set();error=`Inspector no disponible: ${e.message}`;}
+      }catch(e){inventory=null;visible=new Set();error=`Inspector unavailable: ${e.message}`;}
     }
     function matches(id){return reader?Boolean(inventory)&&visible.has(id):true;}
     function isVisible(id){const chosen=selection();return !o.active()||(matches(id)&&($('#inspect-rest').value!=='hide'||!chosen.size||chosen.has(id)));}
@@ -96,7 +96,7 @@
       if(!inventory)return;
       const chosen=selection(),rest=$('#inspect-rest').value;
       const drawn=[...visible].filter(id=>rest!=='hide'||!chosen.size||chosen.has(id));
-      $('#editor-sequence-count').textContent=`${inventory.counts.strokes} totales · ${drawn.length} visibles · ${chosen.size} seleccionados`;
+      $('#editor-sequence-count').textContent=`${inventory.counts.strokes} total · ${drawn.length} visible · ${chosen.size} selected`;
     }
     function paint(){
       tools.sync(o.active()&&Boolean(inventory));
@@ -132,9 +132,9 @@
           const labels=parsed.querySelector('[data-trazos-labels]');
           if(labels){const overlay=document.createElementNS(ns,'g');overlay.dataset.inspectionLabels='true';overlay.setAttribute('stroke','none');overlay.style.pointerEvents='none';overlay.append(document.importNode(labels,true));o.surface.append(overlay);}
           page=view.meta.labels.page;
-          $('#inspect-page').textContent=`IDs ${page}/${view.meta.labels.pages} · ${view.meta.labels.candidates} recorridos`;
+          $('#inspect-page').textContent=`IDs ${page}/${view.meta.labels.pages} · ${view.meta.labels.candidates} strokes`;
           $('#inspect-prev').disabled=page===1;$('#inspect-next').disabled=page===view.meta.labels.pages;
-          labelStatus=view.meta.labels.overlapped.length?' Algunas etiquetas próximas se solapan; selecciona menos trazos.':'';
+          labelStatus=view.meta.labels.overlapped.length?' Some nearby labels overlap; select fewer strokes.':'';
         }
       }
       const vb=o.surface.viewBox.baseVal,width=o.surface.getBoundingClientRect().width;
@@ -149,9 +149,9 @@
       updateCount();
       const selectedItems=inventory?.strokes.filter(s=>chosen.has(s.id))||[],s=selectedItems[0];
       const fmt=n=>Number(n).toFixed(2),point=p=>p?.map(fmt).join(', ')||'—';
-      info.textContent=selectedItems.length===1&&s.geometry?`Longitud ${fmt(s.geometry.length)} px · grosor ${fmt(s.width)} px. Inicio (${point(s.geometry.start)}) → final (${point(s.geometry.end)}). ${s.geometry.closed?'Recorrido cerrado.':'Recorrido abierto.'} Dirección: punto de inicio → flecha final.`:selectedItems.length?`${selectedItems.length} recorridos · longitud total ${fmt(selectedItems.reduce((sum,s)=>sum+(s.geometry?.length||0),0))} px. Selecciona uno para consultar sus extremos.`:'';
+      info.textContent=selectedItems.length===1&&s.geometry?`Length ${fmt(s.geometry.length)} px · width ${fmt(s.width)} px. Start (${point(s.geometry.start)}) → end (${point(s.geometry.end)}). ${s.geometry.closed?'Closed path.':'Open path.'} Direction: start point → end arrow.`:selectedItems.length?`${selectedItems.length} strokes · total length ${fmt(selectedItems.reduce((sum,s)=>sum+(s.geometry?.length||0),0))} px. Select one to inspect its endpoints.`:'';
       const hiddenSelection=[...chosen].filter(id=>!visible.has(id)).length;
-      $('#inspect-status').textContent=error||(hiddenSelection?`${hiddenSelection} seleccionados fuera del filtro. `:'')+(scoped?'Vista de inspección: capas de referencia ocultas. ':'Filtros visuales; la secuencia se conserva. ')+labelStatus;
+      $('#inspect-status').textContent=error||(hiddenSelection?`${hiddenSelection} selected outside the filter. `:'')+(scoped?'Inspection view: reference layers hidden. ':'Visual filters; sequence preserved. ')+labelStatus;
       panel.dataset.fingerprint=inventory?.snapshot.fingerprint.value||'';panel.dataset.builds=String(reader.builds);
     }
     function resetFilters(){for(const id of ['inspect-id','inspect-zone','inspect-group','inspect-pass'])$(`#${id}`).value='';page=1;}
@@ -162,13 +162,13 @@
     $('#inspect-full').addEventListener('click',()=>{framed=false;$('#inspect-rest').value='normal';resetFilters();o.render();});
     $('#inspect-prev').addEventListener('click',()=>{page--;o.render();});$('#inspect-next').addEventListener('click',()=>{page++;o.render();});
     const prefix='/herramientas/trazos-deterministas';
-    Promise.all([fetch(`${prefix}/editor-document.lock.json`,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('No se pudo leer el lock.');return r.json();}),
-      fetch(document.querySelector('script[src*="/editor-document.js"]').src,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('No se pudo verificar EditorDocument.');return r.text();})]).then(([lock,source])=>{
+    Promise.all([fetch(`${prefix}/editor-document.lock.json`,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Could not read the lock.');return r.json();}),
+      fetch(document.querySelector('script[src*="/editor-document.js"]').src,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Could not verify EditorDocument.');return r.text();})]).then(([lock,source])=>{
         const sha256Lf=globalThis.TrazosDeterministas.canonical.sha256(source.replace(/\r\n/g,'\n'));
-        if(sha256Lf!==lock.sha256Lf)throw new Error('EditorDocument no coincide con la dependencia fijada. Recarga tras verificar la distribución.');
+        if(sha256Lf!==lock.sha256Lf)throw new Error('EditorDocument does not match the pinned dependency. Reload after verifying the distribution.');
         kit=globalThis.TrazosDeterministas.create(globalThis.EditorDocument,{origin:'studio',path:lock.path,sha256Lf,pinned:lock.sha256Lf,matches:true});
         reader=createReader(kit,o.document);panel.querySelector('fieldset').disabled=false;o.render();
-      }).catch(e=>{error=e.message;$('#inspect-status').textContent=`Inspector no disponible: ${error}`;});
+      }).catch(e=>{error=e.message;$('#inspect-status').textContent=`Inspector unavailable: ${error}`;});
     new ResizeObserver(()=>{if(reader&&o.active())paint();}).observe(o.surface);
     return {refresh,paint,matches,isVisible,filtering,reset,updateCount};
   }

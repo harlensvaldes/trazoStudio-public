@@ -38,7 +38,7 @@ test('labels are real identifiers, paged, and every stroke is labelled on exactl
   }
   assert.deepEqual(seen, inventory.strokes.map(s => s.id));
   assert.equal(first.meta.labels.prefix, 'stroke-');
-  assert.match(first.svg, /sufijo del identificador real; prefijo «stroke-»/);
+  assert.match(first.svg, /actual ID suffix; prefix «stroke-»/);
   // Full identifiers and sequence positions are available on request.
   assert.deepEqual(texts(render.view(inventory, {labels: 'all', perPage: 3, labelText: 'id'}).svg), ['stroke-0001', 'stroke-0002', 'stroke-0003']);
   assert.deepEqual(texts(render.view(inventory, {labels: 'all', perPage: 3, page: 2, labelText: 'position'}).svg), ['4·0004', '5·0005', '6·0006'], 'the position goes before the identifier, never instead of it');
@@ -70,7 +70,7 @@ test('the public Studio label layer contains only the shared labels and their co
   assert.equal((labels.match(/<path /g) || []).length, 3);
   assert.equal((labels.match(/<circle /g) || []).length, 3);
   assert.deepEqual(ids(labels), [], 'document strokes belong to the editor canvas');
-  assert.ok(!labels.includes('Fuente:') && !labels.includes('#c1121f') && !labels.includes('#0a8f3c'));
+  assert.ok(!labels.includes('Source:') && !labels.includes('#c1121f') && !labels.includes('#0a8f3c'));
   assert.match(render.view(inventory, {labels: 'none'}).svg, /<g data-trazos-labels="true"><\/g>/);
 });
 
@@ -121,11 +121,11 @@ test('colour by zone or pass adds a legend with real names and counts', () => {
   let doc = E.createZone(drawing(), ['s-line', 's-poly'], 'Cabeza & <cara>'); doc = E.setPass(doc, ['s-line'], 'main');
   const inventory = inventoryOf(doc), byZone = render.view(inventory, {colorBy: 'zone'}).svg;
   assert.match(byZone, /Cabeza &amp; &lt;cara&gt; \(2\)/);
-  assert.match(byZone, /Sin zona \(4\)/);
+  assert.match(byZone, /No zone \(4\)/);
   assert.ok(!byZone.includes('<cara>'), 'names are escaped');
   const byPass = render.view(inventory, {colorBy: 'pass'}).svg;
-  assert.match(byPass, /Principal \(1\)/);
-  assert.match(byPass, /Interior y detalles \(5\)/);
+  assert.match(byPass, /Main \(1\)/);
+  assert.match(byPass, /Interior and details \(5\)/);
 });
 
 test('interactive views add hit areas; plain views do not', () => {

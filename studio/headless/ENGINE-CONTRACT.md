@@ -1,0 +1,289 @@
+# TrazoStudio Headless · Engine contract
+
+**Read and acknowledge this contract before any new productive Headless run.**
+It applies to any operator or AI provider, including a delegated specialist.
+Studio and Headless use the same native editable documents and rendering logic;
+do not substitute an unrelated vectorizer, timeline, renderer or encoder and
+call the result TrazoStudio. Use only author-authorized, local input material
+and operations. Image generation, writing and artistic direction are separate
+creative decisions, not native Headless capabilities.
+
+## 1. Mandatory bootstrap
+
+Use the authorized local service; do not assume compatibility from a product
+name, historical build or an earlier receipt.
+
+1. `GET /api/headless/discovery/contract` returns the current manifest and a
+   fresh challenge. The manifest embeds the current guide and advertises the
+   installed revision, operation access classifications and lifetimes. Its
+   `references` inventory lists 10 allowlisted skills and 4 procedures,
+   with ID, kind, repository_path, effective version (when present in skill
+   frontmatter), availability, SHA-256 and a readable link when installed.
+   Read the relevant installed references before acknowledging. Retrieve
+   their exact UTF-8 text via the advertised
+   `GET /api/headless/discovery/contract/references/{reference_id}` link and
+   compare its SHA-256 against the manifest. An unknown or not-installed ID
+   returns 404; never use this as a generic file reader. A distribution such
+   as a minimal Docker build may advertise `not_installed` (no text or digest);
+   the embedded guide is self-contained, and missing references must not be
+   claimed as loaded. If a necessary tool or competence is absent, record the
+   limitation. Restart/re-bootstrap when the installed contract or a reference
+   changes instead of relying on an old digest.
+   Acknowledge the exact returned `contract_digest`. The current challenge
+   lifetime is 120 s and each challenge is single-use; if reading or
+   preparation takes longer, request a fresh challenge.
+2. `POST /api/headless/discovery/contract/ack` with JSON
+   `{"challenge":"<returned challenge>","contract_digest":"<returned digest>"}`.
+   Use the returned `receipt` in the `X-Trazo-Contract` request header on each
+   productive Headless request. The current receipt lifetime is up to 1,800 s;
+   each process-local challenge/receipt registry holds at most 1,024 entries,
+   so an entry may be evicted earlier. Never reuse a receipt from another
+   run or embed it in an artifact. If expired, invalid, stale, evicted or
+   after a service restart, discover and acknowledge again. Missing receipt yields `CONTRACT_REQUIRED` (428); invalid, expired,
+   stale receipts or invalid/consumed challenges yield explicit 409 codes.
+   Successful protected responses in required mode carry the public
+   `X-Trazo-Contract-Digest` manifest SHA-256 (not the secret receipt) and
+   `X-Trazo-Contract-Mode: required`; check them against the acknowledged
+   manifest. Legacy responses carry mode `legacy` with no contract digest,
+   and therefore are not evidence of the required handshake.
+   Reconcile any uncertain mutation before retrying.
+3. `GET /api/headless/discovery` describes live operations, links and versions.
+   Follow categories and pagination (`next_offset`), then the implemented
+   operation descriptor with `include_schema=true`. Resolve its referenced
+   schemas and read options, dependencies, effects and errors. Do not invent
+   routes, parameters, capabilities or compatible limits. Inspect each
+   operation's `contract_access` (public or required), including exceptions:
+   `export_project` is required despite its read effect; terminal artifact
+   `download_export`, `cancel_job`, `discard_mask_simulation`,
+   `discard_color_simulation`, read-only discovery and release/cleanup remain
+   public. Native frame rendering and Scene audio import are required. Public
+   status does not make an operation externally accessible or authorize it.
+4. The default contract mode is required. The explicit local setting
+   `TRAZO_HEADLESS_CONTRACT_MODE=legacy` is a compatibility transition for
+   diagnostic work or older scripts, not an alternative production workflow.
+   Do not switch to legacy just to bypass a rejection. Studio provides the
+   handshake automatically. An acknowledgement proves a handshake with the
+   current contract, not that an operator understood it, complied with all
+   artistic requirements or is authenticated. It is not a security boundary,
+   a proof of permission, a job receipt or a validation verdict.
+
+The live manifest and schemas govern the running version. For session-based
+Illustration HTTP details see [OPERATOR.md](OPERATOR.md); for creative policy and evidence see the
+[autonomous production procedure](../../docs/produccion-autonoma.md), the
+[acceptance contract](../../docs/aceptacion-producciones.md) and the
+[Studio/Headless operating adapter](../../docs/operacion-multimodal.md).
+
+## 2. Choose the correct native document
+
+**Illustration** (`.trazo`): source, effective ink mask, editable centerline
+strokes, native IDs, zones/groups/passes, color layers, ordering and playback.
+Use Illustration for a single prepared drawing or mural and its native
+drawing sequence.
+
+**Scene** (`.scene`): arrange editable Illustration instances on one finite
+paper; optionally direct their drawing blocks, camera and embedded audio.
+The Scene is stateless over HTTP: send the complete current JSON envelope and
+expected canonical fingerprint, receive a new snapshot, retain earlier
+snapshots for undo and save/reopen. Scene resource payloads are **exact UTF-8
+Illustration JSON text**, not paths, URLs, flattened SVGs or reconstructed
+stroke arrays. Retain the payload and resource digest; edit instances and
+schedules, not embedded Illustration geometry. A .scene is self-contained.
+Do not confuse it with Illustration .trazo (earlier pilot Scene envelopes
+can be recognized by content). There is no native Story API.
+
+## 3. Illustration production discipline
+
+- Resolve the brief, intended audience/format, composition and safe zones
+  before extraction. Apply the relevant installed artistic, coloring and
+  format skills. Protect structural ink, legibility, expressive details and
+  placement at actual display size. Use the preferred black ink or the
+  supported magenta alternative; review against the actual detector.
+  Preserve the exact source bytes and identify any adapted source separately.
+- Start a distinct expiring session, import PNG/JPEG as raw base64, or open
+  the saved project. On new raster production: discover detector settings,
+  simulate the official mask, inspect its effective PNG and comparison
+  against the master (crop in document pixels), explicitly apply the reviewed
+  mask, verify its freshness, then explicitly generate strokes and layers.
+  Calibration is mandatory before extraction; accepting a good default is
+  valid. Reject lost structural details and fill contamination; do not
+  regenerate merely to hide a stale layer. Inspect color and composition
+  independently, including small disconnected shapes, white interiors and
+  shadows. A mask acceptance alone does not certify vector or color quality.
+- Discover actual native stroke IDs, zones/groups/passes and their official
+  visual evidence. Choose a coherent hierarchy and drawing direction;
+  simulation precedes applying the same reviewed order on the matching
+  revision. Complete semantic elements before proceeding, except a justified
+  narrative interleave. Avoid guessing IDs, editing geometry directly or
+  treating nearest-neighbor order as storytelling. Repair/delete/merge only
+  a diagnosed defect with explicit simulation and reviewed integrity.
+- After organization and optional microstroke repair, **evaluate adaptive
+  vector compaction in every AI vector production** (unless the Owner
+  explicitly excepts it). Calculate official alternatives without mutating,
+  list/read states, compare R0 (reference only), initial/intermediate states,
+  nodes, mask, differences, color and visual comparison. Keep REJECTED and
+  unchanged paths; an eligible candidate or INDETERMINATE does not certify
+  art or topology. Select and apply only the reviewed state with any allowed
+  warnings explicitly accepted. State 0 is a valid outcome. Do not invent a
+  required percentage, universal tolerance or arbitrary pass count.
+  Do not regenerate after compaction; if re-extraction is unavoidable,
+  reconstruct required organization and repeat evaluation. These obligations
+  are for AI productions, not automatically imposed on human Studio users.
+- Use current `expected = {document_id, revision, fingerprint}` for guarded
+  Illustration writes (not the persistent project fingerprint); refresh
+  after success and reconcile after uncertain outcomes. Simulations,
+  preparations, job IDs and receipts are session-local, not document
+  contents. Open the saved .trazo in a fresh session to prove persistence.
+
+## 4. Native Scene production discipline
+
+- Use native assets, instance transforms and canvas geometry; visual Z order
+  is separate from chronology. Read inventory before splitting, merging,
+  reordering or fitting drawing blocks. Review plans before applying;
+  expected fingerprint guards the whole explicit snapshot. Preserve exact
+  source asset payloads and native stroke identities.
+- Timeline absent = static Scene; enable explicitly. The current timeline is
+  fixed at 30 fps, integer frames, `[startFrame,endFrame)` intervals, no
+  overlapping drawing blocks, gaps allowed. Each drawing clip is at least
+  30 frames (1 s). The document timeline accepts 30–18,000 frames (1–600 s);
+  v1 schedules one whole block per instance (up to 64), v2 up to 256 blocks
+  and a complete disjoint ordered partition of each instance's original
+  strokes (up to 100,000 IDs per block). No generated/missing/duplicated IDs.
+  Native zone split preserves the interval; an explicit fit-and-split may
+  extend the block and ripple later drawing clips. Inspect its plan before
+  committing. Reordering a contiguous same-instance segment preserves
+  durations, IDs, internal drawing order and ordinal gaps. Completed ink
+  persists across later blocks; color/shadows settle only in the final part
+  of an instance. A visual layer reorder is not a temporal reorder.
+- A camera track requires an enabled timeline. Keyframes have unique IDs and
+  increasing zero-based frame indices inside the timeline (up to 256), paper
+  normalized centers, zoom 1–8 and incoming `smooth`, `linear` or `cut`
+  easing. The viewport stays within the paper; identity is the whole canvas.
+  Camera/viewport timing is independent of drawing order and visual layers.
+  Explicitly verify the framing at cues, cuts and the final hold. Editor zoom
+  is not an animated camera. Static Scene PNG is a settled composition,
+  not a substitute for rendering a camera/timeline frame.
+- Optional audio uses authorized local bytes (WAV, MP3, FLAC, Ogg or M4A with
+  one audio stream), no remote URL. Import limit is 32 MiB input and 180 s
+  decoded audio per source; import produces stereo PCM s16le at 48,000 Hz,
+  canonical payload, exact per-channel sample count and SHA-256. The audio
+  v2 document has at most one Voice and one Music clip; legacy v1 remains
+  supported with explicit migration. Set starts, trims, duration, mute and
+  gain (0–1000 permille) independently of camera and drawing schedule; clips
+  remain inside the source and Scene bounds. One Scene frame = 1,600 samples
+  per channel; partial final source frame is zero-padded. No implicit scene
+  stretching, ducking or dynamic gain: the native mixer uses a fixed
+  denominator for overlapping positive unmuted clips. Read effective
+  `audioMix` and sample ranges; prove sync in exported decoded media.
+- Current Scene limits: 12 resources, 64 instances, 32 MiB per Illustration
+  resource; combined serialized Scene ceiling 64 MiB (including embedded
+  audio). Canvas accepts 64–4096 px per side, at most 16,777,216 pixels.
+  Timeline preview PNG has a 640-pixel long-edge cap; full timeline PNG uses
+  exact canvas dimensions. Both preview and full MP4 currently cap at
+  **600 frames (20 s)**, not the longer editable timeline limit. Full MP4
+  requires even dimensions, longest side ≤1920 px, area ≤2,073,600 px; the
+  preview has a 640-pixel long-edge cap. Native drawing hand is disabled in
+  Scene; do not present invented hand overlays, regional color, simultaneous
+  drawing, arbitrary audio tracks, longer video or Story as native features.
+  Discover the live version before asserting a changed limit.
+
+## 5. Evidence, preflight and delivery
+
+- Follow exact destination format, ratio, dimensions and safe zones. For new
+  Illustration video the accepted preferences are 0.5 s finished art at
+  opening, 30 fps and 2 s final hold, hand hidden in opening/hold; preserve
+  explicit saved settings and honor requested exact timings. Opening and
+  final hold add to animation duration; inspect actual quantized frame plan.
+  Scene timeline total already includes its gaps/hold: do not automatically
+  add Illustration opening/hold to each clip. If requested, design an explicit
+  native Scene schedule only within supported semantics; report any limitation.
+- Inspect official visuals near each transition, the first and last frame,
+  color timing, camera and hand when applicable; compare settled final output
+  with the final drawing. For Illustration use exact export preflight on the
+  selected identity before starting the job; verify codec/FFmpeg availability.
+  Distinguish readiness from format preflight, successful calculation from
+  applied edit, and successful HTTP transport from operation verdict. For
+  Scene use the exact current snapshot with read-only
+  `POST /api/headless/scenes/timeline/preflight` (`scene_timeline_preflight`).
+  Supply `scene`, `profile` ("preview" or "full"), optional
+  `targetWidth` and `targetHeight` together, and up to 12 optional
+  `safeChecks` (see example below). It validates the native document, asset
+  readiness of visible referenced Illustration assets, actual output/frame
+  count, format match, encoder availability and optional camera safe-frame
+  geometry without creating an export or rendering. It does not certify
+  unused or hidden assets as render-ready.
+  A `ready: true` without visual inspection is not artistic acceptance.
+  Example safe-frame request fields (use actual element ID and frames inside
+  the current timeline; `scene` is the complete snapshot, omitted here):
+
+  ```json
+  {
+    "profile": "full", "targetWidth": 1920, "targetHeight": 1080,
+    "safeChecks": [
+      {"elementId": "A", "frameIndices": [0, 29, 59],
+       "marginPercent": 6, "intent": "contain", "strict": true}
+    ]
+  }
+  ```
+
+  Each check permits 1–60 distinct zero-based `frameIndices` inside the
+  Scene; with `allFrames: true`, it checks every output frame (up to 600)
+  and frameIndices is optional, used only to return detailed samples.
+  `allFrames` defaults false. Specify either symmetric `marginPercent`
+  0–25% (default 6) or `safeRect` with normalized coordinates
+  `{left,top,right,bottom}` in [0,1], with left < right and top < bottom;
+  do not explicitly supply both. An asymmetric safe rectangle is an
+  operator-selected destination requirement, not a universal or official
+  YouTube Shorts safe margin. For a 1080×1920 vertical short, an illustrative
+  TrazoStudio working preset is `{"left":0.06,"top":0.10,"right":0.82,"bottom":0.80}`
+  for essential elements only (more clearance for right-side and bottom UI).
+  Treat this as a conservative starting recommendation, verify the actual
+  destination overlay and adjust to the brief; decorative art may extend beyond it.
+  Choose intent `contain` (default) or
+  `intentionalCrop` (requires a nonblank reason, ≤500 characters);
+  `strict` defaults false.
+  The response includes fingerprint, profile, actual output, frameCount,
+  fps, formatMatch, encoderAvailable, nativeAssets, camera,
+  validatedVisibleAssets, checks and ready. Each check reports
+  checkedFrameCount, failedFrameCount, firstFailure and samples (only the
+  explicitly requested indices). Samples include camera/viewport,
+  conservative projected asset bounds, containment, visibility flag and
+  drawingState. Containment and visible flag at every checked frame is
+  `PASS`; otherwise strict is `FAIL` and non-strict is `REVIEW`. Intentional
+  crop is `NOT_APPLICABLE`, not a passed containment check. Inspect
+  `REVIEW` and reconcile a requested strict failure before export.
+  Even all-frame checking establishes conservative full asset-rectangle
+  geometry only, not actual visible ink/alpha, text, occlusion, or artistic
+  certification. A pending drawing can be geometrically contained without
+  any visible ink.
+  Request actual native PNG/sha/evaluation at chosen cue frames through
+  `POST /api/headless/scenes/timeline/frame`. Submit the complete same Scene,
+  profile, target dimension pair and safeChecks in the body of
+  `POST /api/headless/scenes/timeline/video`. Every actual Scene video runs
+  the same native preflight before starting rendering/encoder preparation;
+  an exact target mismatch or strict failure returns
+  `SCENE_PREFLIGHT_FAILED` (422). Encoder-unavailable returns its own error.
+  Advisory REVIEW does not block; intentional crop requires the reason and
+  records it in the preflight result. Keep the explicit preflight result and
+  compare `X-Scene-Preflight-Sha256` returned by successful MP4 to its exact
+  canonical result digest (sorted keys, compact JSON, UTF-8, no nonfinite
+  numbers). This should match for the same unchanged snapshot and options.
+  The hash identifies the checks actually used, not passing artistic review.
+  Verify the decoded MP4 afterward.
+
+- Save/reopen the exact editable project; export the requested artifact(s)
+  through the native renderer and official encoder. Verify MIME, bytes,
+  digest and metadata; decode the actual video, verify first/last and cue
+  frames, frame count, dimensions, FPS, duration, and optional audio sample
+  timing. For Scene use the returned X-Scene headers, including optional
+  audio sample count/rate. Record source/target identities and authentic
+  receipts. Preserve provenance and distinguish any external editorial
+  processing from native work. Release verified terminal jobs/preparations
+  and close sessions you own. Never retry a write after a lost response
+  without reconciling its identity/receipt.
+- Apply the [acceptance contract](../../docs/aceptacion-producciones.md):
+  `PASS`, `FAIL`, `NOT_APPLICABLE`, `NOT_VERIFIED` with actual evidence.
+  Geometry, hashes, deterministic guards and decoders establish bounded
+  facts, not artistic merit or completeness. The operator judges expression,
+  composition, perceptual continuity and safe-zone usability. Do not present
+  missing proof as success. Acknowledge and report any relevant limitation,
+  rather than silently switching engines or changing the deliverable.

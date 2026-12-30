@@ -59,7 +59,7 @@ test('render writes views, pages and filtered sets', () => {
   const one = run('render', f.df, '--out', out, '--zone', 'Cabeza', '--frame', 'focus', '--labels', 'focus', '--color-by', 'zone', '--background');
   assert.equal(one.code, 0, one.err);
   const svg = fs.readFileSync(out, 'utf8');
-  assert.match(svg, /resaltados: 2 \(zona Cabeza\)/);
+  assert.match(svg, /highlighted: 2 \(zona Cabeza\)/);
   assert.match(svg, /<image [^>]*href="data:image\/png;base64,/);
   assert.deepEqual(one.json().views[0].strokes, {total: 6, drawn: 6, focus: 2});
   const paged = run('render', f.df, '--out', path.join(f.dir, 'map.svg'), '--labels', 'all', '--per-page', '4', '--page', 'all');

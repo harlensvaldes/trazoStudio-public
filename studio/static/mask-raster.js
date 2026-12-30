@@ -2,9 +2,9 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MaskRaster=api;})(globalThis,()=>{
   'use strict';
   function validate(mask,width,height,edit){
-    if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||mask.length!==width*height)throw new Error('Las dimensiones de la máscara no son válidas.');
-    if(!edit||!['add','remove'].includes(edit.mode)||!Number.isFinite(edit.size)||edit.size<1||edit.size>256||!Array.isArray(edit.points)||!edit.points.length||edit.points.length>200000)throw new Error('El pincel de tinta no es válido.');
-    for(const point of edit.points)if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||point[0]<0||point[0]>width||point[1]<0||point[1]>height)throw new Error('Las coordenadas del pincel no son válidas.');
+    if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||mask.length!==width*height)throw new Error('Invalid mask dimensions.');
+    if(!edit||!['add','remove'].includes(edit.mode)||!Number.isFinite(edit.size)||edit.size<1||edit.size>256||!Array.isArray(edit.points)||!edit.points.length||edit.points.length>200000)throw new Error('Invalid ink brush.');
+    for(const point of edit.points)if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||point[0]<0||point[0]>width||point[1]<0||point[1]>height)throw new Error('Invalid brush coordinates.');
   }
   function paint(mask,width,height,edit){
     validate(mask,width,height,edit);
@@ -27,7 +27,7 @@
     return right>left&&bottom>top?{x:left,y:top,width:right-left,height:bottom-top}:null;
   }
   function apply(mask,width,height,edits){
-    if(!Array.isArray(edits)||edits.length>2000||edits.reduce((n,e)=>n+(e?.points?.length||0),0)>200000)throw new Error('Las correcciones de tinta no son válidas.');
+    if(!Array.isArray(edits)||edits.length>2000||edits.reduce((n,e)=>n+(e?.points?.length||0),0)>200000)throw new Error('Invalid ink corrections.');
     const result=new Uint8Array(mask);
     for(const edit of edits)paint(result,width,height,edit);
     return result;

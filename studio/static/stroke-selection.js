@@ -39,7 +39,7 @@
     return {insideLength,totalLength,touches:touches||insideLength>0};
   }
   function select(geometry,polygon,criterion='majority'){
-    if(!['majority','touch'].includes(criterion))throw new Error('El criterio del lazo no es válido.');
+    if(!['majority','touch'].includes(criterion))throw new Error('Invalid lasso criterion.');
     if(!validPolygon(polygon))return [];
     const bounds=[Math.min(...polygon.map(p=>p[0])),Math.min(...polygon.map(p=>p[1])),Math.max(...polygon.map(p=>p[0])),Math.max(...polygon.map(p=>p[1]))],ids=[];
     for(const stroke of geometry){
@@ -54,13 +54,13 @@
     if(mode==='replace')return [...new Set(hits)];
     if(mode==='add')return [...new Set([...before,...hits])];
     if(mode==='remove'){const excluded=new Set(hits);return [...before].filter(id=>!excluded.has(id));}
-    throw new Error('El modo de selección no es válido.');
+    throw new Error('Invalid selection mode.');
   }
   function createSampler(getElement){
     const cache=new Map();
     return strokes=>{
       const live=new Set(strokes.map(s=>s.id));for(const id of cache.keys())if(!live.has(id))cache.delete(id);
-      const records=strokes.map(s=>{let c=cache.get(s.id);if(!c||c.d!==s.d){const node=getElement(s.id);if(!node)throw new Error('Los trazos no están listos para seleccionar.');c={d:s.d,length:node.getTotalLength()};cache.set(s.id,c);}return {s,c,want:Math.min(2048,Math.max(2,Math.ceil(c.length/2)+1))};});
+      const records=strokes.map(s=>{let c=cache.get(s.id);if(!c||c.d!==s.d){const node=getElement(s.id);if(!node)throw new Error('The strokes are not ready for selection.');c={d:s.d,length:node.getTotalLength()};cache.set(s.id,c);}return {s,c,want:Math.min(2048,Math.max(2,Math.ceil(c.length/2)+1))};});
       const extra=records.reduce((n,r)=>n+r.want-2,0),budget=500000-records.length*2,factor=extra>budget?budget/extra:1;
       return records.map(({s,c,want})=>{
         const count=2+Math.floor((want-2)*factor);

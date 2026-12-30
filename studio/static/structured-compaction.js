@@ -57,7 +57,7 @@
     }).join('');
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}">${markers}</svg>`)}`;
   }
-  async function progress(options,stage){if(typeof options?.onProgress==='function'){try{options.onProgress(stage);}catch{}}await new Promise(resolve=>setTimeout(resolve,0));if(options?.signal?.aborted)fail('CANCELLED','Simulación cancelada.');}
+  async function progress(options,stage){if(typeof options?.onProgress==='function'){try{options.onProgress(stage);}catch{}}await new Promise(resolve=>setTimeout(resolve,0));if(options?.signal?.aborted)fail('CANCELLED','Simulation cancelled.');}
   function canvas(width,height){if(globalThis.TrazoCanvas2D?.create)return globalThis.TrazoCanvas2D.create(width,height);
     const node=document.createElement('canvas');node.width=width;node.height=height;return node;}
   function vectorInk(doc){
@@ -70,15 +70,15 @@
   function loadMask(png,width,height){
     return new Promise((resolve,reject)=>{
       const image=new Image();image.onload=()=>{
-        if(image.naturalWidth!==width||image.naturalHeight!==height){reject(Object.assign(new Error('Dimensiones de máscara distintas del documento.'),{code:'MASK_DIMENSIONS'}));return;}
+        if(image.naturalWidth!==width||image.naturalHeight!==height){reject(Object.assign(new Error('Mask dimensions differ from the document.'),{code:'MASK_DIMENSIONS'}));return;}
         try{const ctx=canvas(width,height).getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const rgba=ctx.getImageData(0,0,width,height).data,ink=new Uint8Array(width*height);
           for(let i=0;i<ink.length;i++){const k=4*i,v=rgba[k];
             if((v!==0&&v!==255)||rgba[k+1]!==v||rgba[k+2]!==v||rgba[k+3]!==255)
-              fail('MASK_INVALID','La máscara estructural debe ser PNG binario opaco de tinta negra y fondo blanco.');
+              fail('MASK_INVALID','The structural mask must be an opaque binary PNG with black ink and a white background.');
             ink[i]=v===0?1:0;
           }resolve(ink);
         }catch(error){reject(error);}
-      };image.onerror=()=>reject(Object.assign(new Error('PNG de máscara inválido.'),{code:'MASK_INVALID'}));image.src=`data:image/png;base64,${png}`;
+      };image.onerror=()=>reject(Object.assign(new Error('Invalid mask PNG.'),{code:'MASK_INVALID'}));image.src=`data:image/png;base64,${png}`;
     });
   }
   function bboxAdd(box,x,y){box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y);}
@@ -142,11 +142,11 @@
   }
   function attach(E,adapter){
     const fitterFetch=(path,options)=>adapter.fitterFetch?adapter.fitterFetch(path,options):fetch(path,options);
-    if(!E?.validate||!adapter?.read||!adapter?.commit||!canonical())fail('DEPENDENCY_MISMATCH','Falta EditorDocument, la fachada o la huella canónica.');
+    if(!E?.validate||!adapter?.read||!adapter?.commit||!canonical())fail('DEPENDENCY_MISMATCH','EditorDocument, the interface, or canonical fingerprint is missing.');
     let session=null,proposal=null,trajectory=null,calculation=null,serial=0;const scopes=new WeakMap(),receipts=new Map();
     const sessionId=globalThis.crypto?.randomUUID?.()||`compaction-${Date.now()}-${Math.random()}`;
     const stamp=()=>{const scope=adapter.scope();if(!scopes.has(scope))scopes.set(scope,`${sessionId}:${++serial}`);return {documentId:adapter.documentId?.()||scopes.get(scope),revision:adapter.revision(),fingerprint:digest(adapter.read())};};
-    const active=()=>{if(!adapter.available())fail('NOT_AVAILABLE','No hay documento vectorial activo.');return adapter.read();};
+    const active=()=>{if(!adapter.available())fail('NOT_AVAILABLE','No active vector document.');return adapter.read();};
     const maskInfo=()=>{const m=adapter.mask?.()||{},availability=m.availability||{},current=!!m.png&&availability.available===true&&availability.freshness==='current'&&availability.polarity==='ink=0 black; background=255 white'&&!m.stale;
       return {status:current?'verified':m.png?'stale':'missing',verified:current,sha256:m.png?hashString(m.png):null,configuration:m.configuration||null,availability:clone(availability),png:m.png||null};};
     const publicMask=m=>({status:m.status,verified:m.verified,sha256:m.sha256,availability:m.availability,configuration:m.configuration});
@@ -163,9 +163,9 @@
       else if(scope==='zone')ids=doc.strokes.filter(s=>s.zone===request.zoneId).map(s=>s.id);
       else if(scope==='pass')ids=doc.strokes.filter(s=>s.pass===request.pass).map(s=>s.id);
       else if(scope==='group'){const group=doc.groups.find(g=>g.id===request.groupId);ids=group?.members||[];}
-      else fail('INVALID_SCOPE','Alcance de compactación desconocido.');
-      if(!Array.isArray(ids)||!ids.length)fail('EMPTY_SELECTION','Selecciona al menos un recorrido.');
-      if(ids.length>50000||new Set(ids).size!==ids.length||ids.some(id=>!doc.strokes.some(s=>s.id===id)))fail('INVALID_SELECTION','Selección de recorridos inválida.');
+      else fail('INVALID_SCOPE','Unknown compaction scope.');
+      if(!Array.isArray(ids)||!ids.length)fail('EMPTY_SELECTION','Select at least one stroke.');
+      if(ids.length>50000||new Set(ids).size!==ids.length||ids.some(id=>!doc.strokes.some(s=>s.id===id)))fail('INVALID_SELECTION','Invalid stroke selection.');
       return ids;
     };
     const activePasses=(doc,ref=session)=>{if(!ref)return 0;const fp=digest(doc);if(fp===ref.initialFingerprint)return 0;
@@ -174,10 +174,10 @@
     const stats=(doc,ref=session)=>{const initial=ref?Object.values(ref.strokes).reduce((sum,s)=>sum+segments(E,s.d),0):doc.strokes.reduce((sum,s)=>sum+segments(E,s.d),0),current=doc.strokes.reduce((sum,s)=>sum+segments(E,s.d),0);
       return {segmentsInitial:initial,segmentsCurrent:current,segmentsProposed:proposal?.statistics?.segmentsProposed??current,reductionAccumulated:initial-current,paths:doc.strokes.length,passesApplied:activePasses(doc,ref)};};
     const requestGuard=(request,kind)=>{
-      if(typeof request.requestId!=='string'||!request.requestId.trim()||request.requestId.length>128)fail('INVALID_REQUEST_ID','Se requiere un identificador único de petición.');
+      if(typeof request.requestId!=='string'||!request.requestId.trim()||request.requestId.length>128)fail('INVALID_REQUEST_ID','A unique request ID is required.');
       const requestHash=digest({kind,request}),existing=receipts.get(request.requestId);
-      if(existing){if(existing.requestHash!==requestHash)fail('REQUEST_CONFLICT','El identificador de petición ya se utilizó.');return clone(existing.receipt);}
-      if(!request.expected||!canonical().equal(request.expected,stamp()))fail('STALE_DOCUMENT','El documento, la revisión o la sesión han cambiado.');
+      if(existing){if(existing.requestHash!==requestHash)fail('REQUEST_CONFLICT','The request ID has already been used.');return clone(existing.receipt);}
+      if(!request.expected||!canonical().equal(request.expected,stamp()))fail('STALE_DOCUMENT','The document, revision, or session has changed.');
       return null;
     };
     function status(){try{const doc=active(),expected=stamp(),mask=maskInfo();if(proposal&&(!canonical().equal(expected,proposal.expected)||mask.sha256!==proposal.maskSha256))proposal=null;
@@ -191,22 +191,22 @@
     }catch(error){return errorResult(error);}}
     async function simulate(request={},options={},internal=null){
       try{
-        if(!internal&&(calculation?.status==='running'||calculation?.status==='cancelling'))fail('CALCULATION_BUSY','Espera o cancela el cálculo de alternativas.');
+        if(!internal&&(calculation?.status==='running'||calculation?.status==='cancelling'))fail('CALCULATION_BUSY','Wait for or cancel alternative calculation.');
         if(!internal){trajectory=null;calculation=null;}
-        await progress(options,'Preparando recorridos y referencias');
+        await progress(options,'Preparing strokes and references');
         const started=performance.now();
         const doc=internal?.doc||active(),expected=internal?.expected||stamp(),ids=selectIds(doc,request),tolerance=Number(request.tolerance);
-        if(!Number.isFinite(tolerance)||tolerance<0.1||tolerance>2)fail('INVALID_TOLERANCE','La tolerancia debe estar entre 0,1 y 2 píxeles.');
-        const ref=internal?.reference||reference(doc),mask=maskInfo();if(ref.width!==doc.width||ref.height!==doc.height)fail('REFERENCE_CONFLICT','La referencia R0 corresponde a otro lienzo.');
-        if(ref.maskSha256&&mask.sha256&&ref.maskSha256!==mask.sha256)fail('MASK_CHANGED','La máscara efectiva cambió respecto a R0.');
-        if(options.signal?.aborted)fail('CANCELLED','Simulación cancelada.');
+        if(!Number.isFinite(tolerance)||tolerance<0.1||tolerance>2)fail('INVALID_TOLERANCE','Tolerance must be between 0.1 and 2 pixels.');
+        const ref=internal?.reference||reference(doc),mask=maskInfo();if(ref.width!==doc.width||ref.height!==doc.height)fail('REFERENCE_CONFLICT','The R0 reference belongs to a different canvas.');
+        if(ref.maskSha256&&mask.sha256&&ref.maskSha256!==mask.sha256)fail('MASK_CHANGED','The effective mask has changed since R0.');
+        if(options.signal?.aborted)fail('CANCELLED','Simulation cancelled.');
         const paths=doc.strokes.filter(s=>ids.includes(s.id)).map(s=>({id:s.id,d:s.d,reference_d:ref.strokes[s.id]?.d||s.d,stroke_width:s.width}));
         const selectedSet=new Set(ids),context_paths=doc.strokes.filter(s=>!selectedSet.has(s.id)).map(s=>({id:s.id,d:s.d,stroke_width:s.width}));
-        await progress(options,`Ajustando ${paths.length} recorridos`);
+        await progress(options,`Fitting ${paths.length} strokes`);
         const response=await fitterFetch('/api/compaction/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,context_paths,context_complete:true,tolerance,canvas_size:[doc.width,doc.height]}),signal:options.signal});
-        if(!response.ok)fail('FITTER_FAILED',`El ajustador respondió ${response.status}: ${(await response.text()).slice(0,300)}`);
-        const fitted=await response.json();if(!canonical().equal(stamp(),expected))fail('STALE_DOCUMENT','El documento cambió durante la simulación.');
-        const candidates=Array.isArray(fitted.paths)?fitted.paths:[];if(candidates.length!==paths.length)fail('FITTER_INVALID','El ajustador devolvió una cardinalidad distinta.');
+        if(!response.ok)fail('FITTER_FAILED',`The fitter returned ${response.status}: ${(await response.text()).slice(0,300)}`);
+        const fitted=await response.json();if(!canonical().equal(stamp(),expected))fail('STALE_DOCUMENT','The document changed during simulation.');
+        const candidates=Array.isArray(fitted.paths)?fitted.paths:[];if(candidates.length!==paths.length)fail('FITTER_INVALID','The fitter returned a different number of strokes.');
         const map=new Map(candidates.map(p=>[p.id,p])),hypothetical=clone(doc),changed=[];
         for(const s of hypothetical.strokes){const p=map.get(s.id);if(!p)continue;
           if(!['COMPACTED','INDETERMINATE'].includes(p.status)||p.candidate_d===s.d)continue;
@@ -214,7 +214,7 @@
           s.d=p.candidate_d;changed.push(s.id);
         }
         E.validate(hypothetical);const contract=integrity(doc,hypothetical,changed);if(!contract.ok)fail('INTEGRITY_FAILED',contract.reason);
-        await progress(options,'Preparando la comparación visual');
+        await progress(options,'Preparing visual comparison');
         const measures={status:'unavailable',reason:mask.status==='stale'?'mask_stale':'mask_missing'},visuals={original:null,current:null,proposal:null,overlay:null,nodes:null,nodeLayers:null,mask:null,differences:null,newDifferences:null,color:null,colorBackground:null,strokes:{}};
         if(changed.length){visuals.nodes=nodeSvgData(E,doc,hypothetical,changed,false,true);for(const id of changed){const before=doc.strokes.find(s=>s.id===id),after=hypothetical.strokes.find(s=>s.id===id);visuals.strokes[id]={nodes:nodeSvgData(E,doc,hypothetical,[id]),nodesZoom:nodeSvgData(E,doc,hypothetical,[id],true),nodeCounts:[nodeCount(E,before.d),nodeCount(E,after.d)]};}}
         let raster=null;
@@ -225,13 +225,13 @@
           visuals.overlay=svgData({...doc,strokes:[...hypothetical.strokes.map(s=>({...s,color:'#e7651e',visualOpacity:'.82'})),...doc.strokes.map(s=>({...s,color:'#2867df',visualOpacity:'.92',visualDash:'6 5'}))]});
           const color=adapter.color?.();if(color?.data&&color?.mime){const background=`data:${color.mime};base64,${color.data}`;visuals.color=svgData(hypothetical,{background});visuals.colorBackground=svgData({...doc,strokes:[]},{background});}
           if(mask.verified){
-            await progress(options,'Midiendo cobertura de máscara y diferencias');
-            try{const maskPixels=await loadMask(mask.png,doc.width,doc.height);if(options.signal?.aborted)fail('CANCELLED','Simulación cancelada.');
+            await progress(options,'Measuring mask coverage and differences');
+            try{const maskPixels=await loadMask(mask.png,doc.width,doc.height);if(options.signal?.aborted)fail('CANCELLED','Simulation cancelled.');
               const originalInk=vectorInk(original),currentInk=vectorInk(doc),candidateInk=vectorInk(hypothetical);
               raster=comparison(maskPixels,originalInk,currentInk,candidateInk,doc.width,doc.height);
               Object.assign(measures,{status:'verified',...raster.metrics});delete measures.reason;visuals.mask=`data:image/png;base64,${mask.png}`;visuals.differences=raster.absolute;visuals.newDifferences=raster.delta;
               let detailed=0;
-              for(const id of changed){if(options.signal?.aborted)fail('CANCELLED','Simulación cancelada.');
+              for(const id of changed){if(options.signal?.aborted)fail('CANCELLED','Simulation cancelled.');
                 const old=doc.strokes.find(s=>s.id===id),next=hypothetical.strokes.find(s=>s.id===id);
                 const local=localStrokeComparison(E,maskPixels,old,next,doc.width,doc.height,currentInk,candidateInk,detailed<8);
                 const entry=map.get(id);entry.metrics={...entry.metrics,maskLocal:{...local,differences:undefined}};
@@ -240,16 +240,16 @@
             }catch(error){if(error.code==='CANCELLED')throw error;measures.status='indeterminate';measures.reason=error.code||'raster_failed';}
           }
         }else{measures.status='indeterminate';measures.reason='raster_size_limit';}
-        await progress(options,'Preparando los resultados');
+        await progress(options,'Preparing results');
         const strokes=candidates.map(p=>{
           let state=p.status,reason=[...(p.reasons||[])],warnings=[...(p.warnings||[])];
           if(changed.includes(p.id)){
             if(measures.status==='verified'){warnings=warnings.filter(w=>w!=='mask_raster_pending');reason=reason.filter(r=>r!=='awaiting_mask_evidence');}
             if(measures.status==='verified'&&!warnings.includes('neighbor_topology_not_certified')&&!warnings.includes('self_topology_not_certified'))state='COMPACTED';
-            else{state='INDETERMINATE';if(measures.status!=='verified')warnings.push(`Sin validación raster verificable: ${measures.reason}.`);}
+            else{state='INDETERMINATE';if(measures.status!=='verified')warnings.push(`No verifiable raster validation: ${measures.reason}.`);}
             const local=p.metrics?.maskLocal;
-            if(local?.lossOnMask>0)warnings.push(`Pérdida de tinta local: ${local.lossOnMask} píxeles; ${local.hiddenLossByNeighbors} ocultos por vecinos.`);
-            if(p.metrics?.cumulative?.hausdorff_upper_px>tolerance)warnings.push('Desviación acumulada superior a la tolerancia de ajuste.');
+            if(local?.lossOnMask>0)warnings.push(`Local ink loss: ${local.lossOnMask} pixels; ${local.hiddenLossByNeighbors} concealed by neighbors.`);
+            if(p.metrics?.cumulative?.hausdorff_upper_px>tolerance)warnings.push('Cumulative deviation exceeds fitting tolerance.');
           }
           return {...p,status:state,reasons:reason,warnings,accepted:state==='COMPACTED'};
         });
@@ -260,8 +260,8 @@
           cumulativeDeviation:Math.max(0,...strokes.map(s=>s.metrics?.cumulative?.hausdorff_upper_px||0)),
           mask:measures,elapsedMs:Math.round((performance.now()-started)*1000)/1000,fitElapsedMs:fitted.stats?.elapsed_ms??null};
         const aggregateWarnings=[];
-        if(measures.status==='verified'&&measures.newLoss>0)aggregateWarnings.push(`La propuesta conjunta pierde ${measures.newLoss} píxeles de tinta de la máscara.`);
-        if(measures.status==='verified'&&measures.newOutside>0)aggregateWarnings.push(`La propuesta conjunta añade ${measures.newOutside} píxeles fuera de la máscara.`);
+        if(measures.status==='verified'&&measures.newLoss>0)aggregateWarnings.push(`The combined proposal loses ${measures.newLoss} mask ink pixels.`);
+        if(measures.status==='verified'&&measures.newOutside>0)aggregateWarnings.push(`The combined proposal adds ${measures.newOutside} pixels outside the mask.`);
         const id=globalThis.crypto?.randomUUID?.()||`proposal-${Date.now()}`;
         if(!internal)proposal={id,expected,beforeFingerprint:expected.fingerprint,referenceId:ref.id,maskSha256:mask.sha256,tolerance,ids,strokes,statistics,visuals,
           candidates:Object.fromEntries(strokes.filter(s=>changed.includes(s.id)).map(s=>[s.id,s.candidate_d])),hypotheticalFingerprint:digest(hypothetical),createdAt:new Date().toISOString()};
@@ -272,27 +272,27 @@
     async function verifySubset(before,after,ids,signal){
       const response=await fitterFetch('/api/compaction/verify-subset',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({current_paths:before.strokes.map(s=>({id:s.id,d:s.d,stroke_width:s.width})),candidate_paths:after.strokes.filter(s=>ids.includes(s.id)).map(s=>({id:s.id,d:s.d,stroke_width:s.width})),canvas_size:[before.width,before.height]}),signal});
-      if(!response.ok)fail('SUBSET_VERIFY_FAILED',`El verificador respondió ${response.status}.`);
+      if(!response.ok)fail('SUBSET_VERIFY_FAILED',`The verifier returned ${response.status}.`);
       return response.json();
     }
     const calculationSummary=()=>calculation?{status:calculation.status,stage:calculation.stage,passNumber:calculation.passNumber,statesReady:calculation.statesReady,segmentsCurrent:calculation.segmentsCurrent,reason:calculation.reason||null}:null;
     const stateSummary=state=>({index:state.index,passNumber:state.passNumber,segments:state.segments,reductionFromStart:state.reductionFromStart,reductionFromOriginal:state.reductionFromOriginal,
       reductionPass:state.reductionPass,warnings:clone(state.warnings),requiresExplicitAcceptance:state.requiresExplicitAcceptance,statistics:clone(state.statistics),verification:clone(state.verification||null),fingerprint:state.fingerprint});
     const requireTrajectory=()=>{
-      if(!trajectory)fail('CALCULATION_MISSING','Calcula las optimizaciones para explorar alternativas.');
-      if(!canonical().equal(stamp(),trajectory.expected)||maskInfo().sha256!==trajectory.maskSha256)fail('STALE_DOCUMENT','El documento o la máscara cambiaron desde el cálculo.');
+      if(!trajectory)fail('CALCULATION_MISSING','Calculate optimizations to explore alternatives.');
+      if(!canonical().equal(stamp(),trajectory.expected)||maskInfo().sha256!==trajectory.maskSha256)fail('STALE_DOCUMENT','The document or mask has changed since calculation.');
       return trajectory;
     };
     function calculationStatus(){return calculationSummary()||{status:'idle',statesReady:trajectory?.states.length||0};}
-    function cancelCalculation(){if(!calculation||calculation.status!=='running')return {status:'no_change'};calculation.controller.abort();calculation.status='cancelling';calculation.stage='Cancelando cálculo…';return calculationSummary();}
-    function discardAlternatives(){if(calculation?.status==='running'||calculation?.status==='cancelling')return errorResult(Object.assign(new Error('Cancela primero el cálculo activo.'),{code:'CALCULATION_BUSY'}));
+    function cancelCalculation(){if(!calculation||calculation.status!=='running')return {status:'no_change'};calculation.controller.abort();calculation.status='cancelling';calculation.stage='Cancelling calculation…';return calculationSummary();}
+    function discardAlternatives(){if(calculation?.status==='running'||calculation?.status==='cancelling')return errorResult(Object.assign(new Error('Cancel the active calculation first.'),{code:'CALCULATION_BUSY'}));
       const had=!!trajectory;trajectory=null;calculation=null;return {status:had?'discarded':'no_change'};}
     function listStates(){try{const run=requireTrajectory();return {status:run.status,reason:run.reason||null,selectedIndex:run.selectedIndex,tolerance:run.tolerance,scope:run.scope,
       reference:{id:run.reference.id,initialFingerprint:run.reference.initialFingerprint},expected:clone(run.expected),states:run.states.map(stateSummary)};
     }catch(error){return errorResult(error);}}
     function compareStates(fromIndex,toIndex){
       try{const run=requireTrajectory(),target=run.states[toIndex],source=fromIndex===-1?run.originalDoc:run.states[fromIndex]?.doc;
-        if(!target||!source)fail('INVALID_STATE','Estado de comparación desconocido.');
+        if(!target||!source)fail('INVALID_STATE','Unknown comparison state.');
         const key=`${fromIndex}:${toIndex}`;if(run.comparisons.has(key))return run.comparisons.get(key);
         const changed=target.doc.strokes.filter((s,i)=>s.d!==source.strokes[i].d).map(s=>s.id),visuals=target.result.visuals||{};
         const result={status:'ok',fromIndex,toIndex,visuals:{...visuals,original:svgData(run.originalDoc),actual:svgData(run.baseDoc),current:svgData(source),proposal:svgData(target.doc),
@@ -305,15 +305,15 @@
       try{
         const run=requireTrajectory(),fromIndex=request.fromIndex??-1,toIndex=request.toIndex??run.selectedIndex;
         const target=run.states[toIndex],source=fromIndex===-1?run.originalDoc:run.states[fromIndex]?.doc;
-        if(!target||!source)fail('INVALID_STATE','Estado de comparación desconocido.');
+        if(!target||!source)fail('INVALID_STATE','Unknown comparison state.');
         const position=request.position??0.5;
-        if(typeof position!=='number'||!Number.isFinite(position)||position<0||position>1)fail('INVALID_POSITION','La posición de la cortinilla debe estar entre 0 y 1.');
+        if(typeof position!=='number'||!Number.isFinite(position)||position<0||position>1)fail('INVALID_POSITION','The wipe position must be between 0 and 1.');
         const roi=request.region??{x:0,y:0,width:source.width,height:source.height};
         if(!roi||!['x','y','width','height'].every(key=>typeof roi[key]==='number'&&Number.isFinite(roi[key]))||
           roi.x<0||roi.y<0||roi.width<=0||roi.height<=0||roi.x+roi.width>source.width||roi.y+roi.height>source.height)
-          fail('INVALID_REGION','La región debe estar dentro del lienzo.');
+          fail('INVALID_REGION','The region must be within the canvas.');
         const diagnostic=request.diagnostic??'none';
-        if(!['none','mask','differences','newDifferences'].includes(diagnostic))fail('INVALID_DIAGNOSTIC','Diagnóstico visual desconocido.');
+        if(!['none','mask','differences','newDifferences'].includes(diagnostic))fail('INVALID_DIAGNOSTIC','Unknown visual diagnostic.');
         const compared=compareStates(fromIndex,toIndex);if(compared.status!=='ok')return compared;
         const visuals=compared.visuals,escape=value=>String(value).replace(/[&"<>]/g,c=>({'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[c]));
         const svgBody=url=>{
@@ -328,37 +328,37 @@
         const left=`${color}${svgBody(visuals.current)}${nodes?svgBody(visuals.nodeLayers?.current):''}${diagnostic==='mask'?diagnosticImage:''}`;
         const right=`${color}${svgBody(visuals.proposal)}${nodes?svgBody(visuals.nodeLayers?.proposal):''}${diagnosticImage}`;
         const divider=roi.x+roi.width*position;
-        const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${roi.width}" height="${roi.height}" viewBox="${roi.x} ${roi.y} ${roi.width} ${roi.height}"><title>Cortinilla geométrica: referencia a la izquierda y estado elegido a la derecha</title><defs><clipPath id="curtain-left"><rect x="0" y="0" width="${divider}" height="${source.height}"/></clipPath><clipPath id="curtain-right"><rect x="${divider}" y="0" width="${source.width-divider}" height="${source.height}"/></clipPath></defs><rect x="0" y="0" width="${source.width}" height="${source.height}" fill="#fff"/><g clip-path="url(#curtain-left)">${left}</g><g clip-path="url(#curtain-right)">${right}</g><line x1="${divider}" x2="${divider}" y1="${roi.y}" y2="${roi.y+roi.height}" stroke="#111827" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+        const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${roi.width}" height="${roi.height}" viewBox="${roi.x} ${roi.y} ${roi.width} ${roi.height}"><title>Geometry wipe: reference on the left and selected state on the right</title><defs><clipPath id="curtain-left"><rect x="0" y="0" width="${divider}" height="${source.height}"/></clipPath><clipPath id="curtain-right"><rect x="${divider}" y="0" width="${source.width-divider}" height="${source.height}"/></clipPath></defs><rect x="0" y="0" width="${source.width}" height="${source.height}" fill="#fff"/><g clip-path="url(#curtain-left)">${left}</g><g clip-path="url(#curtain-right)">${right}</g><line x1="${divider}" x2="${divider}" y1="${roi.y}" y2="${roi.y+roi.height}" stroke="#111827" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
         return {status:'ok',fromIndex,toIndex,position,region:{...roi},diagnostic,visuals:{curtain:`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`},
           warnings:clone(target.warnings),statistics:clone(target.statistics),fingerprints:{reference:digest(source),selected:target.fingerprint}};
       }catch(error){return errorResult(error);}
     }
-    function getState(index,compareWith=-1){try{const run=requireTrajectory(),state=run.states[index];if(!state)fail('INVALID_STATE','Estado calculado desconocido.');
+    function getState(index,compareWith=-1){try{const run=requireTrajectory(),state=run.states[index];if(!state)fail('INVALID_STATE','Unknown calculated state.');
       const compared=compareStates(compareWith,index);if(compared.status==='rejected')return compared;
       return {status:'ok',...stateSummary(state),selected:index===run.selectedIndex,compareWith,tolerance:run.tolerance,
         strokes:clone(state.result.strokes||[]),mask:clone(state.result.mask||null),visuals:compared.visuals};
     }catch(error){return errorResult(error);}}
-    function selectState(index){try{const run=requireTrajectory();if(!run.states[index])fail('INVALID_STATE','Estado calculado desconocido.');run.selectedIndex=index;return {status:'selected',...stateSummary(run.states[index])};
+    function selectState(index){try{const run=requireTrajectory();if(!run.states[index])fail('INVALID_STATE','Unknown calculated state.');run.selectedIndex=index;return {status:'selected',...stateSummary(run.states[index])};
     }catch(error){return errorResult(error);}}
     async function calculate(request={},options={}){
-      if(calculation?.status==='running'||calculation?.status==='cancelling')return errorResult(Object.assign(new Error('Ya hay un cálculo activo.'),{code:'CALCULATION_BUSY'}));
+      if(calculation?.status==='running'||calculation?.status==='cancelling')return errorResult(Object.assign(new Error('A calculation is already active.'),{code:'CALCULATION_BUSY'}));
       let abortListener=null;
       try{
         const doc=active(),expected=stamp(),tolerance=Number(request.tolerance);
-        if(!Number.isFinite(tolerance)||tolerance<0.1||tolerance>2)fail('INVALID_TOLERANCE','La tolerancia debe estar entre 0,1 y 2 píxeles.');
+        if(!Number.isFinite(tolerance)||tolerance<0.1||tolerance>2)fail('INVALID_TOLERANCE','Tolerance must be between 0.1 and 2 pixels.');
         const ids=selectIds(doc,request),referenceState=reference(doc),mask=maskInfo();
-        if(referenceState.width!==doc.width||referenceState.height!==doc.height)fail('REFERENCE_CONFLICT','La referencia R0 corresponde a otro lienzo.');
-        if(referenceState.maskSha256&&mask.sha256&&referenceState.maskSha256!==mask.sha256)fail('MASK_CHANGED','La máscara efectiva cambió respecto a R0.');
+        if(referenceState.width!==doc.width||referenceState.height!==doc.height)fail('REFERENCE_CONFLICT','The R0 reference belongs to a different canvas.');
+        if(referenceState.maskSha256&&mask.sha256&&referenceState.maskSha256!==mask.sha256)fail('MASK_CHANGED','The effective mask has changed since R0.');
         const controller=new AbortController();if(options.signal){abortListener=()=>controller.abort();options.signal.addEventListener('abort',abortListener,{once:true});if(options.signal.aborted)controller.abort();}
         const update=(stage,passNumber,statesReady,segmentsCurrent)=>{Object.assign(calculation,{stage,passNumber,statesReady,segmentsCurrent});try{options.onProgress?.(calculationSummary());}catch{}};
         proposal=null;trajectory=null;
-        calculation={status:'running',stage:'Preparando referencias',passNumber:1,statesReady:0,segmentsCurrent:stats(doc,referenceState).segmentsCurrent,controller,reason:null};
+        calculation={status:'running',stage:'Preparing references',passNumber:1,statesReady:0,segmentsCurrent:stats(doc,referenceState).segmentsCurrent,controller,reason:null};
         const originalDoc=clone(doc);for(const s of originalDoc.strokes)if(referenceState.strokes[s.id])s.d=referenceState.strokes[s.id].d;
         const baseStats=stats(doc,referenceState),baseVisuals={original:svgData(originalDoc),current:svgData(originalDoc),proposal:svgData(doc),colorBackground:null,mask:null,differences:null,newDifferences:null,strokes:{}};
         const color=adapter.color?.();if(color?.data&&color?.mime)baseVisuals.colorBackground=svgData({...doc,strokes:[]},{background:`data:${color.mime};base64,${color.data}`});
         let baselineMask={status:'unavailable',reason:mask.status==='stale'?'mask_stale':'mask_missing'};
         if(mask.verified&&doc.width*doc.height<=MAX_RASTER_PIXELS){
-          await progress({signal:controller.signal},'Midiendo el estado inicial');
+          await progress({signal:controller.signal},'Measuring the initial state');
           try{const pixels=await loadMask(mask.png,doc.width,doc.height),a=vectorInk(originalDoc),b=vectorInk(doc),r=comparison(pixels,a,b,b,doc.width,doc.height);
             baselineMask={status:'verified',...r.metrics};baseVisuals.mask=`data:image/png;base64,${mask.png}`;baseVisuals.differences=r.absolute;baseVisuals.newDifferences=r.delta;
           }catch(error){if(error.code==='CANCELLED')throw error;baselineMask={status:'indeterminate',reason:error.code||'raster_failed'};}
@@ -367,14 +367,14 @@
           warnings:[],requiresExplicitAcceptance:false,verification:null,statistics:{...baseStats,segmentsProposed:baseStats.segmentsCurrent,reductionPass:0,mask:baselineMask},result:{visuals:baseVisuals,strokes:[],mask:publicMask(mask)}};
         trajectory={expected,maskSha256:mask.sha256,reference:referenceState,originalDoc,baseDoc:clone(doc),scope:request.scope||'selected',ids:[...ids],tolerance,
           states:[baseline],selectedIndex:0,status:'running',reason:null,comparisons:new Map()};
-        update('Estado inicial preparado',1,1,baseline.segments);
+        update('Initial state prepared',1,1,baseline.segments);
         let current=clone(doc),reason='exhausted',errors=[];
         while(true){
           if(controller.signal.aborted){reason='cancelled';break;}
           if(!canonical().equal(stamp(),expected)||maskInfo().sha256!==mask.sha256){reason='stale_document';break;}
           const passNumber=trajectory.states.length;
-          update(`Pasada ${passNumber}: preparando candidatos`,passNumber,trajectory.states.length,stats(current,referenceState).segmentsCurrent);
-          const result=await simulate({scope:request.scope||'selected',strokeIds:ids,tolerance},{signal:controller.signal,onProgress:stage=>update(`Pasada ${passNumber}: ${stage}`,passNumber,trajectory.states.length,stats(current,referenceState).segmentsCurrent)},
+          update(`Pass ${passNumber}: preparing candidates`,passNumber,trajectory.states.length,stats(current,referenceState).segmentsCurrent);
+          const result=await simulate({scope:request.scope||'selected',strokeIds:ids,tolerance},{signal:controller.signal,onProgress:stage=>update(`Pass ${passNumber}: ${stage}`,passNumber,trajectory.states.length,stats(current,referenceState).segmentsCurrent)},
             {doc:current,expected,reference:referenceState,passNumber});
           if(result.status==='rejected'){errors=result.errors||[];reason=errors[0]?.code==='CANCELLED'?'cancelled':errors[0]?.code||'calculation_failed';break;}
           if(!result.hasApplicableCandidates){reason='exhausted';break;}
@@ -384,44 +384,44 @@
           E.validate(next);const contract=integrity(current,next,changed);if(!contract.ok){reason='integrity_failed';break;}
           const nextSegments=stats(next,referenceState).segmentsCurrent,previousSegments=stats(current,referenceState).segmentsCurrent;
           if(!changed.length||nextSegments>=previousSegments||trajectory.states.some(s=>s.fingerprint===digest(next))){reason='non_convergence';break;}
-          update(`Pasada ${passNumber}: verificando estructura`,passNumber,trajectory.states.length,previousSegments);
+          update(`Pass ${passNumber}: verifying structure`,passNumber,trajectory.states.length,previousSegments);
           const verified=await verifySubset(current,next,changed,controller.signal);
           if(verified.blocked||verified.status==='BLOCKED'){reason='structural_block';calculation.reason=(verified.reasons||[]).join(', ')||'Bloqueo estructural';break;}
           const cumulativeIds=next.strokes.filter((s,i)=>s.d!==doc.strokes[i].d).map(s=>s.id);
           const finalVerification=passNumber===1?verified:await verifySubset(doc,next,cumulativeIds,controller.signal);
-          if(finalVerification.blocked||finalVerification.status==='BLOCKED'){reason='structural_block';calculation.reason=(finalVerification.reasons||[]).join(', ')||'Bloqueo estructural de consolidación';break;}
+          if(finalVerification.blocked||finalVerification.status==='BLOCKED'){reason='structural_block';calculation.reason=(finalVerification.reasons||[]).join(', ')||'Structural consolidation block';break;}
           const prior=trajectory.states.at(-1),warnings=[...new Set([...prior.warnings,...(result.warnings||[]),...(verified.warnings||[]),...(finalVerification.warnings||[]),
-            ...(verified.indeterminate||verified.status==='INDETERMINATE'?['Verificación estructural indeterminada en esta pasada.']:[]),
-            ...(finalVerification.indeterminate||finalVerification.status==='INDETERMINATE'?['Verificación estructural indeterminada al consolidar este estado.']:[])])];
+            ...(verified.indeterminate||verified.status==='INDETERMINATE'?['Structural verification is indeterminate in this pass.']:[]),
+            ...(finalVerification.indeterminate||finalVerification.status==='INDETERMINATE'?['Structural verification is indeterminate when consolidating this state.']:[])])];
           const state={index:trajectory.states.length,passNumber,doc:next,fingerprint:digest(next),segments:nextSegments,reductionFromStart:baseline.segments-nextSegments,
             reductionFromOriginal:baseStats.segmentsInitial-nextSegments,reductionPass:previousSegments-nextSegments,warnings,
             requiresExplicitAcceptance:warnings.length>0||result.strokes.some(s=>s.status==='INDETERMINATE'&&changed.includes(s.id)),verification:{step:verified,consolidation:finalVerification},
             statistics:{...result.statistics,segmentsCurrent:baseStats.segmentsCurrent,segmentsProposed:nextSegments,reductionPass:previousSegments-nextSegments,
               reductionAccumulated:baseStats.segmentsInitial-nextSegments},result};
-          trajectory.states.push(state);current=next;update(`Pasada ${passNumber} calculada`,passNumber+1,trajectory.states.length,nextSegments);
+          trajectory.states.push(state);current=next;update(`Pass ${passNumber} calculated`,passNumber+1,trajectory.states.length,nextSegments);
         }
-        if(!trajectory)fail('STALE_DOCUMENT','El documento o la máscara cambiaron durante el cálculo.');
+        if(!trajectory)fail('STALE_DOCUMENT','The document or mask changed during calculation.');
         trajectory.status=reason==='exhausted'?'complete':reason==='cancelled'?'cancelled':reason==='structural_block'?'blocked':'stopped';trajectory.reason=reason;
-        calculation.status=trajectory.status;calculation.reason=calculation.reason||reason;calculation.stage={exhausted:'No hay nuevas propuestas aprovechables.',cancelled:'Cálculo cancelado; el proyecto sigue intacto.',structural_block:'Bloqueo estructural efectivo.',non_convergence:'Cálculo detenido por falta de convergencia.'}[reason]||`Cálculo detenido: ${reason}.`;
+        calculation.status=trajectory.status;calculation.reason=calculation.reason||reason;calculation.stage={exhausted:'No useful new proposals.',cancelled:'Calculation cancelled; the project remains intact.',structural_block:'Effective structural block.',non_convergence:'Calculation stopped due to lack of convergence.'}[reason]||`Calculation stopped: ${reason}.`;
         try{options.onProgress?.(calculationSummary());}catch{}
         return {status:trajectory.status,reason,statesReady:trajectory.states.length,selectedIndex:trajectory.selectedIndex,states:trajectory.states.map(stateSummary),expected:clone(expected),...(errors.length?{errors}:{})};
       }catch(error){const cancelled=calculation?.controller?.signal.aborted||error.name==='AbortError'||error.code==='CANCELLED';
         if(trajectory){trajectory.status=cancelled?'cancelled':'stopped';trajectory.reason=cancelled?'cancelled':error.code||'calculation_failed';}
-        if(calculation){calculation.status=cancelled?'cancelled':'stopped';calculation.reason=cancelled?'cancelled':error.code||'calculation_failed';calculation.stage=cancelled?'Cálculo cancelado; el proyecto sigue intacto.':error.message||String(error);}
+        if(calculation){calculation.status=cancelled?'cancelled':'stopped';calculation.reason=cancelled?'cancelled':error.code||'calculation_failed';calculation.stage=cancelled?'Calculation cancelled; the project remains intact.':error.message||String(error);}
         if(cancelled)return {status:'cancelled',reason:'cancelled',statesReady:trajectory?.states.length||0,selectedIndex:trajectory?.selectedIndex||0,states:trajectory?.states.map(stateSummary)||[]};
         return errorResult(error);
       }finally{if(options.signal&&abortListener)options.signal.removeEventListener('abort',abortListener);}
     }
     async function applySelectedState(request={},options={}){
-      try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Espera o cancela el cálculo antes de aplicar.');
-        const run=requireTrajectory(),state=run.states[run.selectedIndex];if(!state)fail('INVALID_STATE','Selecciona un estado calculado.');
+      try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Wait for or cancel calculation before applying.');
+        const run=requireTrajectory(),state=run.states[run.selectedIndex];if(!state)fail('INVALID_STATE','Select a calculated state.');
         if(state.index===0)return {status:'no_change',historyEntries:0,statistics:stats(active())};
-        if(state.requiresExplicitAcceptance&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED','Acepta expresamente las advertencias acumuladas del estado elegido.');
+        if(state.requiresExplicitAcceptance&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED','Explicitly accept accumulated warnings for the selected state.');
         const before=active(),changed=state.doc.strokes.filter((s,i)=>s.d!==before.strokes[i].d).map(s=>s.id);
         if(!changed.length)return {status:'no_change',historyEntries:0,statistics:stats(before)};
         const id=globalThis.crypto?.randomUUID?.()||`proposal-${Date.now()}`,candidateMap=Object.fromEntries(state.doc.strokes.filter(s=>changed.includes(s.id)).map(s=>[s.id,s.d]));
         proposal={id,expected:run.expected,beforeFingerprint:run.expected.fingerprint,referenceId:run.reference.id,maskSha256:run.maskSha256,tolerance:run.tolerance,ids:changed,
-          strokes:changed.map(strokeId=>({id:strokeId,status:state.requiresExplicitAcceptance?'INDETERMINATE':'COMPACTED',warnings:state.requiresExplicitAcceptance?['Advertencias acumuladas del estado elegido.']:[]})),
+          strokes:changed.map(strokeId=>({id:strokeId,status:state.requiresExplicitAcceptance?'INDETERMINATE':'COMPACTED',warnings:state.requiresExplicitAcceptance?['Accumulated warnings for the selected state.']:[]})),
           statistics:state.statistics,visuals:state.result.visuals,candidates:candidateMap,hypotheticalFingerprint:state.fingerprint,createdAt:new Date().toISOString()};
         const result=await apply({requestId:request.requestId||`trajectory-${Date.now()}-${Math.random()}`,expected:run.expected,proposalId:id,acceptedStrokeIds:changed,acceptWarnings:!!request.acceptWarnings},options);
         if(result.status==='applied'||result.status==='applied_visualization_failed')trajectory=null;
@@ -430,76 +430,76 @@
     }
     async function apply(request={},options={}){
       try{
-        if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Espera o cancela el cálculo antes de aplicar.');
-        await progress(options,'Comprobando selección y referencias');
+        if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Wait for or cancel calculation before applying.');
+        await progress(options,'Checking selection and references');
         const replay=requestGuard(request,'apply');if(replay)return replay;
-        const doc=active(),p=proposal;if(!p||request.proposalId!==p.id)fail('PROPOSAL_MISSING','Simula de nuevo la pasada.');
-        if(digest(doc)!==p.beforeFingerprint||stamp().documentId!==p.expected.documentId||adapter.revision()!==p.expected.revision)fail('STALE_DOCUMENT','La propuesta quedó obsoleta.');
+        const doc=active(),p=proposal;if(!p||request.proposalId!==p.id)fail('PROPOSAL_MISSING','Simulate the pass again.');
+        if(digest(doc)!==p.beforeFingerprint||stamp().documentId!==p.expected.documentId||adapter.revision()!==p.expected.revision)fail('STALE_DOCUMENT','The proposal is outdated.');
         const ids=request.acceptedStrokeIds||p.strokes.filter(s=>s.status==='COMPACTED').map(s=>s.id);
-        if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!Object.hasOwn(p.candidates,id)))fail('INVALID_SELECTION','Selección de candidatos inválida.');
+        if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!Object.hasOwn(p.candidates,id)))fail('INVALID_SELECTION','Invalid candidate selection.');
         if(!ids.length)return {status:'no_change',proposalId:p.id,statistics:p.statistics,historyEntries:0};
         const warningsSelected=ids.filter(id=>{const s=p.strokes.find(row=>row.id===id);return s?.status==='INDETERMINATE'||s?.warnings?.length;});
-        if(warningsSelected.length&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED','Las advertencias o la evidencia insuficiente requieren aceptación explícita.');
-        const mask=maskInfo();if(mask.sha256!==p.maskSha256||session.maskSha256&&mask.sha256!==session.maskSha256)fail('MASK_CHANGED','La máscara cambió desde la simulación.');
+        if(warningsSelected.length&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED','Warnings or insufficient evidence require explicit acceptance.');
+        const mask=maskInfo();if(mask.sha256!==p.maskSha256||session.maskSha256&&mask.sha256!==session.maskSha256)fail('MASK_CHANGED','The mask changed since simulation.');
         const next=clone(doc);for(const s of next.strokes)if(ids.includes(s.id))s.d=p.candidates[s.id];
         E.validate(next);const contract=integrity(doc,next,ids);if(!contract.ok)fail('INTEGRITY_FAILED',contract.reason);
         // A selected subset is a new joint document: its structural and raster
         // interaction must be checked afresh before the single atomic commit.
         const subsetVerification=await verifySubset(doc,next,ids,options.signal);
-        if(subsetVerification.blocked||subsetVerification.status==='BLOCKED')fail('STRUCTURAL_BLOCK',`El subconjunto presenta un defecto estructural: ${(subsetVerification.reasons||[]).join(', ')}`);
+        if(subsetVerification.blocked||subsetVerification.status==='BLOCKED')fail('STRUCTURAL_BLOCK',`The subset has a structural defect: ${(subsetVerification.reasons||[]).join(', ')}`);
         if((subsetVerification.indeterminate||subsetVerification.status==='INDETERMINATE')&&!request.acceptWarnings)
-          fail('EXPLICIT_ACCEPTANCE_REQUIRED','La topología del subconjunto es indeterminada; requiere aceptación explícita.');
-        await progress(options,'Verificando cobertura del subconjunto');
+          fail('EXPLICIT_ACCEPTANCE_REQUIRED','Subset topology is indeterminate; explicit acceptance is required.');
+        await progress(options,'Verifying subset coverage');
         let subsetMask=null;if(mask.verified){const r0=clone(doc);for(const s of r0.strokes)if(session.strokes[s.id])s.d=session.strokes[s.id].d;
           subsetMask=comparison(await loadMask(mask.png,doc.width,doc.height),vectorInk(r0),vectorInk(doc),vectorInk(next),doc.width,doc.height,false).metrics;
         }
         const subsetWarnings=[];
-        if(subsetMask?.newLoss>0)subsetWarnings.push(`Pérdida conjunta de tinta de la máscara: ${subsetMask.newLoss} píxeles; regiones ${JSON.stringify(subsetMask.lossRegions)}.`);
-        if(subsetMask?.newOutside>0)subsetWarnings.push(`Tinta vectorial nueva fuera de la máscara: ${subsetMask.newOutside} píxeles.`);
-        if(subsetWarnings.length&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED',`El subconjunto presenta diferencias raster: ${subsetWarnings.join(' ')}`);
-        if(!canonical().equal(stamp(),p.expected)||!adapter.available())fail('STALE_DOCUMENT','El documento cambió antes de aplicar.');
-        await progress(options,'Aplicando cambios al documento');
-        if(!canonical().equal(stamp(),p.expected)||!adapter.available())fail('STALE_DOCUMENT','El documento cambió antes de aplicar.');
-        if(!adapter.commit(next,`Compactación adaptativa · pasada ${session.appliedPasses.length+1}`))return {status:'no_change',historyEntries:0};
+        if(subsetMask?.newLoss>0)subsetWarnings.push(`Combined mask ink loss: ${subsetMask.newLoss} pixels; regions ${JSON.stringify(subsetMask.lossRegions)}.`);
+        if(subsetMask?.newOutside>0)subsetWarnings.push(`New vector ink outside the mask: ${subsetMask.newOutside} pixels.`);
+        if(subsetWarnings.length&&!request.acceptWarnings)fail('EXPLICIT_ACCEPTANCE_REQUIRED',`The subset has raster differences: ${subsetWarnings.join(' ')}`);
+        if(!canonical().equal(stamp(),p.expected)||!adapter.available())fail('STALE_DOCUMENT','The document changed before applying.');
+        await progress(options,'Applying changes to document');
+        if(!canonical().equal(stamp(),p.expected)||!adapter.available())fail('STALE_DOCUMENT','The document changed before applying.');
+        if(!adapter.commit(next,`Adaptive compaction · pass ${session.appliedPasses.length+1}`))return {status:'no_change',historyEntries:0};
         const pass={number:session.appliedPasses.length+1,tolerance:p.tolerance,ids:[...ids],afterD:Object.fromEntries(next.strokes.filter(s=>ids.includes(s.id)).map(s=>[s.id,s.d])),beforeFingerprint:p.beforeFingerprint,afterFingerprint:digest(next),
           segmentsBefore:stats(doc).segmentsCurrent,segmentsAfter:stats(next).segmentsCurrent,mask:subsetMask,limited:!mask.verified,createdAt:new Date().toISOString()};
         session.appliedPasses.push(pass);session.parameters.push({tolerance:p.tolerance,ids:[...ids]});proposal=null;trajectory=null;calculation=null;
         let result={status:'applied',requestId:request.requestId||null,affectedIds:[...ids],beforeFingerprint:p.beforeFingerprint,afterFingerprint:pass.afterFingerprint,
-          integrity:contract,subsetVerification,statistics:stats(next),pass,historyEntries:1,warnings:[...(subsetVerification.warnings||[]),...subsetWarnings,...(pass.limited?['Aplicación geométrica limitada; máscara no verificada.']:[])]};
+          integrity:contract,subsetVerification,statistics:stats(next),pass,historyEntries:1,warnings:[...(subsetVerification.warnings||[]),...subsetWarnings,...(pass.limited?['Limited geometry application; mask not verified.']:[])]};
         try{adapter.afterCommit();}catch(error){result={...result,status:'applied_visualization_failed',errors:[{code:'RENDER_FAILED',message:error.message||String(error)}]};}
-        await progress(options,'Actualizando el visor');
+        await progress(options,'Updating the viewer');
         receipts.set(request.requestId,{requestHash:digest({kind:'apply',request}),receipt:clone(result)});
         return result;
       }catch(error){return errorResult(error);}
     }
     function discard(request={}){if(!proposal||request.proposalId&&request.proposalId!==proposal.id)return {status:'no_change'};proposal=null;return {status:'discarded'};}
-    function restore(request={}){try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Espera o cancela el cálculo antes de restaurar.');
-      const replay=requestGuard(request,'restore');if(replay)return replay;const doc=active();if(!session)fail('REFERENCE_MISSING','No hay referencia R0.');
-      if(request.strokeIds!=null&&(!Array.isArray(request.strokeIds)||new Set(request.strokeIds).size!==request.strokeIds.length))fail('INVALID_SELECTION','Selección de restauración inválida.');
+    function restore(request={}){try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Wait for or cancel calculation before restoring.');
+      const replay=requestGuard(request,'restore');if(replay)return replay;const doc=active();if(!session)fail('REFERENCE_MISSING','No R0 reference.');
+      if(request.strokeIds!=null&&(!Array.isArray(request.strokeIds)||new Set(request.strokeIds).size!==request.strokeIds.length))fail('INVALID_SELECTION','Invalid restoration selection.');
       const ids=request.strokeIds?.length?request.strokeIds:Object.keys(session.strokes);
-      if(ids.some(id=>!session.strokes[id]||!doc.strokes.some(s=>s.id===id)))fail('REFERENCE_CONFLICT','La referencia no coincide con los recorridos actuales.');
+      if(ids.some(id=>!session.strokes[id]||!doc.strokes.some(s=>s.id===id)))fail('REFERENCE_CONFLICT','The reference does not match the current strokes.');
       const next=clone(doc);for(const s of next.strokes)if(ids.includes(s.id)){
-        if(s.width!==session.strokes[s.id].width)fail('REFERENCE_CONFLICT','El grosor de un recorrido cambió desde R0.');
+        if(s.width!==session.strokes[s.id].width)fail('REFERENCE_CONFLICT','A stroke width changed since R0.');
         const known=new Set([session.strokes[s.id].d,...session.appliedPasses.map(pass=>pass.afterD?.[s.id]).filter(Boolean)]);
-        if(!known.has(s.d))fail('REFERENCE_CONFLICT',`El recorrido ${s.id} contiene una modificación posterior ajena a la compactación.`);
+        if(!known.has(s.d))fail('REFERENCE_CONFLICT',`Stroke ${s.id} has a later modification unrelated to compaction.`);
         s.d=session.strokes[s.id].d;
       }
       const contract=integrity(doc,next,ids);if(!contract.ok)fail('INTEGRITY_FAILED',contract.reason);
-      const before=digest(doc);if(!adapter.commit(next,'Restaurar referencia inicial de compactación'))return {status:'no_change',historyEntries:0};
+      const before=digest(doc);if(!adapter.commit(next,'Restore initial compaction reference'))return {status:'no_change',historyEntries:0};
       proposal=null;trajectory=null;calculation=null;session.appliedPasses.push({number:session.appliedPasses.length+1,restore:true,ids:[...ids],afterD:Object.fromEntries(next.strokes.filter(s=>ids.includes(s.id)).map(s=>[s.id,s.d])),beforeFingerprint:before,afterFingerprint:digest(next),createdAt:new Date().toISOString()});
       let result={status:'applied',requestId:request.requestId,affectedIds:ids,integrity:contract,statistics:stats(next),historyEntries:1};
       try{adapter.afterCommit();}catch(error){result={...result,status:'applied_visualization_failed',errors:[{code:'RENDER_FAILED',message:error.message||String(error)}]};}
       receipts.set(request.requestId,{requestHash:digest({kind:'restore',request}),receipt:clone(result)});return result;
     }catch(error){return errorResult(error);}}
-    function transition(kind){try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Espera o cancela el cálculo antes de cambiar el historial.');
+    function transition(kind){try{if(calculation?.status==='running'||calculation?.status==='cancelling')fail('CALCULATION_BUSY','Wait for or cancel calculation before changing history.');
       active();const ok=adapter[kind]();if(ok){proposal=null;trajectory=null;calculation=null;adapter.afterCommit();}return {status:ok?'applied':'no_change',historyEntries:0,statistics:stats(adapter.read())};}catch(error){return errorResult(error);}}
     function validate(data,doc){if(data==null)return true;if(!data||data.version!==VERSION||typeof data.id!=='string'||data.id.length>128||
       !/^[a-f0-9]{64}$/.test(data.initialFingerprint)||!(data.maskSha256===null||/^[a-f0-9]{64}$/.test(data.maskSha256))||
       data.width!==doc.width||data.height!==doc.height||!data.strokes||typeof data.strokes!=='object'||Array.isArray(data.strokes)||
       !Array.isArray(data.appliedPasses)||data.appliedPasses.length>10000||!Array.isArray(data.parameters)||data.parameters.length>10000||
-      Object.keys(data.strokes).length!==doc.strokes.length)fail('INVALID_REFERENCE','Datos persistentes de compactación inválidos.');
-      for(const [id,s] of Object.entries(data.strokes)){const current=doc.strokes.find(x=>x.id===id);if(!current||!s||typeof s.d!=='string'||!Number.isFinite(s.width)||s.width<=0)fail('INVALID_REFERENCE','Recorrido de referencia inválido.');E.pathSegments(s.d);}
-      for(const pass of data.appliedPasses){if(!pass||!Array.isArray(pass.ids)||!pass.afterD||typeof pass.afterD!=='object'||Array.isArray(pass.afterD)||pass.ids.some(id=>!data.strokes[id]||typeof pass.afterD[id]!=='string'))fail('INVALID_REFERENCE','La referencia de una pasada es inválida.');for(const id of pass.ids)E.pathSegments(pass.afterD[id]);}
+      Object.keys(data.strokes).length!==doc.strokes.length)fail('INVALID_REFERENCE','Invalid persisted compaction data.');
+      for(const [id,s] of Object.entries(data.strokes)){const current=doc.strokes.find(x=>x.id===id);if(!current||!s||typeof s.d!=='string'||!Number.isFinite(s.width)||s.width<=0)fail('INVALID_REFERENCE','Invalid reference stroke.');E.pathSegments(s.d);}
+      for(const pass of data.appliedPasses){if(!pass||!Array.isArray(pass.ids)||!pass.afterD||typeof pass.afterD!=='object'||Array.isArray(pass.afterD)||pass.ids.some(id=>!data.strokes[id]||typeof pass.afterD[id]!=='string'))fail('INVALID_REFERENCE','Invalid pass reference.');for(const id of pass.ids)E.pathSegments(pass.afterD[id]);}
       return true;}
     function operationalState(){return {version:1,expected:stamp(),referenceId:session?.id||null,proposal:clone(proposal),
       trajectory:trajectory?{...trajectory,comparisons:undefined}:null,

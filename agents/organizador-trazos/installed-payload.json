@@ -88,7 +88,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/INVENTORY.txt",
       "bytes": 353,
-      "sha256": "5381abbebd26d604d51daac78b5385a6163e704c73993ded354a5adbf31210e5"
+      "sha256": "247605c8575453b37623b3f3a77fcc8ccbea028faa7999177d9834c089e3a958"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/LICENSE",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
-      "bytes": 2717,
-      "sha256": "5c0b56d7b4ddd5902f42b8a0a903d92c9aa1aa4b27405203e0c2816b2d4d9254"
+      "bytes": 2375,
+      "sha256": "3aebf6f747b699ebb29a8de27f949c9db106e2fbb6221d46c9112cb4ec3fa39a"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -112,8 +112,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
-      "bytes": 1173,
-      "sha256": "9ee2c96cd3ca5aae3339ea10e578e2d68faee1e8956100dcbe8dcda88e20b5e6"
+      "bytes": 1187,
+      "sha256": "8431e7b29aa795434769052c07d10d6670e5e0ba021aec08a1307786e37e456c"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -127,8 +127,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
-      "bytes": 2276,
-      "sha256": "f6d03793a2a1b2b09b2e7e7cc77bea3b964952c29a092b97b75f175e3ff041c7"
+      "bytes": 2360,
+      "sha256": "54604ab4a366e449dc90f78c234877201eaab56a2b028afb94c040a2182f6199"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -147,8 +147,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
-      "bytes": 13065,
-      "sha256": "c5bcec4625cc3fdbed65d9bd5f4556766e2db9b7d7803c119e3e42282faad80c"
+      "bytes": 13461,
+      "sha256": "f873188f655167a62d674b1f96ad23ee7b38827f83ccaaab1fb2587b8e0c5a3b"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 14975,
-      "sha256": "8f837745596927dc55cf441eec1effd41a25624e3c3662edb4509a8edd1de738"
+      "bytes": 20986,
+      "sha256": "3ec75b63afb00b5ff528f1bf26dc1515680fb78bd8cd545832d9bf2f448b126c"
     }
   ],
   "sharedModuleSource": [
@@ -465,19 +465,19 @@
     },
     {
       "path": "src/deletion-panel.js",
-      "sha256Lf": "c679510000cf82f89a35a519ab585dcc0f9edab56ec7826f0e138d3d01a6dc8d"
+      "sha256Lf": "c9459660d97261debfad54e82e245c130986996bc3a2e9378176f706f40fd7af"
     },
     {
       "path": "src/deletion.js",
-      "sha256Lf": "930c61dc63a211bdc5b6fe9ce21275cd90db7b840005d94376b8a67fd83c6555"
+      "sha256Lf": "973b0dfa7c8ff9bbb8a88f1ce851cee58cfb03d452db9ad6e9b4b7e373727547"
     },
     {
       "path": "src/diagnostic-panel.js",
-      "sha256Lf": "2f0d4c16158bc62ae46f2bbe8d85c60b26dfc4924b255083df0d930a5736af7f"
+      "sha256Lf": "9d65e77f35c571716cff2b09d23a819889613a92b3eb0868e91bac5b52561f42"
     },
     {
       "path": "src/diagnostics.js",
-      "sha256Lf": "1369f0bd19783d7f0c7b1789f41173242dbbf246f974618ce34beb913e5cfbe2"
+      "sha256Lf": "0a9484e52f19f9e941e9bed39a084ae27c4929f8fe7564ec0cad2548f654597c"
     },
     {
       "path": "src/geometry.js",
@@ -501,11 +501,11 @@
     },
     {
       "path": "src/merge-panel.js",
-      "sha256Lf": "7eed096b8122b9446cfd9977b75a6adaa0b181b55c0e33767bb4089b9441cd5e"
+      "sha256Lf": "5088f7979fdd9402530223cc9b2e4b0d84bebb7cd6726f5d52b2f8306a66841c"
     },
     {
       "path": "src/merge.js",
-      "sha256Lf": "3f8d8e1c9d4a8b1127cb0b09bb4fc39d3a665ed6deadc4bae177499c56276d44"
+      "sha256Lf": "f075059f83562fc41dbff5acceaf434c4ba0fbd342dd2a687567824597d80e1e"
     },
     {
       "path": "src/node.js",
@@ -517,7 +517,7 @@
     },
     {
       "path": "src/render.js",
-      "sha256Lf": "385c606d712f3b8d0b67060be4faf9fd47a386841d5580d38be94bbb42b9a68b"
+      "sha256Lf": "015459dfa9a72a6cc614119211f6c487ec3f25b9638ef144b52658f8e662b213"
     },
     {
       "path": "viewer/boot.js",
@@ -531,19 +531,19 @@
   "organizationSource": [
     {
       "path": "studio/static/animation-export.js",
-      "sha256Lf": "91abf56a0a3ed3922acbb4b51698900f4c2ded47c0f69b551d3c87fab5b3fcb8"
+      "sha256Lf": "b70a262511730a320fd6a9f3bb6c24dd726f5a679158b1031de3f91ed2d00198"
     },
     {
       "path": "studio/static/animation-player.js",
-      "sha256Lf": "cacb38a19c4e26c10bcd1ce788a5d3b534a47661b6be3db9ea4d0d008d98583b"
+      "sha256Lf": "f5ea2179e3fd49bf1fd229bc9958f887590745f2a1357f6871fb35b40aab2850"
     },
     {
       "path": "studio/static/animation-preview.js",
-      "sha256Lf": "a2127972ddc990b8b37730699d3da15347ead6c8319d8dd24ef11932407d75cd"
+      "sha256Lf": "2c1c49d899c7f91d54b199f04e94d85d9aafe143711d983a68aa03cf39b232ba"
     },
     {
       "path": "studio/static/animation-renderer.js",
-      "sha256Lf": "ddf6ec99565c805ef9435dd6ef41a6528b3021fe30064e6896584c4a4430a517"
+      "sha256Lf": "2937ee0050ce4e661565c4d8ce8c33b91b59e6ec8962b41df399dc071684a369"
     },
     {
       "path": "studio/static/animation-timeline.js",
@@ -551,7 +551,7 @@
     },
     {
       "path": "studio/static/app.js",
-      "sha256Lf": "0edd5dd247a6c9ddec779813ee09e811fa68f84039273e34f44a9c226da04335"
+      "sha256Lf": "75bd63cb0a0e4d30cb9101e37cde6cbe8b0362a0d3a62f7980fc59021ba00f0f"
     },
     {
       "path": "studio/static/color-regions.js",
@@ -567,7 +567,7 @@
     },
     {
       "path": "studio/static/flat-color-state.js",
-      "sha256Lf": "541e7545ff422637021b9d32f092b2a8e803a0f7a2e4e4a480c668411a385ff8"
+      "sha256Lf": "557402ff02deaa8ebce2abeb7e519b228c273fbcc844a091ce13886ad695248d"
     },
     {
       "path": "studio/static/flat-color-workspace.css",
@@ -575,15 +575,15 @@
     },
     {
       "path": "studio/static/flat-color-workspace.js",
-      "sha256Lf": "8346daffd66dbb58a94fb849957f8b0248f2017c02bc94c5e72f286914cd853e"
+      "sha256Lf": "5a343d0e3f43abe510e19cc80f28c9f09ead4bbc0c7f2813301b99f8a38e5f39"
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "adc8a75f58c7155a68273a58079b820668f9b58e3dbf81d490c3b17db78326e0"
+      "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
     },
     {
       "path": "studio/static/mask-raster.js",
-      "sha256Lf": "a437598d70dc79f4fd5d68489cc6018e238dc0c12d238ff47ae2d842bb825920"
+      "sha256Lf": "ce6cc8c1b6ee45ee70e40deed0e97ec6ca51b4958b6943ec29d3da5e9cfd42ec"
     },
     {
       "path": "studio/static/stroke-inspector.css",
@@ -591,7 +591,7 @@
     },
     {
       "path": "studio/static/stroke-inspector.js",
-      "sha256Lf": "eb47983171693fcaa5ba0b773379b279cca3d44286333ad94c5d1942f0d960f5"
+      "sha256Lf": "b16be94269eebec7d71118d1099e1a6dc789d763289922a263b3f221b13f3674"
     },
     {
       "path": "studio/static/stroke-lasso.js",
@@ -599,19 +599,19 @@
     },
     {
       "path": "studio/static/stroke-presets.js",
-      "sha256Lf": "3466e112e3df5ef63413b7012bf49b60d3feb31be5d2798263cbe6757ad3ebcc"
+      "sha256Lf": "cfd529c3b0ab928599b3b3b4060a9f2f923aac386e71f9a16c4b2557fbb994fd"
     },
     {
       "path": "studio/static/stroke-selection.js",
-      "sha256Lf": "4ae261c519eb19467e1dd43434160dcfcfc1c71ea7f9d6dfa2cfadb65734bd72"
+      "sha256Lf": "f888fa5cd9c4895c1f79e67ec3de95feabae8160fced778048b6b6b161c03250"
     },
     {
       "path": "studio/static/stroke-workspace.js",
-      "sha256Lf": "0c7783eccf9d15a726fff0c3a2f847f073564d39cbc811453c103f7a757d3259"
+      "sha256Lf": "8b17f9e00b4e6ae1a1c080fe7af75c916680b395758fe5816fb325b3d20d9266"
     },
     {
       "path": "studio/static/structured-organization.js",
-      "sha256Lf": "8ac07ec609314aebc742802c4d212878f22dcb1fd68607975f65bc784c99c992"
+      "sha256Lf": "b6e1760a9c0c44ad3414006630c074098ed19f4a802deac3a74314aceef9b467"
     },
     {
       "path": "studio/static/studio-editor.css",
@@ -619,11 +619,11 @@
     },
     {
       "path": "studio/static/studio-editor.js",
-      "sha256Lf": "2e0a67e5111b0e0e56d01a0e5fdaaeb787f2b18eed85132f78e9ee09f99393b7"
+      "sha256Lf": "9e1414327ceff705419c047329db00b5f46f322973d4d7d078edaa2871adf052"
     },
     {
       "path": "studio/static/studio-theme.js",
-      "sha256Lf": "cd619052c91a224a60b6f5347b85db51c647f54c037a2ad50ecb1a0ac7fe785a"
+      "sha256Lf": "12c9805e623815657911331d5df3869f658f53a5d39f8caabafe3fd825734ce9"
     },
     {
       "path": "studio/static/style.css",
@@ -639,27 +639,27 @@
     },
     {
       "path": "studio/static/request-id.js",
-      "sha256Lf": "9fc6d2445d856528d088232b05608455ee0f52ba23c37850ddc1561a6ba04c69"
+      "sha256Lf": "bb0fd0383f3927f705391687bac1d9a325780ceb3ec0425b13c121317ca999c2"
     },
     {
       "path": "studio/static/document-actions.js",
-      "sha256Lf": "19ce356d1506e6171f169c82aa2d14b7befb6f535d0cbb25ca4421ddeef4642f"
+      "sha256Lf": "b1909462b0a60e06b402b1ddfccb9fe994a79d967150055a84b8fc778d9f8693"
     },
     {
       "path": "studio/static/compaction-reference-coherence.js",
-      "sha256Lf": "7b52ad74ef97a11672f8e38481e9999fd9c189d85d546764c5f196d812c7a01e"
+      "sha256Lf": "048a09e6c304dc63bb383a6a16059f323c6bac222aa5191d781eaba28e64f553"
     },
     {
       "path": "studio/static/hand-assets.js",
-      "sha256Lf": "fd97ca592f0df77ea04db2498cb2633cf8be63af1248d5fd7e300914b2c6cf39"
+      "sha256Lf": "9d58b96c24d915a637084d7bb5ef721ab5224fb347f5cc978f80a8bb24fc3fd0"
     },
     {
       "path": "studio/static/hand-motion.js",
-      "sha256Lf": "bb842989ffda662d7c2eab8813971fab9222d57b4570c21e058d91c888ac0810"
+      "sha256Lf": "16b7a9066ac7aababd37d4ac464d62c2644e39f017db9e7fd7d577a892def1d8"
     },
     {
       "path": "studio/static/animation-frames.js",
-      "sha256Lf": "0c796700abd402cf956b48942a72d1cb06544d20ac0268d33f250c25df1b90ff"
+      "sha256Lf": "9986d6b4e1819a2180a7ce0410ca3d41698456825ee3af2db1e60406c4414214"
     },
     {
       "path": "studio/static/audiovisual-defaults.js",
@@ -667,11 +667,23 @@
     },
     {
       "path": "studio/static/professional-video.js",
-      "sha256Lf": "28dd26b939535cdd71ba80c84287f7ca7f35e312d3a66c402bf0190bfeb22614"
+      "sha256Lf": "8bb6e6bc7e884bc3b9d07e1040a4e5feb4054b096a9b95b910c169ae9f0479dd"
     },
     {
       "path": "studio/static/project-format.js",
-      "sha256Lf": "bb180f44416141934dbcbc5761a5aef4260a41ab8b06fdbe78dcb2655ab58551"
+      "sha256Lf": "acf61e66de2d535a891c35392296e7003ed2e79bf9a2dc30eb2ffc8b25db8cf1"
+    },
+    {
+      "path": "studio/static/illustration-visual-core.js",
+      "sha256Lf": "1a7ac219e6920ddffd520b402c7325836e7d8127f786e00aed7d950ba72d4beb"
+    },
+    {
+      "path": "studio/static/color-editor-core.js",
+      "sha256Lf": "ed2d60a4ada390e5257cc902674e9ae78f7930e6841470f7a2ff6ac16afcdc7d"
+    },
+    {
+      "path": "studio/static/scene.css",
+      "sha256Lf": "bc9b2f0f45d6f6b95ba8d234bce6746ca15c8b264e90bfddc3edba6845e9be71"
     }
   ],
   "dependency": {
@@ -759,11 +771,11 @@
     "source": [
       {
         "path": "studio/static/structured-compaction.js",
-        "sha256Lf": "ac6f3d45841fd943fa3abd0ff3a73818ea83b5d16f67dfe49ec499a94fb8b1a8"
+        "sha256Lf": "26d9543cf54612f610acea4d0aabc3d25e5c4ed6c9c0ae6c1d4240aafefffafa"
       },
       {
         "path": "studio/static/compaction-ui.js",
-        "sha256Lf": "a47196cfd3798646af3f7fe15805cf4f8128b1230aaaaff50b37c9776dc6f13f"
+        "sha256Lf": "a72efece8c019b2ab0189a2cfb4c791da92ca29da26afbe889a5e10d3623e48f"
       },
       {
         "path": "studio/static/compaction-ui.css",
@@ -771,15 +783,15 @@
       },
       {
         "path": "studio/static/studio-editor.js",
-        "sha256Lf": "2e0a67e5111b0e0e56d01a0e5fdaaeb787f2b18eed85132f78e9ee09f99393b7"
+        "sha256Lf": "9e1414327ceff705419c047329db00b5f46f322973d4d7d078edaa2871adf052"
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "adc8a75f58c7155a68273a58079b820668f9b58e3dbf81d490c3b17db78326e0"
+        "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
       },
       {
         "path": "studio/app.py",
-        "sha256Lf": "cfaa2ccbf78a2a1a8ffc9aaea693fd2fc58958d57b5b8e0c84cfb02f7c62a01c"
+        "sha256Lf": "8d46cf318367d2151b9b17e56f85df0befb2a51263bdefb6e7f30aa17cca3939"
       },
       {
         "path": "svg_generator/compaction.py",
@@ -795,16 +807,16 @@
       },
       {
         "path": "studio/static/compaction-reference-coherence.js",
-        "sha256Lf": "7b52ad74ef97a11672f8e38481e9999fd9c189d85d546764c5f196d812c7a01e"
+        "sha256Lf": "048a09e6c304dc63bb383a6a16059f323c6bac222aa5191d781eaba28e64f553"
+      },
+      {
+        "path": "studio/headless/scene_api.py",
+        "sha256Lf": "03630dd8c4fdedf9f12b9a8fbc0dd8bd2bfc8cecbce4960add4242817946560a"
       }
     ]
   },
   "reconciliation": {
-    "task": "TS-094 phase D",
-    "base": "7fe1bc125f45e1c449536857ca68e749d703f61c",
-    "publication": "NOT_PUBLISHED",
-    "promotion": "NONE",
-    "priorSnapshot": "TS-094-HAND-MOTION-PHASE-B-LOCAL",
-    "scope": "Private candidate only. Hand Motion Studio source pins and dependent seals. TS-092 profile unchanged."
+    "task": "Public source edition: current Scene and Headless contract",
+    "scope": "Public byte inventory; original public pointer assets retained. Verification is separate from artistic acceptance."
   }
 }

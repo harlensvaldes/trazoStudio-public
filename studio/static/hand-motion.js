@@ -4,7 +4,7 @@
   const timeline=root.AnimationTimeline??require('./animation-timeline.js');
   const modes=Object.freeze(['CLASSIC','NATURAL-LITE']);
   function validate(mode){
-    if(!modes.includes(mode))throw new RangeError('Movimiento de mano no válido.');
+    if(!modes.includes(mode))throw new RangeError('Invalid hand motion.');
     return mode;
   }
   const clamp=x=>Math.max(0,Math.min(1,x));
