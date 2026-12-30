@@ -195,7 +195,7 @@
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
+      "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
     },
     {
       "path": "studio/static/mask-raster.js",
@@ -299,7 +299,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "d6920aa9eb836d715f5f40fc0a83844142104813c0fd477971c8631725b2395c"
+      "sha256Lf": "b54953abf0fea722b5cdc32babe6b8883e4a0642094c82774400938d72041ffe"
     }
   ],
   "liveDiscoveryRequired": true,
@@ -370,11 +370,11 @@
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
+        "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
       },
       {
         "path": "studio/app.py",
-        "sha256Lf": "8d46cf318367d2151b9b17e56f85df0befb2a51263bdefb6e7f30aa17cca3939"
+        "sha256Lf": "a695e967d187dd7bbba49d6b003507daac1855fbdb41c175dcb2b91068bb5d63"
       },
       {
         "path": "svg_generator/compaction.py",
@@ -394,7 +394,7 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "3837130c340143850655bebcbc5efe7bfa5072faa2d348f456ca2ff0daf0914f"
+        "sha256Lf": "065eee89060432bc1f2b3716303b7964ee509e5e7190d5f2a8c5109b8fce6d8d"
       }
     ]
   },

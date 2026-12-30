@@ -37,6 +37,7 @@ INVALID_RECEIPT = "a" * 43
 PROTECTED = frozenset("""
 create_session open_project create_source_project create_blank_project undo redo
 scene_create scene_apply scene_asset_preview scene_render scene_timeline_frame scene_timeline_video scene_audio_import
+story_create story_apply story_timeline_frame story_timeline_video
 simulate_mask mask_visual apply_mask generate_from_mask
 set_stroke_width select_organization simulate_organization apply_organization
 diagnose_organization diagnostic_organization_evidence compare_organization_geometry
@@ -48,6 +49,7 @@ export_project create_export create_job
 """.split())
 PUBLIC = frozenset("""
 close_session session_state document_readiness scene_inspect scene_timeline_inventory
+story_inspect story_timeline_preflight
 scene_timeline_zone_plan scene_timeline_zone_fit_plan scene_timeline_merge_plan scene_timeline_reorder_plan scene_audio_waveform scene_timeline_preflight
 mask_options mask_status list_mask_simulations discard_mask_simulation
 inspect_organization query_organization organization_request_status diagnostic_organization_results

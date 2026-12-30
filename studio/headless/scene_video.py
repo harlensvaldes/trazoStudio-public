@@ -88,6 +88,8 @@ async def video_response(scene: dict, profile: str, request: Request, *, preflig
     if not checked["encoderAvailable"]:
         raise _error(503, "ENCODER_UNAVAILABLE", "FFmpeg, ffprobe or libx264 are not available.")
     if not checked["ready"]:
+        if any(not cue.get("valid", False) for cue in checked.get("subtitleChecks", [])):
+            raise _error(422, "SCENE_PREFLIGHT_FAILED", "Subtitle text exceeds the native safe layout. Inspect timeline/preflight and edit the cue text or split it into smaller cues; subtitle overflow cannot be waived.")
         raise _error(422, "SCENE_PREFLIGHT_FAILED", "The exact target format or a strict safe-frame requirement failed. Inspect timeline/preflight for details. Correct the Scene or explicitly justify intentional cropping.")
     checked_digest = preflight_digest(checked)
     preparation_id = str(uuid4())

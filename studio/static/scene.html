@@ -6,7 +6,7 @@
   <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=scene005-entrance2">
+  <link rel="stylesheet" href="/static/scene.css?v=scene007-subtitles1">
 </head>
 <body class="scene-app">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
@@ -30,6 +30,7 @@
   <nav class="studio-mode-switch" aria-label="Work mode">
     <a class="studio-mode-tab" href="/">Illustration</a>
     <a class="studio-mode-tab" href="/scene" aria-current="page">Scene</a>
+    <a class="studio-mode-tab" href="/story">Story</a>
   </nav>
   <div class="scene-current"><label for="scene-title">Scene</label><input id="scene-title" type="text" maxlength="120" value="Untitled scene" aria-label="Scene name"><span id="scene-save-state" class="scene-save-state">No changes</span></div>
   <div class="scene-top-actions">
@@ -137,6 +138,25 @@
           </select>
           <p id="scene-entrance-note" class="scene-entrance-note" aria-live="polite"></p>
         </div>
+        <form id="scene-exit-form" class="scene-form scene-exit-form">
+          <label for="scene-element-exit">Exit animation</label>
+          <select id="scene-element-exit" aria-describedby="scene-exit-note">
+            <option value="stay">Stay visible</option>
+            <option value="slide-left">Slide out to left</option>
+            <option value="slide-right">Slide out to right</option>
+            <option value="slide-top">Slide out to top</option>
+            <option value="slide-bottom">Slide out to bottom</option>
+            <option value="fade">Fade out</option>
+            <option value="scale">Scale out</option>
+            <option value="instant">Instant hide</option>
+          </select>
+          <div id="scene-exit-timing" class="scene-field-grid" hidden>
+            <div><label for="scene-exit-hold">Hold (s)</label><input id="scene-exit-hold" type="number" step="any" min="0" max="600" aria-describedby="scene-exit-note"></div>
+            <div><label for="scene-exit-duration">Exit (s)</label><input id="scene-exit-duration" type="number" step="any" min="0" max="600" aria-describedby="scene-exit-note"></div>
+          </div>
+          <p id="scene-exit-note" class="scene-entrance-note" aria-live="polite"></p>
+          <button id="scene-exit-apply" type="submit" class="scene-btn scene-full" disabled>Apply visibility</button>
+        </form>
         <form id="scene-element-form" class="scene-form">
           <label for="scene-element-name">Name</label><input id="scene-element-name" maxlength="120" required>
           <div class="scene-field-grid">
@@ -182,6 +202,7 @@
         <button id="scene-timeline-split" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-split-form" hidden>Split clip</button>
         <button id="scene-timeline-split-zones" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-zones-panel" title="Preview subdivision by saved stroke zones" hidden>Split by zones</button>
         <button id="scene-timeline-merge" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-merge-panel" title="Preview merge of touching clips of the same Illustration instance" hidden>Merge clips</button>
+        <button id="scene-subtitles-toggle" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-subtitles-controls">Subtitles</button>
         <button id="scene-timeline-edit" type="button" class="scene-btn" title="Stop preview and return to editing" hidden>Back to editing</button>
         <button id="scene-timeline-play" type="button" class="scene-btn" aria-pressed="false" title="Play an interactive preview">Play</button>
         <button id="scene-timeline-export" type="button" class="scene-btn scene-primary"><svg><use href="#sc-export"/></svg> MP4</button>
@@ -191,7 +212,7 @@
       <strong>Drawing order</strong><button id="scene-timeline-earlier" type="button" class="scene-btn" title="Move the selected part one step earlier">Move earlier</button><button id="scene-timeline-later" type="button" class="scene-btn" title="Move the selected part one step later">Move later</button><span id="scene-timeline-reorder-status" role="status" aria-live="polite">Drag over a neighboring part to reorder, or into free space to move in time.</span>
     </div>
     <div class="scene-timeline-grid">
-      <div class="scene-timeline-label"><div class="scene-drawing-label"><strong>Drawing</strong><small>1 channel</small></div><div class="scene-camera-label"><strong>Camera</strong><small id="scene-camera-key-count">0 keyframes</small></div><div class="scene-audio-label"><strong>Voice</strong><small id="scene-audio-label-status">No track</small></div><div class="scene-music-label"><strong>Music</strong><small id="scene-music-label-status">No track</small></div></div>
+      <div class="scene-timeline-label"><div class="scene-drawing-label"><strong>Drawing</strong><small>1 channel</small></div><div class="scene-camera-label"><strong>Camera</strong><small id="scene-camera-key-count">0 keyframes</small></div><div class="scene-audio-label"><strong>Voice</strong><small id="scene-audio-label-status">No track</small></div><div class="scene-music-label"><strong>Music</strong><small id="scene-music-label-status">No track</small></div><div id="scene-subtitles-label" class="scene-subtitles-label" hidden><strong>Subtitles</strong><small id="scene-subtitles-count">No cues</small></div><div id="scene-visibility-label" class="scene-visibility-label" hidden><strong>Visibility</strong><small id="scene-visibility-name"></small></div></div>
       <div id="scene-timeline-scroll" class="scene-timeline-scroll">
         <div id="scene-timeline-track" class="scene-timeline-track" tabindex="0" aria-label="Illustration drawing channel; press Space to play or pause">
           <div id="scene-timeline-ruler" class="scene-timeline-ruler" tabindex="0" aria-label="Timeline ruler; drag or use arrow keys to seek"></div>
@@ -199,6 +220,8 @@
           <div id="scene-camera-track" class="scene-camera-track" aria-label="Camera keyframe track"><div id="scene-camera-keyframes"></div><span id="scene-camera-empty" class="scene-camera-empty">No keyframes</span></div>
           <div id="scene-audio-track" class="scene-audio-track" aria-label="Voice track"><button id="scene-audio-empty" type="button" class="scene-audio-empty">+ Import voice</button><button id="scene-audio-clip" type="button" class="scene-audio-clip" hidden><canvas id="scene-audio-waveform" width="512" height="42" aria-hidden="true"></canvas><span id="scene-audio-clip-name"></span></button></div>
           <div id="scene-music-track" class="scene-music-track" aria-label="Music track"><button id="scene-music-empty" type="button" class="scene-audio-empty">+ Import music</button><button id="scene-music-clip" type="button" class="scene-audio-clip scene-music-clip" hidden><canvas id="scene-music-waveform" width="512" height="42" aria-hidden="true"></canvas><span id="scene-music-clip-name"></span></button></div>
+          <div id="scene-subtitles-track" class="scene-subtitles-track" aria-label="Subtitle cues" hidden></div>
+          <div id="scene-visibility-track" class="scene-visibility-track" aria-label="Selected Illustration hold and exit" hidden></div>
           <div id="scene-timeline-playhead" class="scene-timeline-playhead"><button id="scene-timeline-playhead-handle" type="button" aria-label="Drag playhead; arrow keys move one frame" title="Drag playhead; arrow keys move one frame"></button></div>
         </div>
       </div>
@@ -238,6 +261,35 @@
         <div class="scene-audio-buttons"><button id="scene-audio-apply" class="scene-btn scene-primary" type="submit">Apply audio settings</button><button id="scene-audio-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-audio-remove" class="scene-btn scene-danger" type="button">Remove audio</button></div>
         <output id="scene-audio-plan" role="status" aria-live="polite"></output>
       </form>
+    </section>
+
+    <section id="scene-subtitles-controls" class="scene-subtitles-controls" aria-label="Subtitle editor" hidden>
+      <div class="scene-subtitles-actions">
+        <button id="scene-subtitles-import" class="scene-btn" type="button">Import SRT / TXT</button><input id="scene-subtitles-file" type="file" accept=".srt,.txt,text/plain,application/x-subrip" hidden>
+        <button id="scene-subtitles-add" class="scene-btn" type="button" title="Add a subtitle at the playhead">Add cue</button>
+        <button id="scene-subtitles-export" class="scene-btn" type="button" title="Download frame-aligned UTF-8 SRT">Export SRT</button>
+        <button id="scene-subtitles-clear" class="scene-btn scene-danger" type="button" title="Remove all cues; Undo restores them">Clear all</button>
+        <span id="scene-subtitles-status" role="status" aria-live="polite">No captions. Import or add a cue.</span>
+      </div>
+      <div id="scene-subtitles-import-preview" class="scene-subtitles-import-preview" hidden>
+        <strong id="scene-subtitles-import-name"></strong>
+        <div id="scene-subtitles-import-range" class="scene-subtitles-import-range" hidden>
+          <label>Start (s)<input id="scene-subtitles-import-start" type="number" min="0" step="any" required></label>
+          <label>End (s)<input id="scene-subtitles-import-end" type="number" min="0" step="any" required></label>
+          <span id="scene-subtitles-import-estimate"></span>
+        </div>
+        <output id="scene-subtitles-import-status" role="status" aria-live="polite"></output>
+        <ol id="scene-subtitles-import-list" aria-label="Proposed subtitle cues"></ol>
+        <div class="scene-subtitles-actions"><button id="scene-subtitles-import-apply" class="scene-btn scene-primary" type="button">Apply import</button><button id="scene-subtitles-import-cancel" class="scene-btn" type="button">Cancel</button></div>
+      </div>
+      <form id="scene-subtitles-cue-form" class="scene-subtitles-cue-form" hidden>
+        <label>Start (s)<input id="scene-subtitles-start" type="number" min="0" step="any" required></label>
+        <label>End (s)<input id="scene-subtitles-end" type="number" min="0" step="any" required></label>
+        <label class="scene-subtitles-text-label">Caption text<textarea id="scene-subtitles-text" rows="2" required placeholder="Enter one or two lines of plain text."></textarea></label>
+        <div class="scene-subtitles-cue-actions"><button id="scene-subtitles-apply" class="scene-btn scene-primary" type="submit">Apply cue</button><button id="scene-subtitles-cancel" class="scene-btn" type="button">Cancel</button><button id="scene-subtitles-delete" class="scene-btn scene-danger" type="button">Delete cue</button></div>
+        <output id="scene-subtitles-cue-status" role="status" aria-live="polite"></output>
+      </form>
+      <p class="scene-subtitles-note">Plain text, up to 2 lines and 240 characters per cue. Use View frame to check caption fit; subtitles are burned into the preview and MP4. Other timing stays unchanged.</p>
     </section>
 
     <form id="scene-timeline-split-form" class="scene-timeline-split-form" hidden>
@@ -293,12 +345,14 @@
 <script src="/static/structured-compaction.js?v=ts003-ux5" defer></script>
 <script src="/static/project-format.js?v=ts094d" defer></script>
 <script src="/static/request-id.js?v=lan2" defer></script>
-<script src="/static/scene-timeline.js?v=scene005-entrance2" defer></script>
 <script src="/static/scene-camera.js?v=scene004-loading1" defer></script>
 <script src="/static/scene-audio.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-entrance.js?v=scene005-entrance2" defer></script>
-<script src="/static/scene-document.js?v=scene005-entrance2" defer></script>
-<script src="/static/scene-composition.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-entrance.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-exit.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-subtitles.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-timeline.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-document.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-composition.js?v=scene007-subtitles1" defer></script>
 <script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
 <script src="/static/audiovisual-defaults.js?v=1" defer></script>
 <script src="/static/animation-timeline.js?v=ts094d" defer></script>
@@ -307,11 +361,12 @@
 <script src="/static/color-regions.js?v=1" defer></script>
 <script src="/static/color-editor-core.js?v=1-en1" defer></script>
 <script src="/static/illustration-visual-core.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-visual-core.js?v=scene005-entrance2" defer></script>
-<script src="/static/scene-interactive.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-visual-core.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-interactive.js?v=scene007-subtitles1" defer></script>
 <script src="/static/headless-contract-client.js?v=contract1" defer></script>
 <script src="/static/scene-audio-ui.js?v=contract1" defer></script>
-<script src="/static/scene-timeline-ui.js?v=scene005-entrance2" defer></script>
-<script src="/static/scene-ui.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-subtitles-ui.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-timeline-ui.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-ui.js?v=scene007-subtitles1" defer></script>
 </body>
 </html>

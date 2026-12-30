@@ -29,6 +29,17 @@ class SceneAsset(StrictScene):
 
 SceneEntranceMode = Literal["slide-left", "slide-right", "slide-top", "slide-bottom", "fade", "scale", "instant"]
 
+class SceneExitConfiguration(StrictScene):
+    mode: SceneEntranceMode
+    holdFrames: int = Field(ge=0, le=18000, description="Whole-instance hold, starting at its final drawing clip end (exclusive).")
+    durationFrames: int = Field(ge=1, le=18000, description="Exit duration; Instant exactly 1 frame, animated minimum 2.")
+
+    @model_validator(mode="after")
+    def duration_for_mode(self):
+        if (self.mode == "instant" and self.durationFrames != 1) or (self.mode != "instant" and self.durationFrames < 2):
+            raise ValueError("Instant requires one frame and animated exits at least two.")
+        return self
+
 class SceneElement(StrictScene):
     id: str
     assetId: str
@@ -40,10 +51,14 @@ class SceneElement(StrictScene):
     visible: bool
     entrance: SceneEntranceMode | None = Field(default=None, description="Optional whole-Illustration entrance; omit for Draw strokes. Uses its one complete timeline clip.")
 
+    exit: SceneExitConfiguration | None = Field(default=None, description="Optional exit after the final complete Illustration clip. Omit to stay until the Scene ends.")
+
     @model_validator(mode="after")
     def explicit_entrance_not_null(self):
         if "entrance" in self.model_fields_set and self.entrance is None:
             raise ValueError("A supplied entrance cannot be null; omit it for Draw strokes.")
+        if "exit" in self.model_fields_set and self.exit is None:
+            raise ValueError("A supplied exit cannot be null; omit it to stay until the Scene ends.")
         return self
 
 class SceneClip(StrictScene):
@@ -126,6 +141,18 @@ class SceneAudioV2(StrictScene):
 
 SceneAudioDocument = Annotated[SceneAudioEnvelope | SceneAudioV2, Field(discriminator="version")]
 
+class SceneSubtitleCue(StrictScene):
+    id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
+    startFrame: int = Field(ge=0, lt=18000, description="Inclusive start at 30 FPS.")
+    endFrame: int = Field(ge=1, le=18000, description="Exclusive end at 30 FPS; must follow start and stay within the Scene timeline.")
+    text: str = Field(min_length=1, max_length=240, description="Literal plain text, at most two nonempty lines; no HTML-like tags or controls.")
+
+
+class SceneSubtitleTrack(StrictScene):
+    version: Literal[1]
+    cues: list[SceneSubtitleCue] = Field(min_length=1, max_length=512, description="Chronological, unique IDs; nonoverlapping, nonempty intervals.")
+
+
 class SceneEnvelope(StrictScene):
     format: Literal["trazo-scene"]
     version: Literal[1]
@@ -136,6 +163,7 @@ class SceneEnvelope(StrictScene):
     timeline: SceneTimelineEnvelope | None = None
     camera: SceneCameraEnvelope | None = None
     audio: SceneAudioDocument | None = None
+    subtitles: SceneSubtitleTrack | None = Field(default=None, description="Optional v1 timed subtitle track. Omit for no subtitles.")
 
     @model_validator(mode="after")
     def explicit_timeline_not_null(self):
@@ -145,6 +173,8 @@ class SceneEnvelope(StrictScene):
             raise ValueError("A supplied camera cannot be null; omit it for the identity view.")
         if "audio" in self.model_fields_set and self.audio is None:
             raise ValueError("A supplied audio track cannot be null; omit it for silent Scenes.")
+        if "subtitles" in self.model_fields_set and self.subtitles is None:
+            raise ValueError("A supplied subtitle track cannot be null; omit it for no subtitles.")
         return self
 
 class SceneCreate(StrictScene):
@@ -203,6 +233,28 @@ class SceneUpdateAudioTrack(StrictScene):
     role: Literal["voice", "music"]
     changes: SceneAudioChanges
 
+class SceneSetSubtitles(StrictScene):
+    op: Literal["setSubtitles"]
+    subtitles: SceneSubtitleTrack | None = Field(description="Replace the complete subtitle track, or null removes it. Requires an enabled timeline for non-null subtitles.")
+
+
+class SceneImportSubtitles(StrictScene):
+    op: Literal["importSubtitles"]
+    sourceFormat: Literal["srt", "txt"]
+    text: str = Field(min_length=1, max_length=128*1024, description="Supplied local UTF-8 plain subtitle text; 128 KiB UTF-8 limit verified by shared core.")
+    startFrame: int | None = Field(default=None, ge=0, lt=18000, description="TXT only: inclusive start frame of estimated timing range.")
+    endFrame: int | None = Field(default=None, ge=1, le=18000, description="TXT only: exclusive end frame of estimated timing range.")
+
+    @model_validator(mode="after")
+    def explicit_txt_range(self):
+        timing = {"startFrame", "endFrame"} & self.model_fields_set
+        if self.sourceFormat == "srt" and timing:
+            raise ValueError("SRT contains its own timing; omit the TXT frame range.")
+        if self.sourceFormat == "txt" and (timing != {"startFrame", "endFrame"} or self.startFrame is None or self.endFrame is None):
+            raise ValueError("TXT requires an explicit start/end frame range.")
+        return self
+
+
 class SceneRename(StrictScene):
     op: Literal["rename"]
     title: str
@@ -234,6 +286,11 @@ class SceneSetEntrance(StrictScene):
     op: Literal["setEntrance"]
     id: str
     entrance: SceneEntranceMode | None = Field(description="Whole settled Illustration entrance mode; null restores Draw strokes. B2 requires one complete clip; no timing changes.")
+
+class SceneSetExit(StrictScene):
+    op: Literal["setExit"]
+    id: str
+    exit: SceneExitConfiguration | None = Field(description="Configure a whole-instance exit and independent hold; null stays to Scene end. Cannot shift or extend the existing timeline.")
 
 class SceneRemove(StrictScene):
     op: Literal["remove"]
@@ -289,7 +346,7 @@ class SceneFitAndSplitTimelineZones(StrictScene):
     op: Literal["fitAndSplitTimelineZones"]
     clipId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
 
-SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneSetEntrance | SceneRemove | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
+SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneSetSubtitles | SceneImportSubtitles | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneSetEntrance | SceneSetExit | SceneRemove | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
 
 class SceneEdit(SceneInput):
     expected: str = Field(pattern=r"^[a-f0-9]{64}$")

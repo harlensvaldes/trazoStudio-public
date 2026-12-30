@@ -1,7 +1,7 @@
 /* Frame-accurate local Scene playback. No video or frame requests are made. */
 (function(root){
 'use strict';
-const Core=root.SceneVisualCore,VisualCore=root.IllustrationVisualCore,Scene=root.SceneDocument,Timeline=root.SceneTimeline,Composition=root.SceneComposition,Camera=root.SceneCamera,Audio=root.SceneAudio,Entrance=root.SceneEntrance;
+const Core=root.SceneVisualCore,VisualCore=root.IllustrationVisualCore,Scene=root.SceneDocument,Timeline=root.SceneTimeline,Composition=root.SceneComposition,Camera=root.SceneCamera,Audio=root.SceneAudio,Entrance=root.SceneEntrance,Exit=root.SceneExit,Subtitles=root.SceneSubtitles;
 const fail=message=>{throw Object.assign(Error(message),{code:'INVALID_PROJECT'});};
 const canvasFactory=(width,height)=>{const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas;};
 function checkSignal(signal){if(signal?.aborted)throw new DOMException('Scene playback was cancelled.','AbortError');}
@@ -89,15 +89,19 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
     if(disposed)fail('The Scene preparation has been closed.');checkSignal(signal);
     const timed=evaluator.evaluate(index),camera=scene.camera?Camera.evaluate(scene.camera,index):null,visible=elements.get(timed.activeElementId)?.visible?(version===1?timed.activeElementId:timed.activeClipId):null;
     if(active&&active.clipId!==visible)release();let native=null,entrance=null;
-    const resolved=timed.items.filter(i=>elements.get(i.elementId)?.visible&&i.state!=='pending').map(item=>{
+    const exit=Exit.resolve(timed,elements,assets,scene.canvas,index),subtitle=scene.subtitles?Subtitles.evaluate(scene.subtitles,index):null;
+    const resolved=timed.items.filter(i=>elements.get(i.elementId)?.visible&&i.state!=='pending'&&!exit.hiddenIds.has(i.elementId)).map(item=>{
       const e=elements.get(item.elementId),isActive=item.state==='active',atEnd=isActive&&item.localFrame===item.clipDurationFrames-1,
         final=version===1||isActive&&last.get(e.id)===item.activeClipId,done=item.state==='complete'||atEnd&&final,
         cueIds=version===1?[]:atEnd&&!final?[...item.completedClipIds,item.activeClipId]:item.completedClipIds;
       return {e,item,isActive,atEnd,done,cueIds};
     });
-    const key=visible===null?JSON.stringify([...(camera?[camera]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
-    if(key!==null&&key===gapKey)return {canvas,evaluation:{...timed,native,...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
-    const images=new Map(),instanceTransforms=new Map();
+    const key=visible===null&&!exit.animating?JSON.stringify([...(camera?[camera]:[]),...(scene.subtitles?[{subtitle:subtitle?.id??null}]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
+    if(key!==null&&key===gapKey)return {canvas,evaluation:{...timed,native,...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
+    // A failed caption layout can occur after painting the mutable canvas.
+    // Invalidate its cached gap key before touching it so reverse seeks recover.
+    if(scene.subtitles)gapKey=null;
+    const images=new Map(),instanceTransforms=new Map(exit.transforms);
     // Cache missing settled states before activating the next renderer.
     for(const r of resolved){if(r.done||r.isActive&&Entrance.mode(r.e)!=='draw'){if(!settled.has(r.e.assetId))release();images.set(r.e.id,nativeSettled(r.e));}
       else if((!r.isActive||r.atEnd)&&r.cueIds.length){if(partial.get(r.e.id)?.key!==JSON.stringify(r.cueIds))release();images.set(r.e.id,nativePartial(r.e,r.cueIds));}}
@@ -109,8 +113,8 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
       if(version===1)p.prepared.renderer.draw(at.drawingProgress,at.colorProgress,at.phase,result.sample);else p.prepared.renderer.draw(result.drawing,result.color,at.phase,result.mapped);
       images.set(e.id,p.prepared.renderer.canvas);
     }
-    Composition.draw(ctx,scene,new Map(),{instanceImages:images,camera,...(instanceTransforms.size?{instanceTransforms}:{})});ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();gapKey=key;
-    return {canvas,evaluation:{...timed,native,...(entrance?{entrance}:{}),...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
+    Composition.draw(ctx,scene,new Map(),{instanceImages:images,camera,...(instanceTransforms.size?{instanceTransforms}:{})});ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();if(subtitle)Subtitles.render(ctx,scene.subtitles,index);gapKey=key;
+    return {canvas,evaluation:{...timed,native,...(entrance?{entrance}:{}),...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
   }
   // Avoid retaining decoded assets through the reverse index after disposal.
   const close=()=>{dispose();projectAssets.clear();};

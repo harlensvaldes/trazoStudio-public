@@ -332,6 +332,9 @@ def _execute(payload: dict[str, Any], *, worker_id: int | None = None, timeout: 
         conflicts = {"STALE_REVISION", "STALE_SOURCE", "STALE_SIMULATION", "MASK_NOT_CURRENT", "SOURCE_MISMATCH", "LAYER_STALE",
                      "PREPARATION_LIMIT", "REQUEST_CONFLICT", "SIMULATION_LIMIT", "SIMULATION_NOT_FOUND"}
         status = 404 if code == "PREPARATION_NOT_FOUND" else 409 if code in conflicts else 422 if code in {"INVALID_INPUT", "INVALID_PROJECT", "INVALID_RESULT", "MASK_TOO_LARGE"} else 400
+        if str(payload.get("action", "")).startswith("story_"):
+            if code == "FRAME_LIMIT": status = 422
+            elif code == "PROJECT_TOO_LARGE": status = 413
         raise _error(status, code, str(detail.get("message", "Invalid operation.")))
     return {**answer, "_worker_id": used["worker_id"]}
 
@@ -394,7 +397,7 @@ def capabilities() -> CapabilityCatalog:
                                                                                       "frame_prepared", "create_job", "export_preflight",
                                                                                       "create_export"}))
     return CapabilityCatalog(name="trazostudio-document-runtime", version=1, operations=operations,
-                             unavailable=["audio_export", "scene_story"])
+                             unavailable=["audio_export"])
 
 
 @router.post("/sessions", response_model=SessionStatus, responses=ERRORS)

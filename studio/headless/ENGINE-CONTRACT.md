@@ -89,7 +89,16 @@ Illustration JSON text**, not paths, URLs, flattened SVGs or reconstructed
 stroke arrays. Retain the payload and resource digest; edit instances and
 schedules, not embedded Illustration geometry. A .scene is self-contained.
 Do not confuse it with Illustration .trazo (earlier pilot Scene envelopes
-can be recognized by content). There is no native Story API.
+can be recognized by content).
+
+**Story** (`.story`): compose ordered complete editable `.scene` documents,
+with their local timeline, camera, Entrance/Exit, audio and subtitles intact.
+Use stateless `/api/headless/stories`; save the complete `trazo-story` v1
+JSON envelope, not videos or paths. Exact same canvas dimensions and 30 fps,
+1–24 timed scenes for rendering, <=600 frames per scene and <=9000 total,
+<=64 MiB exact UTF-8 bytes. Empty Story is editable but cannot be rendered.
+Inspect and apply with the expected Story fingerprint; retain prior snapshots
+for undo. Operations are discoverable; do not silently resize or retime scenes.
 
 ## 3. Illustration production discipline
 
@@ -167,6 +176,44 @@ can be recognized by content). There is no native Story API.
   start hidden, instant appears at the first active frame. The camera and Z
   composition remain native, and the final clip frame matches the saved pose.
   Frame diagnostics include active entrance mode, progress, pose and opacity.
+- Optional whole-instance Exit/Hold: `setExit` with `id` and `exit`
+  `{mode,holdFrames,durationFrames}` or null (stay until Scene end). The
+  same seven entrance mode identifiers are available; slide moves out toward
+  the named paper edge. Omitted field preserves earlier Scene behavior.
+  Independent integer hold begins after the final complete clip (all B2
+  parts), then exit interval, then hidden. Instant requires one frame and
+  animated exits at least two. Animated first frame is identical to settled
+  art, last invisible. Exit can overlap other draws/exits without permitting
+  simultaneous native Drawing clips. The saved pose, Illustration, camera,
+  audio and other clips do not change. Existing edit overflow is rejected;
+  extend Scene explicitly or shorten hold/exit. First timeline seed or
+  duplicate may extend only for newly seeded clip and its own exit.
+  Frame diagnostics include derived exit timing/phase and effective pose/opacity.
+- Optional timed subtitles are one version 1 track:
+  {version:1,cues:[{id,startFrame,endFrame,text}]}, absent when unused.
+  Use setSubtitles to replace the track or null to remove it; importSubtitles
+  accepts supplied local UTF-8 plain text and sourceFormat srt or txt
+  (128 KiB input). At most 512 cues; unique stable IDs, increasing,
+  nonoverlapping half-open frame intervals, within an enabled timeline at
+  30 FPS. SRT numbered blocks convert both millisecond boundaries with
+  ceil(ms*30/1000), so sub-frame timestamp precision is not claimed.
+  TXT needs explicit inclusive startFrame/exclusive endFrame; each nonempty
+  line receives estimated evenly distributed contiguous timing. This is
+  not speech recognition or automatic voice alignment. Cues contain at most
+  240 code points and two nonempty lines, no HTML-like tags or controls
+  except line break; comparison symbols remain literal. Invalid or overlapping
+  imports/edits reject atomically. Edits do not retime other tracks; shrinking
+  across subtitle end rejects.
+  Timed native frames/MP4 burn the shared screen-space subtitle after
+  composition and camera. At most two rendered lines, white text on a dark
+  plate, conservative fixed safe margins, common installed Arial Bold
+  (tested in Windows; no external font or universal raster equivalence).
+  Preflight automatically measures each cue for actual profile/output size;
+  subtitleChecks reports layout bounds and validity. An overflow or unsupported
+  layout makes ready false and cannot be waived by intentionalCrop. Shorten or
+  split the cue and check decoded frames; geometry is not artistic legibility
+  certification. Frame evaluation.subtitle is the active cue or null only
+  when a track exists. Static settled composition PNG has no timed text.
 - A camera track requires an enabled timeline. Keyframes have unique IDs and
   increasing zero-based frame indices inside the timeline (up to 256), paper
   normalized centers, zoom 1–8 and incoming `smooth`, `linear` or `cut`
@@ -189,15 +236,45 @@ can be recognized by content). There is no native Story API.
   `audioMix` and sample ranges; prove sync in exported decoded media.
 - Current Scene limits: 12 resources, 64 instances, 32 MiB per Illustration
   resource; combined serialized Scene ceiling 64 MiB (including embedded
-  audio). Canvas accepts 64–4096 px per side, at most 16,777,216 pixels.
+  audio and subtitles). Canvas accepts 64–4096 px per side, at most 16,777,216 pixels.
   Timeline preview PNG has a 640-pixel long-edge cap; full timeline PNG uses
   exact canvas dimensions. Both preview and full MP4 currently cap at
   **600 frames (20 s)**, not the longer editable timeline limit. Full MP4
   requires even dimensions, longest side ≤1920 px, area ≤2,073,600 px; the
   preview has a 640-pixel long-edge cap. Native drawing hand is disabled in
   Scene; do not present invented hand overlays, regional color, simultaneous
-  drawing, arbitrary audio tracks, longer video or Story as native features.
-  Discover the live version before asserting a changed limit.
+  drawing or arbitrary audio tracks as native Scene features. Scene MP4 remains
+  capped at 600 frames per export. Discover the live version before asserting
+  a changed limit.
+
+### Story timeline and delivery
+
+- Story positions are zero-based global frames at 30 fps; prefix intervals
+  `[startFrame,endFrame)` map exactly to one Scene and local frame. `cut` is
+  the default (omit transition). An optional incoming `fade-black` transition
+  has `durationFrames` on EACH side (2..300), non-overlapping: previous last N
+  fade to black, next first N fade from black. First entry must omit. Adjacent
+  fades must fit within each local timeline. No frame overlap or duration change.
+  The full native Scene raster including subtitles is faded; audio is unchanged.
+- Story native MP4 uses one sequential native Scene preparation, one official
+  encoder and one mux if any scene has audio. Local trims, mute and gains are
+  applied on the common 48 kHz stereo grid (1600 samples/frame), with silence for
+  scenes without audio and no crossfade, normalization across scenes, global
+  soundtrack, or per-scene MP4 concatenation. Single-role gain may introduce
+  one PCM quantization before global AAC encoding; visual fade alone does not
+  alter audio timing. The 9000-frame limit is an admission bound, not a measured
+  multi-minute throughput guarantee. Export is bounded/cancellable; full MP4
+  exact even dimensions <=1920 long edge and <=Full HD pixel count.
+- Use `story_timeline_preflight` with optional exact target dimensions and
+  `sceneChecks: [{sceneId,safeChecks: [...]}]`. Local Scene safety indices and
+  element IDs apply only to that scene. Subtitle layout checks are automatic and
+  cannot be waived with intentionalCrop. Read the actual nested/native and global
+  frame evidence. Strict failure blocks export (`STORY_PREFLIGHT_FAILED`); a
+  successful check is not artistic, visual legibility or capacity certification.
+  `story_timeline_frame` returns Story and Scene fingerprints and a global/local
+  evaluation; native cut preserves original Scene PNG bytes. Verify MP4
+  `X-Story-Fingerprint`, `X-Story-Preflight-Sha256`, `X-Story-Sha256`, dimensions,
+  decoded frames/FPS and optional exact audio sample count/rate.
 
 ## 5. Evidence, preflight and delivery
 
@@ -264,7 +341,12 @@ can be recognized by content). There is no native Story API.
   transient pose (not the settled target) and samples include entrance
   diagnostics. A slide deliberately begins outside the paper: strict
   containment over those frames will fail; explicitly justify the existing
-  intentionalCrop intent when that is the desired entrance. Containment and visible flag at every checked frame is
+  intentionalCrop intent when that is the desired entrance. After the final
+  complete clip, Exit/Hold bounds likewise reflect the actual exit pose, and
+  samples expose exit diagnostics and effectiveVisible. A strict contain
+  check rejects hidden or off-edge frames. Check the visible hold/first exit
+  frame separately when intentionally cropping or hiding during departure.
+  An intentionalCrop exemption never certifies that visible target. Containment and visible flag at every checked frame is
   `PASS`; otherwise strict is `FAIL` and non-strict is `REVIEW`. Intentional
   crop is `NOT_APPLICABLE`, not a passed containment check. Inspect
   `REVIEW` and reconcile a requested strict failure before export.

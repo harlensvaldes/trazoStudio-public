@@ -327,3 +327,61 @@
 .scene-banner>.scene-loading-spinner{width:24px;height:24px;flex:0 0 24px;border:3px solid var(--ui-border);border-top-color:var(--ui-accent);border-radius:50%;animation:scene-file-spin 850ms linear infinite}
 @keyframes scene-file-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.scene-banner>.scene-loading-spinner{animation:none}}
+
+/* Selected-instance visibility is independent of the drawing channel. Keep
+   the original compact timeline geometry when no configured exit is selected. */
+.scene-exit-form{margin:0 0 10px;padding:8px 0 10px;border-bottom:1px solid var(--ui-border)}
+.scene-exit-form .scene-field-grid[hidden],.scene-visibility-track[hidden],.scene-visibility-label[hidden]{display:none!important}
+.scene-exit-form .scene-field-grid{margin-top:4px}
+.scene-exit-form .scene-entrance-note{min-height:0;margin:3px 0 5px}
+.scene-timeline-grid[data-visibility=true] .scene-timeline-track{height:214px}
+.scene-timeline-grid[data-visibility=true] .scene-timeline-clips{bottom:138px}
+.scene-timeline-grid[data-visibility=true] .scene-camera-track{bottom:102px}
+.scene-timeline-grid[data-visibility=true] .scene-audio-track{bottom:66px}
+.scene-timeline-grid[data-visibility=true] .scene-music-track{bottom:30px}
+.scene-timeline-grid[data-visibility=true] .scene-timeline-label{grid-template-rows:23px 53px 36px 36px 36px 30px}
+.scene-visibility-label{grid-row:6;display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0;padding:2px 10px;border-top:1px solid var(--ui-border)}
+.scene-visibility-label small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.05}
+.scene-visibility-track{position:absolute;inset:184px 0 0;border-top:1px solid var(--ui-border);background-image:linear-gradient(to right,var(--ui-border) 1px,transparent 1px);background-size:var(--timeline-grid,60px) 100%;background-color:var(--ui-bg)}
+.scene-visibility-phase{position:absolute;top:3px;height:23px;min-width:3px;border:1px dashed var(--ui-muted);border-radius:4px;background:var(--ui-surface);color:var(--ui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:2px 4px;font-size:10px!important;cursor:pointer!important}
+.scene-visibility-phase[data-phase=exit]{border:1px solid var(--ui-accent);background:var(--ui-accent-soft);color:var(--ui-text);font-weight:650}
+.scene-visibility-phase:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
+@media(max-width:850px){.scene-visibility-label{padding-inline:5px}}
+
+/* Optional caption lane and compact editor; absent tracks preserve the original
+   lane heights exactly. Captions are painted by the shared renderer, not CSS. */
+.scene-subtitles-label[hidden],.scene-subtitles-track[hidden],.scene-subtitles-controls[hidden],.scene-subtitles-import-preview[hidden],.scene-subtitles-import-range[hidden],.scene-subtitles-cue-form[hidden]{display:none!important}
+.scene-timeline-grid[data-subtitles=true] .scene-timeline-track{height:220px}
+.scene-timeline-grid[data-subtitles=true] .scene-timeline-clips{bottom:144px}
+.scene-timeline-grid[data-subtitles=true] .scene-camera-track{bottom:108px}
+.scene-timeline-grid[data-subtitles=true] .scene-audio-track{bottom:72px}
+.scene-timeline-grid[data-subtitles=true] .scene-music-track{bottom:36px}
+.scene-timeline-grid[data-subtitles=true] .scene-timeline-label{grid-template-rows:23px 53px 36px 36px 36px 36px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-timeline-track{height:250px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-timeline-clips{bottom:174px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-camera-track{bottom:138px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-audio-track{bottom:102px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-music-track{bottom:66px}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-timeline-label{grid-template-rows:23px 53px 36px 36px 36px 36px 30px}
+.scene-timeline-grid[data-subtitles=true] .scene-visibility-label{grid-row:7}
+.scene-timeline-grid[data-subtitles=true] .scene-visibility-track{top:220px}
+.scene-subtitles-label{grid-row:6;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:2px 8px;border-top:1px solid var(--ui-border)}
+.scene-subtitles-track{position:absolute;inset:184px 0 0;border-top:1px solid var(--ui-border);background-image:linear-gradient(to right,var(--ui-border) 1px,transparent 1px);background-size:var(--timeline-grid,60px) 100%;background-color:var(--ui-bg)}
+.scene-timeline-grid[data-subtitles=true][data-visibility=true] .scene-subtitles-track{bottom:30px}
+.scene-subtitles-cue{position:absolute;top:3px;height:29px;min-width:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #7299c0;background:#dce8f4;color:#183a5b;border-radius:4px;padding:3px 6px;font-size:11px!important;text-align:left;cursor:pointer!important}
+.scene-subtitles-cue[aria-pressed=true]{outline:2px solid var(--ui-accent);outline-offset:-1px}
+:root[data-theme=dark] .scene-subtitles-cue{background:#2a445d;color:#ecf4ff;border-color:#7299c0}
+.scene-subtitles-empty{position:absolute;top:4px;left:8px;padding:3px 10px;border:1px dashed var(--ui-border);border-radius:4px;color:var(--ui-muted);background:var(--ui-bg);font-size:11px!important;cursor:pointer!important}
+.scene-subtitles-controls{padding:7px 12px;border-bottom:1px solid var(--ui-border);background:var(--ui-surface)}
+.scene-subtitles-actions,.scene-subtitles-import-range,.scene-subtitles-cue-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.scene-subtitles-actions .scene-btn,.scene-subtitles-cue-actions .scene-btn{min-height:28px;padding-block:4px}
+#scene-subtitles-status,.scene-subtitles-note,.scene-subtitles-import-range span,.scene-subtitles-controls output{font-size:11px;color:var(--ui-muted)}
+.scene-subtitles-note{margin:4px 0 0}.scene-subtitles-controls output[data-invalid=true],#scene-subtitles-status[data-invalid=true]{color:var(--ui-text);font-weight:650}
+.scene-subtitles-import-preview{display:grid;gap:6px;border:1px solid var(--ui-border);border-radius:5px;padding:8px;margin-top:8px;background:var(--ui-bg)}
+.scene-subtitles-import-range label,.scene-subtitles-cue-form label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--ui-muted);min-width:0}
+.scene-subtitles-controls input[type=number]{width:82px}.scene-subtitles-import-preview ol{display:grid;gap:2px;max-height:90px;overflow:auto;margin:0;padding:0 0 0 22px;color:var(--ui-text);font-size:11px;scrollbar-color:var(--ui-scrollbar) transparent}
+.scene-subtitles-import-preview li{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 0}
+.scene-subtitles-cue-form{display:grid;grid-template-columns:82px 82px minmax(100px,1fr) auto;gap:7px;align-items:end;margin-top:8px}
+.scene-subtitles-text-label textarea{resize:vertical;min-height:42px;width:100%;padding:5px 7px;box-sizing:border-box;font:inherit;color:var(--ui-text);background:var(--ui-bg);border-radius:5px;border:1px solid var(--ui-border)}
+.scene-subtitles-cue-form output{grid-column:1/-1}
+@media(max-width:850px){.scene-subtitles-label{padding-inline:4px;font-size:11px}.scene-subtitles-controls{padding-inline:8px}.scene-subtitles-cue-actions{grid-column:1/-1}.scene-subtitles-cue-form{grid-template-columns:82px 82px minmax(0,1fr)}}

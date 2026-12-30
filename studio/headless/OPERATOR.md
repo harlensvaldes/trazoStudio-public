@@ -31,8 +31,9 @@ The session and examples in this manual concern **Illustration** (`.trazo`).
 `/api/headless/scenes` family and the same underlying editable Illustration
 resources; see its scope below. Native Illustration export has no embedded
 audio; native Scene MP4 supports optional embedded Voice and Music tracks.
-Story orchestration is not implemented. Studio performs contract
-acknowledgement automatically.
+Story (`.story`) uses the separate stateless `/api/headless/stories` family to
+compose ordered editable timed Scenes into native video. Studio performs
+contract acknowledgement automatically.
 
 `STORAGE_LIMIT` accounts for stored artifacts plus maximum-size reservations for
 active and incoming exports. Its message reports stored, reserved, requested and
@@ -238,6 +239,48 @@ Frame and preflight samples report the actual active entrance pose. A strict
 containment check through a slide will fail during intentional off-paper
 frames; document that intent rather than silently relaxing the check.
 
+Use `setExit` with `id` and `exit:{mode,holdFrames,durationFrames}`, or null
+(stay until Scene end). Same mode identifiers as entrance; slide exits toward
+the named paper edge. Hold starts at the exclusive end of the last drawing
+clip, followed by the exit interval and hidden remainder. Use one frame for
+Instant, at least two for animated modes. Exit is whole settled art, not
+additional strokes; it may overlap other drawing or exit clips. Existing
+exit edits cannot extend or shift the Scene, camera/audio or other clips;
+if required end exceeds duration, explicitly extend or shorten settings.
+The initial timeline seed and a new duplicate may extend only to include the
+new clip and its own exit. Frame/preflight use actual exit pose and effective
+visibility. Strict contain rejects hidden/off-edge frames; explicitly justify
+intentionalCrop for departure, and check visible hold/exit start separately.
+
+### Timed subtitles
+
+Use the existing Scene apply request with the exact current fingerprint:
+operation setSubtitles, subtitles {version:1,cues:[{id,startFrame,endFrame,text}]},
+or subtitles null to remove the track. Time is 30 FPS, half-open [start,end);
+a missing track is unchanged legacy behavior. To replace the track from user
+provided local text, operation importSubtitles with sourceFormat srt or txt
+and text (UTF-8, max 128 KiB). Standard numbered SRT blocks convert both
+millisecond endpoints with ceil(ms*30/1000); no TXT range for SRT. TXT needs
+explicit startFrame and endFrame and assigns estimated evenly distributed
+contiguous time to every nonempty line. That estimate is not speech
+recognition and needs editorial synchronization with actual narration.
+Maximum 512 nonoverlapping cues, 240 code points and two nonempty lines each;
+plain text only (no HTML-like tags; comparison symbols remain literal).
+Invalid data rejects without mutation. Cue edits do not move or stretch other
+tracks. Shrinking a Scene across the last cue requires an explicit edit first.
+
+In Studio select/import/edit subtitles in the timeline and use the same
+undo/redo and Scene persistence. The SRT export is generated from integer
+frame timestamps via floor(frame*1000/30); re-import recovers the frame
+interval, not exact original SRT bytes. Native timeline frames and MP4 burn
+the same two-line, high-contrast screen-space caption after the camera;
+static composition remains untimed. Fixed installed Arial Bold is tested on
+Windows; other platforms/glyph coverage and exact browser/native pixel
+identity are not claimed. Native preflight automatically includes subtitleChecks
+for actual output dimensions; overflow makes ready false and blocks export.
+Shorten or split overflowing cues; intentionalCrop cannot override subtitles.
+Verify final captions on decoded frames, especially accents and readability.
+
 Use authorized local binary audio import (WAV, MP3, FLAC, Ogg or M4A,
 32 MiB input, up to 180 seconds decoded per source); the result is canonical
 stereo PCM s16le at 48 kHz, with sample count and SHA-256. Audio v2 has one
@@ -251,7 +294,7 @@ The editable Scene timeline supports up to 18,000 frames, but both preview
 and full Scene MP4 currently support **600 frames at 30 fps (20 s)**.
 Full MP4 requires even dimensions, longest side ≤1920 px, area ≤2,073,600 px;
 preview is capped at a 640-pixel long edge. Combined serialized .scene
-is limited to 64 MiB, including embedded audio. Before exporting, use the
+is limited to 64 MiB, including embedded audio and subtitles. Before exporting, use the
 same snapshot and profile with read-only
 `POST /api/headless/scenes/timeline/preflight`; supply paired target dimensions
 when the destination requires an exact size, and optional safe-frame checks
@@ -278,6 +321,49 @@ when present. Static
 See [ENGINE-CONTRACT.md](ENGINE-CONTRACT.md) for production discipline and
 all current limits; live capabilities and schema remain authoritative.
 
+## Story composition (native, stateless)
+
+Create through `story_create` and retain the returned Story/inspection. Import
+complete timed editable Scenes with `story_apply` operation `addScene` and
+an explicit unique Story ID. Save the canonical JSON as `.story`; download or
+extract embedded `scene` JSON to edit in native Scene, then replace via
+`replaceScene`. No file paths or MP4 substitutes. Other operations: `rename`,
+`setCanvas` on an empty Story, `removeScene`, `reorderScenes` exact permutation,
+`setTransition` (null removes fade). Every edit has current expected Story
+fingerprint; retain snapshots for undo. Changes do not mutate Scene documents.
+
+All timed Scenes must have identical canvas dimensions/30 fps, <=600 frames
+per scene; max 24 scenes, <=9000 total frames, <=64 MiB exact serialized Story
+UTF-8 bytes. Empty Story is legal for editing. Native video additionally rejects
+empty, invalid/unsupported formats, and full dimensions above Full HD or odd.
+The 9000-frame maximum is a bound, not a proven 5-minute export throughput.
+Read the live schema/capabilities and handle resource/timeout failures.
+
+By default boundaries are cuts. To fade through black on entry use
+`setTransition` `{id,transition:{mode:"fade-black",durationFrames:10}}` for an
+entry after the first. N frames per side, 2..300. Previous last N fade toward
+black and current first N fade from black, exact black at both boundary frames,
+without retiming or overlap. Invalid first/adjacent transitions reject editing.
+Visual fade applies to the complete native Scene raster including subtitles.
+Audio stays Scene local, hard-cut; trim/mute/gain/headroom plans retained.
+No global soundtrack, audio crossfade, overlapping dissolve or duplicate editor.
+Native audio writes exact per-scene 48 kHz PCM segments and silence when needed,
+then one AAC mux, not MP4 concatenation.
+
+Use `story_timeline_frame` with a global `frameIndex`, actual target profile.
+Inspect global and local scene timing, fingerprint, PNG SHA and geometry. Use
+`story_timeline_preflight` with `sceneChecks:[{sceneId,safeChecks:[...]}]` and
+optional exact target dimensions. Safe-check indices are local within that
+Scene. Automatic subtitle layout preflight is inherited. Review strict checks
+and crop intent; the fade does not alter geometric transforms. Export re-runs
+native preflight, rejects strict/format/subtitle failure and returns one native
+MP4. Inspect the response `X-Story-Fingerprint`, `X-Story-Sha256`,
+`X-Story-Preflight-Sha256`, `X-Story-Frames`, `X-Story-Fps`, `X-Story-Width`,
+`X-Story-Height` and optional `X-Story-Audio-Samples`/`X-Story-Audio-Sample-Rate`
+(1600 samples per frame, 48000 samples/s), and decode the media fully. No durable
+server artifact or restart guarantee. This is native scene composition, not
+artistic or audiovisual-quality certification.
+
 ## Boundaries
 
 HTTP discovery does not imply universal Studio raster/UX equivalence or
@@ -286,8 +372,7 @@ operations and forward their exact HTTP schemas, separate Illustration job
 start/poll/download, preserve Scene snapshot identities, and carry binary
 evidence as resources with provenance. It must not reimplement engines,
 share session handles across clients or claim durable execution. No MCP,
-image generation, Story orchestration or unattended artistic acceptance
-is implemented here.
+image generation or unattended artistic acceptance is implemented here.
 
 ## Observed HTTP exchanges
 

@@ -36,6 +36,7 @@ from studio.professional_video import router as professional_video_router
 from studio.headless.api import router as headless_router
 from studio.headless.discovery_api import router as discovery_router
 from studio.headless.scene_api import router as scene_router
+from studio.headless.story_api import router as story_router
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).parent / "static"
@@ -54,6 +55,7 @@ app.include_router(professional_video_router)
 app.include_router(headless_router)
 app.include_router(discovery_router)
 app.include_router(scene_router)
+app.include_router(story_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 app.mount("/herramientas/trazos-deterministas", StaticFiles(directory=ROOT / "studio" / "herramientas" / "trazos-deterministas"), name="trazos-deterministas")
 
@@ -421,6 +423,11 @@ async def export_edited(file: UploadFile = File(...), color_svg: UploadFile = Fi
 @app.get("/scene")
 def scene_view():
     return HTMLResponse((STATIC / "scene.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
+@app.get("/story")
+def story_view():
+    return HTMLResponse((STATIC / "story.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-cache"})
+
 
 @app.get("/")
 def index():

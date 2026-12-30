@@ -1,5 +1,5 @@
 /* Scene B1/B2: integer-frame semantic timing, independent of visual layer order. */
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.SceneTimeline=api;})(globalThis,()=>{
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./scene-exit.js'):root.SceneExit);if(typeof module==='object'&&module.exports)module.exports=api;else root.SceneTimeline=api;})(globalThis,Exit=>{
   'use strict';
   const FPS=30,MIN_CLIP=30,DEFAULT_CLIP=90,DEFAULT_GAP=15,DEFAULT_HOLD=60,MAX_FRAMES=18000,MAX_PARTS=256;
   const fail=message=>{throw Object.assign(new Error(message),{code:'INVALID_INPUT'});};
@@ -66,6 +66,7 @@
       if(sorted&&c!==clips[i])fail('Clips must be stored in chronological order.');
       end=c.startFrame+c.durationFrames;
     }
+    for(const e of elements)if(Object.hasOwn(e,'exit')){const s=Exit.schedule(e,t);if(!s||s.exitEnd>t.durationFrames)fail('Exit for '+e.name+' requires Scene duration of at least '+(s?.exitEnd??0)+' frames. Extend the Scene or shorten Hold/Exit.');}
     return ordered;
   }
   function validate(t,elements,assets=[]){shape(t,elements,assets);return t;}
@@ -75,7 +76,7 @@
   }
   function seed(elements){
     const clips=elements.map((e,i)=>({elementId:e.id,startFrame:i*(DEFAULT_CLIP+DEFAULT_GAP),durationFrames:DEFAULT_CLIP}));
-    const durationFrames=clips.length?clips.at(-1).startFrame+DEFAULT_CLIP+DEFAULT_HOLD:DEFAULT_HOLD;
+    const durationFrames=Math.max(clips.length?clips.at(-1).startFrame+DEFAULT_CLIP+DEFAULT_HOLD:DEFAULT_HOLD,...clips.map((c,i)=>Exit.requiredEnd(elements[i],c.startFrame+c.durationFrames)));
     return validate({version:1,fps:FPS,durationFrames,clips},elements);
   }
   function upgrade(t,elements,assets){
@@ -249,7 +250,7 @@
         Object.assign(clip,{clipId:'c'+serial++,label:'Full drawing',strokeIds:inventory({elements,assets},e.id).strokeIds});used.add(clip.clipId);
       }
       clips.push(clip);
-      durationFrames=Math.max(durationFrames,startFrame+DEFAULT_CLIP+DEFAULT_HOLD);
+      durationFrames=Math.max(durationFrames,startFrame+DEFAULT_CLIP+DEFAULT_HOLD,Exit.requiredEnd(e,startFrame+DEFAULT_CLIP));
     }
     if(clips.length===t.clips.length&&clips.every((c,i)=>c===t.clips[i])&&durationFrames===t.durationFrames)return t;
     return validate({...t,durationFrames,clips},elements,assets);
@@ -258,6 +259,7 @@
     if(!Object.hasOwn(scene,'timeline'))fail('Create a timeline before playing the scene.');
     const t=validate(scene.timeline,scene.elements,scene.assets),byId=new Map(scene.elements.map(e=>[e.id,[]]));
     for(const c of t.clips)byId.get(c.elementId).push(c);
+    const exits=scene.elements.filter(e=>Object.hasOwn(e,'exit')).map(e=>Exit.schedule(e,t));
     function evaluate(frameIndex){
       if(!Number.isSafeInteger(frameIndex)||frameIndex<0||frameIndex>=t.durationFrames)fail('Scene frame is outside the timeline.');
       let activeElementId=null,activeClipId=null;
@@ -276,8 +278,9 @@
         return {elementId:e.id,state,completedClipIds:finished.map(c=>c.clipId),activeClipId:active?.clipId??null,
           localFrame:active?frameIndex-active.startFrame:null,clipDurationFrames:active?.durationFrames??null};
       });
-      return t.version===1?{frameIndex,fps:FPS,durationFrames:t.durationFrames,activeElementId,items}:
-        {frameIndex,fps:FPS,durationFrames:t.durationFrames,activeElementId,activeClipId,items};
+      const exitItems=exits.length?{exitItems:exits.map(s=>({...s,phase:Exit.phase(s,frameIndex)}))}:{};
+      return t.version===1?{frameIndex,fps:FPS,durationFrames:t.durationFrames,activeElementId,items,...exitItems}:
+        {frameIndex,fps:FPS,durationFrames:t.durationFrames,activeElementId,activeClipId,items,...exitItems};
     }
     return Object.freeze({evaluate});
   }

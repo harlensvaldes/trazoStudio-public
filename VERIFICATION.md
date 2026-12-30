@@ -23,14 +23,25 @@ The public source now includes seven alternative entrances (four directional sli
 - Optional isolated Edge smoke exercised all eight choices, local native preview, no frame/video HTTP rendering during preview, timeline guards, undo/redo and exact save/reopen, with zero page or console errors. The test uses a newly generated public cactus, not a private illustration.
 - Updated organizer installation verification passed all 85 pinned files. No third-party artwork or production media was added.
 
+## Exit, subtitles and Story update
+
+The public source now includes native Hold/Exit, timed SRT/TXT subtitles and an initial editable Story workspace. The public test used the original public cactus generated anew by the installed runtime, no private projects or evidence.
+
+- Locked Headless dependencies installed with `npm ci --offline` (12 packages). 111/111 Node tests passed with the generated public fixture, including all new Exit, subtitle, Story timing, native render, preparation-bound and preflight tests. Public installation verifier passed 85 pinned files.
+- 17/17 Python contract, Story audio sample-grid/mux and native export orchestration tests passed. The separate required-contract public HTTP smoke performed the native handshake, verified Illustration preview/extraction/reopening/GIF/MP4, all seven entrances, Hold/Exit, SRT and estimated TXT import, strict hidden/overflow rejection and successful native captioned Scene export. Three complete editable Scenes were then exported as a 120-frame native Story MP4 (4 s), with 192,000 global audio samples per channel, transition endpoint equality, manifest hashes and full FFmpeg decode.
+- Real isolated Edge smoke passed for Entrance, Hold/Exit, SRT/TXT captions, and a three-Scene Story: editable import/reorder/replace/export selected Scene, exact save/reopen, Undo/Redo, preflight guard, deterministic cross-boundary seek, native/browser frame comparison (maximum mean absolute channel error 0.660/255 on the tested frames), and no browser page/console errors or preview frame HTTP requests. Two actual WebAudio starts used the original synthetic pulse clips in separate scenes; the middle scene was silent. Preview can buffer at boundaries, and seamless real-time AV playback is not claimed. The actual UI exported a 135-frame (4.5 s), 320x180, 30 fps H.264 MP4 with AAC stereo 48 kHz, and exact SHA and 216,000 audio samples per channel in the response. Full FFmpeg decode completed.
+- These are bounded technical tests, not demonstration or artistic-quality certification. Story permits a maximum of 9000 total frames (300 s) and 24 editable Scenes, each limited to 600 frames, but this public run did not export a five-minute production. No global soundtrack, audio crossfade, overlapping Scene dissolve or clean-OS/macOS installation is claimed.
+
 Repeat from the repository root:
 
     npm ci --prefix studio/headless
     python agents/organizador-trazos/verify_install.py --target . --module studio/herramientas/trazos-deterministas --organization-root .
-    python -m pytest -q tests/test_headless_contract_gate.py
+    python -m pytest -q tests/test_headless_contract_gate.py tests/test_story_audio_core.py tests/test_story_video_runtime.py
     python tests/public_smoke.py
     node --test tests/*.test.cjs tests/test_scene_audio_preview.cjs
 
 The HTTP smoke starts a temporary service on a free loopback port and requires FFmpeg/ffprobe on PATH. The contract test uses pytest and HTTPX when necessary. Use a disposable checkout. No external publication, private project modification or third-party account is performed by these tests.
 
 The public HTTP smoke generates the cactus project locally under ignored `.work/`, then executes the native Entrance tests. To include Edge, install Playwright and a compatible browser; set `TRAZO_PUBLIC_ENTRANCE_UI=1` and optionally `TRAZO_BROWSER_EXECUTABLE` before running the HTTP smoke. The standalone browser test requires an explicit `TRAZO_SCENE_TEST_URL` for an isolated service.
+
+To run the additional real browser tests, also set `TRAZO_PUBLIC_STORY_UI=1` before the public HTTP smoke. It creates and uses only locally generated public `.trazo`, `.scene` and `.story` test data under ignored `.work/`; no project fixture or production media is distributed.

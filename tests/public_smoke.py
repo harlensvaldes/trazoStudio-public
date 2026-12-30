@@ -41,6 +41,7 @@ with live() as c:
     return r if raw else r.json()
  assert call('GET','/',raw=True).status_code==200
  assert call('GET','/scene',raw=True).status_code==200
+ assert call('GET','/story',raw=True).status_code==200
  assert c.request('POST','/api/headless/sessions',{}).status_code in (428,403)
  offer=call('GET','/api/headless/discovery/contract'); manifest=offer['manifest']; assert offer['contract_digest']==hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
  ack=call('POST','/api/headless/discovery/contract/ack',{'challenge':offer['challenge'],'contract_digest':offer['contract_digest']});c.receipt=ack['receipt']
@@ -141,10 +142,49 @@ with live() as c:
     pre=call('POST',prefix+'/timeline/preflight',intent);assert pre['ready'] and pre['checks'][0]['verdict']=='NOT_APPLICABLE'
     actual=call('POST',prefix+'/timeline/video',intent,raw=True);assert actual.headers.get('X-Scene-Frames')=='40' and actual.headers.get('X-Scene-Sha256')==hashlib.sha256(actual.content).hexdigest()
     subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=actual.content,capture_output=True,check=True)
+    # Exit/Hold lifecycle with immutable drawing/camera/audio; explicit departure intent.
+    current=legacy;current=edit({'op':'setExit','id':'cactus','exit':{'mode':'fade','holdFrames':2,'durationFrames':8}});exiting=current['scene']
+    stripped=json.loads(json.dumps(exiting));stripped['elements'][0].pop('exit');assert stripped==previous
+    samples=[call('POST',prefix+'/timeline/frame',{'scene':exiting,'frameIndex':n,'profile':'full'}) for n in (31,32,35,39)]
+    phases=[v['evaluation']['exits'][0] for v in samples];assert phases[0]['phase']=='hold' and phases[1]['phase']=='exiting' and phases[3]['opacity']==0 and 0<phases[2]['opacity']<1
+    assert all(hashlib.sha256(base64.b64decode(v['data'])).hexdigest()==v['sha256'] for v in samples)
+    assert call('POST',prefix+'/timeline/frame',{'scene':exiting,'frameIndex':35,'profile':'full'})['sha256']==samples[2]['sha256']
+    reject={**body,'scene':exiting};assert c.request('POST',prefix+'/timeline/video',reject).status_code==422
+    # SRT frame-exact import and TXT estimated explicit range, native screen-space checks.
+    srt='1\n00:00:00,000 --> 00:00:00,500\nPublic cactus.\n\n2\n00:00:01,066 --> 00:00:01,333\nFinal caption.\n'
+    current=edit({'op':'importSubtitles','sourceFormat':'srt','text':srt});captioned=current['scene'];track=captioned['subtitles'];assert [(v['startFrame'],v['endFrame']) for v in track['cues']]==[(0,15),(32,40)]
+    frame=call('POST',prefix+'/timeline/frame',{'scene':captioned,'frameIndex':39,'profile':'full'});assert frame['evaluation']['subtitle']['text']=='Final caption.' and frame['sha256']!=samples[3]['sha256']
+    current=edit({'op':'importSubtitles','sourceFormat':'txt','text':'Estimated line one\nEstimated line two','startFrame':0,'endFrame':40});assert [(v['startFrame'],v['endFrame']) for v in current['scene']['subtitles']['cues']]==[(0,20),(20,40)]
+    current=edit({'op':'setSubtitles','subtitles':track});assert current['scene']==captioned
+    accepted={**reject,'scene':captioned,'safeChecks':[{'elementId':'cactus','allFrames':True,'marginPercent':5.0,'strict':True,'intent':'intentionalCrop','reason':'Intentional exit; native caption remains visible'}]}
+    pre=call('POST',prefix+'/timeline/preflight',accepted);assert pre['ready'] and all(q['valid'] for q in pre['subtitleChecks'])
+    current=edit({'op':'setSubtitles','subtitles':{'version':1,'cues':[{'id':'overflow','startFrame':0,'endFrame':20,'text':'W'*240}]}})
+    bad={**accepted,'scene':current['scene']};assert not call('POST',prefix+'/timeline/preflight',bad)['ready'] and c.request('POST',prefix+'/timeline/video',bad).status_code==422
+    capvideo=call('POST',prefix+'/timeline/video',accepted,raw=True);assert capvideo.headers.get('X-Scene-Frames')=='40' and capvideo.headers.get('X-Scene-Sha256')==hashlib.sha256(capvideo.content).hexdigest();subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=capvideo.content,capture_output=True,check=True)
+    # Native Story composition of three complete editable public Scenes (120f total).
+    current=legacy
+    for role in ('voice','music'):current=edit({'op':'setAudioTrack','role':role,'track':None})
+    silent=current['scene'];assert 'audio' not in silent
+    story_prefix='/api/headless/stories';st=call('POST',story_prefix+'/create',{'title':'Public Story smoke','width':320,'height':240})
+    def story_edit(op):return call('POST',story_prefix+'/apply',{'story':st['story'],'expected':st['inspection']['fingerprint'],'operation':op})
+    for key,source_scene in [('a',previous),('b',captioned),('c',silent)]:st=story_edit({'op':'addScene','id':key,'scene':source_scene})
+    st=story_edit({'op':'setTransition','id':'b','transition':{'mode':'fade-black','durationFrames':5}});story=st['story'];story_fp=st['inspection']['fingerprint'];assert [e['scene'] for e in story['scenes']]==[previous,captioned,silent]
+    assert st['inspection']['durationFrames']==120 and call('POST',story_prefix+'/inspect',{'story':story})['fingerprint']==story_fp
+    invalid=c.request('POST',story_prefix+'/apply',{'story':story,'expected':story_fp,'operation':{'op':'reorderScenes','ids':['b','a','c']}});assert invalid.status_code==422
+    values=[call('POST',story_prefix+'/timeline/frame',{'story':story,'profile':'full','frameIndex':n}) for n in (35,37,39,40,44,79,80,119,37)]
+    assert all(hashlib.sha256(base64.b64decode(v['data'])).hexdigest()==v['sha256'] and v['fingerprint']==story_fp for v in values)
+    assert values[2]['sha256']==values[3]['sha256'] and values[2]['evaluation']['fadeAlpha']==values[3]['evaluation']['fadeAlpha']==1 and values[1]['sha256']==values[-1]['sha256']
+    opts={'story':story,'profile':'full','targetWidth':320,'targetHeight':240};pre=call('POST',story_prefix+'/timeline/preflight',opts);assert pre['ready'] and pre['frameCount']==120 and all(q['valid'] for q in pre['scenes'][1]['preflight']['subtitleChecks'])
+    storyvideo=call('POST',story_prefix+'/timeline/video',opts,raw=True);assert storyvideo.headers.get('X-Story-Frames')=='120' and storyvideo.headers.get('X-Story-Audio-Samples')==str(120*1600) and storyvideo.headers.get('X-Story-Audio-Sample-Rate')=='48000' and storyvideo.headers.get('X-Story-Fingerprint')==story_fp and storyvideo.headers.get('X-Story-Sha256')==hashlib.sha256(storyvideo.content).hexdigest()
+    subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=storyvideo.content,capture_output=True,check=True)
+    print('PUBLIC EXIT + SRT/TXT + NATIVE STORY 120-FRAME MP4 PASS')
     generated_path=root/'.work/public-cactus-generated.trazo';generated_path.parent.mkdir(exist_ok=True);generated_path.write_text(payload,encoding='utf-8')
-    subprocess.run(['node','--test','tests/scene_entrance.test.cjs'],env={**os.environ,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
+    subprocess.run(['node','--test','tests/scene_entrance.test.cjs','tests/scene_exit.test.cjs','tests/scene_subtitles_render.test.cjs','tests/story_runtime.test.cjs'],env={**os.environ,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
     if os.environ.get('TRAZO_PUBLIC_ENTRANCE_UI')=='1':
         subprocess.run([executable,'tests/smoke_scene_entrance.py'],env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
+    if os.environ.get('TRAZO_PUBLIC_STORY_UI')=='1':
+        ui_env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_STORY_TEST_URL':c.base,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)}
+        for test in ('tests/smoke_scene_exit.py','tests/smoke_scene_subtitles.py','tests/smoke_story_ui.py'):subprocess.run([executable,test],env=ui_env,check=True)
     print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)

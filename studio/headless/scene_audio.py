@@ -161,10 +161,8 @@ def _write_single_pcm(job, audio, plan, pcm_path):
     return total,plan['gainPermille']
 
 
-def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
-    """Use the shared JS sample plan; keep H264 untouched and verify the resulting MP4."""
-    pcm_path = Path(job['dir']) / 'scene-audio.pcm'
-    target = Path(job['dir']) / 'scene-av.mp4'
+def _write_scene_pcm(job: dict, audio: dict, plan: dict, pcm_path: Path):
+    """Reuse the exact Scene-local PCM writer and gain contract."""
     if audio.get('version')==2:
         if len(audio['tracks'])==1:
             role,clip=next(iter(audio['tracks'].items()))
@@ -173,8 +171,21 @@ def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
             total,gain=write_mixed_pcm(job,audio,plan,pcm_path)
     else:
         total,gain=_write_single_pcm(job,audio,plan,pcm_path)
+    return total,gain
+
+
+def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
+    """Use the shared JS sample plan; keep H264 untouched and verify the resulting MP4."""
+    pcm_path = Path(job['dir']) / 'scene-audio.pcm'
+    total,gain=_write_scene_pcm(job,audio,plan,pcm_path)
+    return _mux_pcm(job,pcm_path,total,gain)
+
+
+def _mux_pcm(job: dict, pcm_path: Path, total: int, gain: int, *, timeout=TIMEOUT, context='Scene') -> dict:
+    """One official AAC mux with exact H264, sample-grid and duration verification."""
+    target = Path(job['dir']) / 'scene-av.mp4'
     if pcm_path.stat().st_size != total*4:
-        raise _error(500, 'INVALID_RESULT', 'Audio sample grid does not match Scene duration.')
+        raise _error(500, 'INVALID_RESULT', f'Audio sample grid does not match {context} duration.')
     args = [binary('ffmpeg'), '-hide_banner','-loglevel','error','-i', job['output'],
             '-f','s16le','-ar',str(SAMPLE_RATE),'-ac',str(CHANNELS),'-i',str(pcm_path),
             '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','192k',
@@ -183,7 +194,7 @@ def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
     job['verify_proc'] = proc
     try:
         if job['cancel'].is_set(): proc.kill()
-        deadline=monotonic()+TIMEOUT
+        deadline=monotonic()+timeout
         while True:
             if job['cancel'].is_set() or monotonic()>=deadline:
                 proc.kill();proc.wait();raise _error(503,'JOB_TIMEOUT','Audio mux cancelled or timed out.')
@@ -200,7 +211,7 @@ def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
             'stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,nb_read_frames,sample_rate,channels,time_base,duration_ts,start_pts:format=duration','-of','json',str(target)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         job['probe_proc']=proc
         try:
-            deadline=monotonic()+TIMEOUT
+            deadline=monotonic()+timeout
             while True:
                 if job['cancel'].is_set() or monotonic()>=deadline:
                     proc.kill();proc.communicate();raise _error(503,'JOB_TIMEOUT','Audio verification cancelled or timed out.')
@@ -222,6 +233,6 @@ def mux_audio(job: dict, audio: dict, plan: dict) -> dict:
               or abs(float(probe['format']['duration'])-job['frames']/30)>0.001):
             raise ValueError('Audio/video timing mismatch')
     except (KeyError,ValueError,TypeError,IndexError,ZeroDivisionError) as exc:
-        raise _error(500,'INVALID_RESULT','The muxed MP4 did not verify at exact Scene duration.') from exc
+        raise _error(500,'INVALID_RESULT',f'The muxed MP4 did not verify at exact {context} duration.') from exc
     target.replace(job['output'])
     return {'samples':total,'sampleRate':SAMPLE_RATE,'channels':CHANNELS,'codec':'aac'}

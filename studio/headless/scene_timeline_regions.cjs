@@ -7,9 +7,11 @@ const Camera=require('../static/scene-camera.js');
 const Audio=require('../static/scene-audio.js');
 const Composition=require('../static/scene-composition.js');
 const Entrance=require('../static/scene-entrance.js');
+const Exit=require('../static/scene-exit.js');
+const Subtitles=require('../static/scene-subtitles.js');
 const Visual=require('./visual_runtime.cjs');
 const NativeScene=require('./scene_runtime.cjs');
-const {createCanvas,Image}=require('@napi-rs/canvas');
+const {createCanvas,Image,GlobalFonts}=require('@napi-rs/canvas');
 const {createHash}=require('node:crypto');
 const Core=require('../static/scene-visual-core.js');
 const {FPS,projectSubset}=Core;
@@ -20,6 +22,7 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
   const evaluator=Timeline.compile(scene),count=scene.timeline.durationFrames,fingerprint=Scene.fingerprint(scene),
     assets=new Map(scene.assets.map(a=>[a.id,a])),elements=new Map(scene.elements.map(e=>[e.id,e])),
     clips=new Map(scene.timeline.clips.map(c=>[c.clipId,c])),last=new Map(scene.timeline.clips.map(c=>[c.elementId,c.clipId]));
+  if(scene.subtitles&&!GlobalFonts.has('Arial'))throw Object.assign(Error('Arial font is required for native subtitles.'),{code:'INVALID_INPUT'});
   const canvas=createCanvas(width,height),ctx=canvas.getContext('2d'),settled=new Map(),partial=new Map();
   let active=null,disposed=false,gapRaster=null;
   function release(){if(active){const p=active.prepared;active=null;p.dispose();}}
@@ -47,19 +50,20 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
     if(disposed)fail('The Scene preparation has been closed.');
     const started=performance.now(),timed=evaluator.evaluate(frameIndex),camera=scene.camera?Camera.evaluate(scene.camera,frameIndex):null,visibleClip=elements.get(timed.activeElementId)?.visible?timed.activeClipId:null;
     if(active&&active.clipId!==visibleClip)release();
-    const resolved=timed.items.filter(i=>elements.get(i.elementId)?.visible&&i.state!=='pending').map(item=>{
+    const exit=Exit.resolve(timed,elements,assets,scene.canvas,frameIndex),subtitle=scene.subtitles?Subtitles.evaluate(scene.subtitles,frameIndex):null;
+    const resolved=timed.items.filter(i=>elements.get(i.elementId)?.visible&&i.state!=='pending'&&!exit.hiddenIds.has(i.elementId)).map(item=>{
       const e=elements.get(item.elementId),isActive=item.state==='active',atEnd=isActive&&item.localFrame===item.clipDurationFrames-1,
         final=isActive&&last.get(e.id)===item.activeClipId,done=item.state==='complete'||atEnd&&final,
         cueIds=atEnd&&!final?[...item.completedClipIds,item.activeClipId]:item.completedClipIds;
       return {e,item,isActive,atEnd,done,cueIds};
     });
     let native=null,entrance=null,raster=null;
-    const gapKey=visibleClip===null?JSON.stringify([...(camera?[camera]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
+    const gapKey=visibleClip===null&&!exit.animating?JSON.stringify([...(camera?[camera]:[]),...(scene.subtitles?[{subtitle:subtitle?.id??null}]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
     if(gapKey!==null&&gapRaster?.key===gapKey)raster=gapRaster;
     if(!raster){
       // Warm missing static states before preparing the active native renderer;
       // retain only one compressed cumulative raster per instance.
-      const ready=new Map(),instanceTransforms=new Map();
+      const ready=new Map(),instanceTransforms=new Map(exit.transforms);
       for(const r of resolved){
         if(r.done||r.isActive&&Entrance.mode(r.e)!=='draw'){if(!settled.has(r.e.assetId))release();ready.set(r.e.id,nativeSettled(r.e));}
         else if((!r.isActive||r.atEnd)&&r.cueIds.length){
@@ -84,11 +88,12 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
       const instanceImages={get(id){if(activeImage?.id===id)return decode(activeImage.data);const data=ready.get(id);return data?decode(data):undefined;}};
       Composition.draw(ctx,scene,new Map(),{instanceImages,camera,...(instanceTransforms.size?{instanceTransforms}:{})});
       ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();
+      if(subtitle)Subtitles.render(ctx,scene.subtitles,frameIndex);
       const png=canvas.toBuffer('image/png');raster={key:gapKey,data:png.toString('base64'),sha256:createHash('sha256').update(png).digest('hex')};
       if(gapKey!==null)gapRaster=raster;
     }
     const memory=process.memoryUsage();return {data:raster.data,sha256:raster.sha256,width,height,fingerprint,profile,backend:'@napi-rs/canvas',
-      evaluation:{...timed,native,...(entrance?{entrance}:{}),...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,frameIndex)}:{})},renderMs:performance.now()-started,memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
+      evaluation:{...timed,native,...(entrance?{entrance}:{}),...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,frameIndex)}:{})},renderMs:performance.now()-started,memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
   }
   function dispose(){if(disposed)return;disposed=true;release();settled.clear();partial.clear();gapRaster=null;canvas.width=canvas.height=1;}
   return {frame,dispose,width,height,count,fps:FPS,fingerprint,profile};

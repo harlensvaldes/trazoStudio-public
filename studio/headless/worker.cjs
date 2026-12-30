@@ -6,12 +6,14 @@ const {createHash}=require('node:crypto');
 const {appendFileSync}=require('node:fs');
 const preparations=new Map();
 const scenePreparations=new Map();
+const storyPreparations=new Map();
+const preparationCount=()=>preparations.size+scenePreparations.size+storyPreparations.size;
 let requests=0,input='',chain=Promise.resolve();
 const MAX_LINE=300*1024*1024;
 function prepare(request){
-  if(preparations.size+scenePreparations.size>=2)throw Object.assign(Error('Límite de preparaciones del trabajador.'),{code:'PREPARATION_LIMIT'});
+  if(preparationCount()>=2)throw Object.assign(Error('Límite de preparaciones del trabajador.'),{code:'PREPARATION_LIMIT'});
   const {state,expected,view={},preparation_id:id}=request;
-  if(!id||preparations.has(id))throw Object.assign(Error('Identificador de preparación repetido.'),{code:'REQUEST_CONFLICT'});
+  if(!id||preparations.has(id)||storyPreparations.has(id))throw Object.assign(Error('Identificador de preparación repetido.'),{code:'REQUEST_CONFLICT'});
   const summary=Runtime.execute({action:'inspect',state,offset:0,limit:1}).result;
   if(!expected||expected.document_id!==summary.document_id||expected.revision!==summary.revision||
     expected.fingerprint!==summary.fingerprint)
@@ -29,8 +31,8 @@ function run(request){
   if(request.action==='scene_timeline_frame')return {result:require('./scene_timeline_runtime.cjs').frame(request.scene,{frameIndex:request.frameIndex,profile:request.profile})};
   if(request.action==='scene_timeline_prepare'){
     const id=request.preparation_id;
-    if(preparations.size+scenePreparations.size>=2)throw Object.assign(Error('Límite de preparaciones del trabajador.'),{code:'PREPARATION_LIMIT'});
-    if(!id||scenePreparations.has(id)||preparations.has(id))throw Object.assign(Error('Identificador de preparación repetido.'),{code:'REQUEST_CONFLICT'});
+    if(preparationCount()>=2)throw Object.assign(Error('Límite de preparaciones del trabajador.'),{code:'PREPARATION_LIMIT'});
+    if(!id||scenePreparations.has(id)||preparations.has(id)||storyPreparations.has(id))throw Object.assign(Error('Identificador de preparación repetido.'),{code:'REQUEST_CONFLICT'});
     const entry=require('./scene_timeline_runtime.cjs').prepare(request.scene,{profile:request.profile});
     scenePreparations.set(id,entry);
     return {result:{preparation_id:id,width:entry.width,height:entry.height,count:entry.count,fps:entry.fps,fingerprint:entry.fingerprint,...(request.scene.audio?{audioPlan:request.scene.audio.version===1?require('../static/scene-audio.js').sampleRange(request.scene.audio,entry.count):require('../static/scene-audio.js').mixPlan(request.scene.audio,entry.count)}:{})}};
@@ -46,7 +48,26 @@ function run(request){
     return {result:{released:Boolean(entry)}};
   }
   if(typeof request.action==='string' && request.action.startsWith('scene_'))return require('./scene_runtime.cjs').execute(request);
-  if(request.action==='worker_stats')return {result:{pid:process.pid,requests,preparations:preparations.size+scenePreparations.size,
+  if(request.action==='story_timeline_prepare'){
+    const id=request.preparation_id;
+    if(preparationCount()>=2)throw Object.assign(Error('Worker preparation limit.'),{code:'PREPARATION_LIMIT'});
+    if(!id||storyPreparations.has(id)||scenePreparations.has(id)||preparations.has(id))throw Object.assign(Error('Duplicate preparation identifier.'),{code:'REQUEST_CONFLICT'});
+    const entry=require('./story_runtime.cjs').prepare(request.story,{profile:request.profile});
+    storyPreparations.set(id,entry);
+    return {result:{preparation_id:id,width:entry.width,height:entry.height,count:entry.count,fps:entry.fps,fingerprint:entry.fingerprint,segments:entry.segments,audioPlans:entry.audioPlans}};
+  }
+  if(request.action==='story_timeline_prepared_frame'){
+    const entry=storyPreparations.get(request.preparation_id);
+    if(!entry)throw Object.assign(Error('Story preparation not available.'),{code:'PREPARATION_NOT_FOUND'});
+    return {result:entry.frame(request.frameIndex)};
+  }
+  if(request.action==='story_timeline_release'){
+    const entry=storyPreparations.get(request.preparation_id);
+    if(entry){try{entry.dispose();}finally{storyPreparations.delete(request.preparation_id);}}
+    return {result:{released:Boolean(entry)}};
+  }
+  if(typeof request.action==='string' && request.action.startsWith('story_'))return require('./story_runtime.cjs').execute(request);
+  if(request.action==='worker_stats')return {result:{pid:process.pid,requests,preparations:preparationCount(),
     rss_bytes:process.memoryUsage().rss}};
   if(request.action==='prepare_visual')return {result:prepare(request)};
   if(request.action==='release_preparation'){
@@ -78,7 +99,7 @@ function enqueue(line){if(!line)return;
       response={ok:true,...await run(request)};}
     catch(error){response=error.code==='RESOURCE_PROTOCOL_INVALID'?{transport_error:{code:'WORKER_LOST',message:error.message}}:{ok:false,error:{code:error.code||'INVALID_PROJECT',message:error.message||'Operación no válida.'}};}
     if(diagnostics)response.worker_diagnostics={pid:process.pid,before,afterParse,afterRun:process.memoryUsage(),
-      preparations:preparations.size+scenePreparations.size,runMs:performance.now()-started};
+      preparations:preparationCount(),runMs:performance.now()-started};
     response.worker_rss_bytes=process.memoryUsage().rss;
     let serialized,transport;
     try{

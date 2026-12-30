@@ -2,9 +2,9 @@
 (function(root,factory){
   const node=typeof module==='object'&&module.exports;
   const api=factory(node?require('./project-format.js'):root.TrazoProjectFormat,
-    node?require('../herramientas/trazos-deterministas/src/canonical.js'):root.TrazosDeterministas.canonical,node?require('./scene-timeline.js'):root.SceneTimeline,node?require('./scene-camera.js'):root.SceneCamera,node?require('./scene-audio.js'):root.SceneAudio,node?require('./scene-entrance.js'):root.SceneEntrance);
+    node?require('../herramientas/trazos-deterministas/src/canonical.js'):root.TrazosDeterministas.canonical,node?require('./scene-timeline.js'):root.SceneTimeline,node?require('./scene-camera.js'):root.SceneCamera,node?require('./scene-audio.js'):root.SceneAudio,node?require('./scene-entrance.js'):root.SceneEntrance,node?require('./scene-exit.js'):root.SceneExit,node?require('./scene-subtitles.js'):root.SceneSubtitles);
   if(node)module.exports=api;else root.SceneDocument=api;
-})(globalThis,(Format,C,T,Camera,Audio,Entrance)=>{
+})(globalThis,(Format,C,T,Camera,Audio,Entrance,Exit,Subtitles)=>{
   'use strict';
   const LIMITS=Object.freeze({side:4096,pixels:16777216,assetBytes:32*1024*1024,sceneBytes:64*1024*1024,assets:12,elements:64});
   const FORMATS=Object.freeze([{id:'landscape',label:'16:9 landscape',width:1920,height:1080},{id:'portrait',label:'9:16 portrait',width:1080,height:1920},{id:'square',label:'1:1 square',width:1080,height:1080}]);
@@ -66,13 +66,14 @@
     }
   }
   function checkElement(e,refs){
-    keys(e,['id','assetId','name','x','y','scale','rotation','visible','entrance']);
+    keys(e,['id','assetId','name','x','y','scale','rotation','visible','entrance','exit']);
     if(Object.hasOwn(e,'entrance'))Entrance.validate(e.entrance);
+    if(Object.hasOwn(e,'exit'))Exit.validate(e.exit);
     if(!id(e.id)||!refs.has(e.assetId)||!label(e.name)||!finite(e.x,-65536,65536)||!finite(e.y,-65536,65536)||
       !finite(e.scale,.001,100)||!finite(e.rotation,-360,360)||typeof e.visible!=='boolean')fail('Invalid element or transform.');
   }
   function validate(s,{deep=true}={}){
-    keys(s,['format','version','title','canvas','assets','elements','timeline','camera','audio']);
+    keys(s,['format','version','title','canvas','assets','elements','timeline','camera','audio','subtitles']);
     if(s.format!=='trazo-scene'||s.version!==1||!label(s.title)||!Array.isArray(s.assets)||!Array.isArray(s.elements)||
       s.assets.length>LIMITS.assets||s.elements.length>LIMITS.elements)fail('Invalid Scene format.','INVALID_PROJECT');
     canvas(s.canvas);
@@ -83,10 +84,11 @@
     if(Object.hasOwn(s,'timeline'))T.validate(s.timeline,s.elements,s.assets);
     if(Object.hasOwn(s,'camera'))Camera.validate(s.camera,s.timeline?.durationFrames);
     if(Object.hasOwn(s,'audio')){Audio.validate(s.audio,s.timeline?.durationFrames,{deep:false});if(total+Object.values(Audio.tracks(s.audio)).reduce((sum,clip)=>sum+clip.source.payload.length,0)>LIMITS.sceneBytes)fail('The scene exceeds its combined asset limit.');if(deep){if(serializedBytes(s)>LIMITS.sceneBytes)fail('Scene file is too large.');Audio.validate(s.audio,s.timeline?.durationFrames);}}
+    if(Object.hasOwn(s,'subtitles')){Subtitles.validate(s.subtitles,s.timeline?.durationFrames);if(deep&&serializedBytes(s)>LIMITS.sceneBytes)fail('Scene file is too large.');}
     return s;
   }
   function metadata(s){
-    return {format:s.format,version:s.version,title:s.title,canvas:s.canvas,assets:s.assets.map(({payload,...a})=>a),elements:s.elements,...(Object.hasOwn(s,'timeline')?{timeline:s.timeline}:{}),...(Object.hasOwn(s,'camera')?{camera:s.camera}:{}),...(Object.hasOwn(s,'audio')?{audio:Audio.metadata(s.audio)}:{})};
+    return {format:s.format,version:s.version,title:s.title,canvas:s.canvas,assets:s.assets.map(({payload,...a})=>a),elements:s.elements,...(Object.hasOwn(s,'timeline')?{timeline:s.timeline}:{}),...(Object.hasOwn(s,'camera')?{camera:s.camera}:{}),...(Object.hasOwn(s,'audio')?{audio:Audio.metadata(s.audio)}:{}),...(Object.hasOwn(s,'subtitles')?{subtitles:s.subtitles}:{})};
   }
   function fingerprint(s){validate(s,{deep:false});return C.fingerprint(metadata(s)).value;}
   function inspect(s){validate(s,{deep:false});return {...metadata(s),fingerprint:fingerprint(s),...(s.audio?.version===2?{audioMix:Audio.mixPlan(s.audio,s.timeline.durationFrames)}:{})};}
@@ -138,6 +140,17 @@
         keys(c.changes,['startFrame','trimStartFrame','durationFrames','gainPermille','muted']);if(!Object.keys(c.changes).length)fail('Audio changes cannot be empty.');
         next.audio={version:2,tracks:{...s.audio.tracks,[c.role]:{...s.audio.tracks[c.role],...c.changes}}};break;
       }
+      case 'setSubtitles':{
+        keys(c,['op','subtitles']);if(!Object.hasOwn(c,'subtitles'))fail('Subtitles operation requires a track or null.');
+        if(c.subtitles===null){if(!Object.hasOwn(s,'subtitles'))return s;delete next.subtitles;break;}
+        Subtitles.validate(c.subtitles,s.timeline?.durationFrames);
+        next.subtitles={version:1,cues:c.subtitles.cues.map(cue=>({...cue}))};break;
+      }
+      case 'importSubtitles':{
+        keys(c,['op','sourceFormat','text','startFrame','endFrame']);
+        next.subtitles=Subtitles.parse(c.sourceFormat,c.text,{durationFrames:s.timeline?.durationFrames,
+          ...(Object.hasOwn(c,'startFrame')?{startFrame:c.startFrame}:{}),...(Object.hasOwn(c,'endFrame')?{endFrame:c.endFrame}:{})});break;
+      }
       case 'setCanvas':keys(c,['op','canvas']);next.canvas={...c.canvas};break;
       case 'rename':keys(c,['op','title']);next.title=c.title;break;
       case 'add':{
@@ -149,6 +162,13 @@
       case 'addExisting':{
         keys(c,['op','assetId','id']);const a=s.assets.find(a=>a.id===c.assetId);if(!a)fail('Asset not found.');
         next.elements=[...s.elements,defaultElement(s,a,c.id)];break;
+      }
+      case 'setExit':{
+        keys(c,['op','id','exit']);find();if(!Object.hasOwn(c,'exit'))fail('Exit operation requires settings or null.');
+        if(c.exit!==null)Exit.validate(c.exit);
+        if(c.exit===null&&!Object.hasOwn(element,'exit')||c.exit!==null&&element.exit?.mode===c.exit.mode&&element.exit.holdFrames===c.exit.holdFrames&&element.exit.durationFrames===c.exit.durationFrames)return s;
+        const changed={...element};if(c.exit===null)delete changed.exit;else changed.exit={...c.exit};
+        next.elements=s.elements.map((e,i)=>i===index?changed:e);break;
       }
       case 'setEntrance':{
         keys(c,['op','id','entrance']);find();if(!Object.hasOwn(c,'entrance'))fail('Entrance operation requires a mode or null.');
@@ -181,7 +201,7 @@
     }
     if(Object.hasOwn(s,'timeline')&&['add','addExisting','duplicate','remove'].includes(c.op))next.timeline=T.reconcile(s.timeline,next.elements,next.assets);
     validate(next,{deep:false});
-    if(next.audio&&serializedBytes(next)>LIMITS.sceneBytes)fail('Scene file is too large.');
+    if((next.audio||next.subtitles)&&serializedBytes(next)>LIMITS.sceneBytes)fail('Scene file is too large.');
     return next;
   }
   function serialize(s){validate(s);const value=JSON.stringify(s);if(bytes(value)>LIMITS.sceneBytes)fail('Scene file is too large.');return value;}

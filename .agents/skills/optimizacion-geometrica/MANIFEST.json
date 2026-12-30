@@ -17,7 +17,7 @@
     {
       "path": "dependencies.json",
       "bytes": 2276,
-      "sha256": "74980aa4dcfbff6384785b11b80eaab495955ac6f3712b9e27b4eb6973aafeb9"
+      "sha256": "edf0afe6f5ca09faab260e44f86a811c31011c46eae91fbfd2f80f2c7a2e7f45"
     },
     {
       "path": "INSTALLATION.md",
@@ -62,7 +62,7 @@
     {
       "path": "runtime-sources.json",
       "bytes": 13461,
-      "sha256": "2f4b4884c7aaebbd11893b1e0af664f52075cb0a0ba5e2cb76e03cb1a5940d59"
+      "sha256": "3c5f91db5cbe1fc3b8def3328a9237e4c3d566de79daac2824c58d1050f7d761"
     },
     {
       "path": "SKILL.md",

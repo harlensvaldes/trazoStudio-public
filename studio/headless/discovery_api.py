@@ -191,7 +191,8 @@ async def discover_service(request: Request) -> ServiceInfo:
                        build_id=build if build and re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", build) else None,
                        project_formats=[{"extension": ".trazo", "format": properties["format"]["const"],
                                          "version": properties["version"]["const"]},
-                                        {"extension": ".scene", "format": "trazo-scene", "version": 1, "scope": "composition, timeline, camera and audio"}],
+                                        {"extension": ".scene", "format": "trazo-scene", "version": 1, "scope": "composition, timeline, camera, audio and subtitles"},
+                                        {"extension": ".story", "format": "trazo-story", "version": 1, "scope": "ordered editable Scenes, cuts, fade-through-black and native video"}],
                        categories=[{"id": key, "name": label, "operations": counts[key],
                                     "link": f"{URL}/operations?category={key}"} for key, label in CATEGORIES.items()],
                        links={"catalog": f"{URL}/operations", "openapi": "/openapi.json",
@@ -316,7 +317,7 @@ async def discover_operation(request: Request, operation_id: str, include_schema
                            responses=replies, schemas=_schema_roots([params, body, replies], schema_source) if include_schema else None,
                            prerequisites=requires, options_links=options, effect=effect, writes_document=effect in {"edit", "replace"},
                            undoable=effect == "edit" and operation_id not in {"undo", "redo"}, asynchronous=effect == "async",
-                           identity_fields=(["fingerprint"] if operation_id == "scene_apply" else ["document_id", "revision", "fingerprint"]) if "expected" in props else [],
+                           identity_fields=(["fingerprint"] if operation_id in {"scene_apply", "story_apply"} else ["document_id", "revision", "fingerprint"]) if "expected" in props else [],
                            replay=replay, units=units, conditions=RULES.get(operation_id, []), relevant_errors=codes)
 
 

@@ -12,6 +12,7 @@
   const dirty=()=>fingerprint()!==saved;
   const current=()=>scene.elements.find(e=>e.id===selection)||null;
   const entranceLabel=mode=>Array.from($('scene-element-entrance').options).find(option=>option.value===mode)?.textContent||'Draw strokes';
+  const exitLabel=mode=>Array.from($('scene-element-exit').options).find(option=>option.value===mode)?.textContent||'Stay visible';
   const entranceBlocked=e=>Boolean(e&&scene.timeline?.version===2&&scene.timeline.clips.filter(c=>c.elementId===e.id).length>1);
   const resourceFor=e=>scene.assets.find(a=>a.id===e.assetId);
   const makeId=()=> 'e_'+globalThis.TrazoRequestId.create();
@@ -192,8 +193,51 @@
       notice('Entrance animation: '+entranceLabel(mode)+'. Illustration geometry is unchanged.','success');
     }else renderInspector();
   };
+  // Exit fields are a draft until Apply: selecting a mode and changing both
+  // timing values is one reversible document operation, not three edits.
+  const exitSeconds=n=>displayNumber(n/globalThis.SceneTimeline.FPS);
+  function readExitDraft(){
+    const mode=$('scene-element-exit').value;if(mode==='stay')return null;
+    const hold=$('scene-exit-hold').valueAsNumber,duration=$('scene-exit-duration').valueAsNumber,FPS=globalThis.SceneTimeline.FPS;
+    if(!Number.isFinite(hold)||hold<0||hold>600||!Number.isFinite(duration)||duration<0||duration>600)throw new Error('Enter non-negative hold and exit times, up to 600 s.');
+    const holdFrames=Math.round(hold*FPS),durationFrames=mode==='instant'?1:Math.round(duration*FPS);
+    if(mode!=='instant'&&durationFrames<2)throw new Error('Animated exits need at least 2 frames (0.067 s).');
+    return {mode,holdFrames,durationFrames};
+  }
+  function updateExitDraft(){
+    const e=current(),mode=$('scene-element-exit').value,enabled=mode!=='stay',locked=Boolean(busy||drag||pan||timelineUI?.dragging());
+    const note=$('scene-exit-note');$('scene-exit-timing').hidden=!enabled;
+    $('scene-exit-hold').disabled=locked||!e||!enabled;$('scene-exit-duration').disabled=locked||!e||!enabled||mode==='instant';
+    $('scene-exit-hold').required=enabled;$('scene-exit-duration').required=enabled&&mode!=='instant';
+    let valid=!!e,changed=false;
+    if(!e){note.textContent='';$('scene-exit-apply').disabled=true;return;}
+    try{
+      const draft=readExitDraft(),old=e.exit||null;
+      changed=Boolean(draft)!==Boolean(old)||Boolean(draft&&old&&(draft.mode!==old.mode||draft.holdFrames!==old.holdFrames||draft.durationFrames!==old.durationFrames));
+      if(!draft)note.textContent=old?'Apply to remove this exit and keep the Illustration visible to the end of the scene.':'Stays visible to the end of the scene after its final drawing or entrance.';
+      else{
+        const schedule=globalThis.SceneExit.schedule({...e,exit:draft},scene.timeline);
+        if(!schedule)note.textContent='Hold starts after the final drawing or entrance. Create the timeline to schedule visibility; its initial duration will include the exit.';
+        else if(schedule.exitEnd>scene.timeline.durationFrames){
+          valid=false;note.textContent='Requires '+exitSeconds(schedule.exitEnd)+' s of scene time. Increase Scene (s) in the timeline before applying. No timing has changed.';
+        }else note.textContent='Hold '+exitSeconds(schedule.holdStart)+'–'+exitSeconds(schedule.holdEnd)+' s; '+exitLabel(draft.mode)+' '+exitSeconds(schedule.exitStart)+'–'+exitSeconds(schedule.exitEnd)+' s. '+(mode==='instant'?'Instant hide takes one frame. ':'')+'Other clips, camera and audio keep their timing.';
+      }
+    }catch(error){valid=false;note.textContent=errorMessage(error);}
+    note.dataset.blocked=String(!valid);$('scene-exit-apply').disabled=locked||!valid||!changed;
+  }
+  $('scene-element-exit').onchange=()=>{
+    const mode=$('scene-element-exit').value,duration=$('scene-exit-duration');
+    if(mode==='instant')duration.value=exitSeconds(1);
+    else if(mode!=='stay'&&Math.round(duration.valueAsNumber*globalThis.SceneTimeline.FPS)<2)duration.value='1';
+    updateExitDraft();
+  };
+  $('scene-exit-hold').oninput=$('scene-exit-duration').oninput=updateExitDraft;
+  $('scene-exit-form').onsubmit=event=>{
+    event.preventDefault();const e=current();if(!e||$('scene-exit-apply').disabled)return;
+    try{const exit=readExitDraft();if(apply({op:'setExit',id:e.id,exit}))notice(exit?'Visibility applied: '+exitLabel(exit.mode)+'. Other timing is unchanged.':'Exit removed. Illustration stays visible to the end of the scene.','success');}catch(error){report(error);}
+  };
   for(const [button,direction] of [['scene-forward','forward'],['scene-backward','backward']])$(button).onclick=()=>{const e=current();if(e)apply({op:'layer',id:e.id,direction});};
-  $('scene-duplicate').onclick=()=>{const e=current(),id=makeId();if(e)apply({op:'duplicate',id:e.id,newId:id},id);};
+  $('scene-duplicate').onclick=()=>{const e=current(),id=makeId(),before=scene.timeline?.durationFrames;if(e&&apply({op:'duplicate',id:e.id,newId:id},id)&&e.exit&&before!==undefined&&scene.timeline.durationFrames>before)notice('Illustration duplicated; scene duration is now '+exitSeconds(scene.timeline.durationFrames)+' s to include its drawing and exit. Existing clips stay in place.','success');};
   $('scene-remove').onclick=()=>{const e=current();if(e)apply({op:'remove',id:e.id},null);};
   $('scene-download-illustration').onclick=()=>{
     const e=current();if(!e||busy)return;const a=resourceFor(e);download(new Blob([a.payload],{type:'application/json;charset=utf-8'}),safeName(a.title)+'.trazo');
@@ -207,6 +251,7 @@
     for(const control of document.querySelectorAll('#scene-format-form button'))control.disabled=locked;
     for(const control of document.querySelectorAll('#scene-element-controls input,#scene-element-controls button,#scene-element-controls select'))control.disabled=locked||!e;
     $('scene-element-entrance').disabled=locked||!e||entranceBlocked(e);
+    updateExitDraft();
     $('scene-forward').disabled=locked||index<0||index>=scene.elements.length-1;
     $('scene-backward').disabled=locked||index<=0;
     for(const button of document.querySelectorAll('#scene-assets button,#scene-layers button'))button.disabled=locked;
@@ -310,6 +355,7 @@
       setNumeric('scene-element-rotation',e.rotation);$('scene-element-visible').checked=e.visible;
       const mode=globalThis.SceneEntrance.mode(e),blocked=entranceBlocked(e),note=$('scene-entrance-note');
       $('scene-element-entrance').value=mode;note.dataset.blocked=String(blocked);
+      $('scene-element-exit').value=e.exit?.mode||'stay';$('scene-exit-hold').value=exitSeconds(e.exit?.holdFrames??30);$('scene-exit-duration').value=exitSeconds(e.exit?.durationFrames??30);updateExitDraft();
       note.textContent=blocked?'Merge the drawing parts into one continuous clip before choosing another entrance.':!scene.timeline?'Create a timeline to preview this entrance. The final position stays unchanged.':mode==='draw'?'Draws native strokes and color. The timeline controls its timing.':'Uses the whole Illustration and its clip duration. Choose Draw strokes to split into parts.';
     }
   }
@@ -515,6 +561,6 @@
   });
   window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag){event.preventDefault();event.returnValue='';}});
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>fit()).observe(stage);else window.addEventListener('resize',fit);
-  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
+  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
   render();
 })();

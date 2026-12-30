@@ -103,7 +103,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
       "bytes": 2299,
-      "sha256": "cf08238ea45f96a501cf9756d5db0b31683ad16edbc602509867c1792d6e2756"
+      "sha256": "d5d1e08159ee0bd2af3da3386240d7265a85507992565560644c5eb653753093"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -113,7 +113,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
       "bytes": 1173,
-      "sha256": "a24d92af4505337fe9797c23f6b2084e89c4227580f2ee8e7fcf67a924a7575b"
+      "sha256": "5fc40de6d29c0f6b4a15767767bb7716f341c7710033f8c8192ea2d235eb5d0f"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -128,7 +128,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
       "bytes": 2276,
-      "sha256": "74980aa4dcfbff6384785b11b80eaab495955ac6f3712b9e27b4eb6973aafeb9"
+      "sha256": "edf0afe6f5ca09faab260e44f86a811c31011c46eae91fbfd2f80f2c7a2e7f45"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -148,7 +148,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
       "bytes": 13461,
-      "sha256": "2f4b4884c7aaebbd11893b1e0af664f52075cb0a0ba5e2cb76e03cb1a5940d59"
+      "sha256": "3c5f91db5cbe1fc3b8def3328a9237e4c3d566de79daac2824c58d1050f7d761"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 21803,
-      "sha256": "9a13851d0401c32bf8c8fed0bb12108d0a68d93e8496881978563c0bca8c4531"
+      "bytes": 27550,
+      "sha256": "a4ef1f220429757902639a9f681120d6ddcb2d1d868b03784af66514dad49e72"
     }
   ],
   "sharedModuleSource": [
@@ -579,7 +579,7 @@
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
+      "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
     },
     {
       "path": "studio/static/mask-raster.js",
@@ -683,7 +683,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "d6920aa9eb836d715f5f40fc0a83844142104813c0fd477971c8631725b2395c"
+      "sha256Lf": "b54953abf0fea722b5cdc32babe6b8883e4a0642094c82774400938d72041ffe"
     }
   ],
   "dependency": {
@@ -787,11 +787,11 @@
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "ebe85178cd735ef1b59e077f3e4b3f507d5809f4aa2ea2209a6558d994aa1289"
+        "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
       },
       {
         "path": "studio/app.py",
-        "sha256Lf": "8d46cf318367d2151b9b17e56f85df0befb2a51263bdefb6e7f30aa17cca3939"
+        "sha256Lf": "a695e967d187dd7bbba49d6b003507daac1855fbdb41c175dcb2b91068bb5d63"
       },
       {
         "path": "svg_generator/compaction.py",
@@ -811,7 +811,7 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "3837130c340143850655bebcbc5efe7bfa5072faa2d348f456ca2ff0daf0914f"
+        "sha256Lf": "065eee89060432bc1f2b3716303b7964ee509e5e7190d5f2a8c5109b8fce6d8d"
       }
     ]
   },

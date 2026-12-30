@@ -3,8 +3,10 @@
 const Scene=require('../static/scene-document.js');
 const Composition=require('../static/scene-composition.js');
 const Entrance=require('../static/scene-entrance.js');
+const Exit=require('../static/scene-exit.js');
+const Subtitles=require('../static/scene-subtitles.js');
 const Visual=require('./visual_runtime.cjs');
-const {createCanvas,Image}=require('@napi-rs/canvas');
+const {createCanvas,Image,GlobalFonts}=require('@napi-rs/canvas');
 const {createHash}=require('node:crypto');
 function preview(payload,size=null){
   const {project,width,height}=Scene.parseIllustration(payload),k=Math.min(1,1024/Math.max(width,height)),
@@ -35,8 +37,8 @@ function execute(request){
     const compiled=safeChecks.length?Timeline.compile(scene):null;
     function frameState(frameIndex){
       if(!frameStates.has(frameIndex)){
-        const pose=Camera.evaluate(scene.camera,frameIndex),viewport=Camera.rect(pose,width,height),states=new Map(compiled.evaluate(frameIndex).items.map(item=>[item.elementId,item]));
-        frameStates.set(frameIndex,{pose,viewport,states});
+        const pose=Camera.evaluate(scene.camera,frameIndex),viewport=Camera.rect(pose,width,height),timed=compiled.evaluate(frameIndex),states=new Map(timed.items.map(item=>[item.elementId,item])),exits=new Map((timed.exitItems??[]).map(item=>[item.elementId,item]));
+        frameStates.set(frameIndex,{pose,viewport,states,exits});
       }
       return frameStates.get(frameIndex);
     }
@@ -48,24 +50,32 @@ function execute(request){
       const indices=check.allFrames?Array.from({length:scene.timeline.durationFrames},(_,i)=>i):check.frameIndices;
       let failedFrameCount=0,firstFailure=null;
       for(const frameIndex of indices){
-        const {pose,viewport,states}=frameState(frameIndex),item=states.get(element.id),
+        const {pose,viewport,states,exits}=frameState(frameIndex),item=states.get(element.id),
           entrance=item?Entrance.evaluate(element,assets.get(element.assetId),scene.canvas,item):null,
-          currentPoints=entrance?Composition.corners({...element,x:entrance.x,y:entrance.y,scale:entrance.scale},assets.get(element.assetId)):points,
+          exit=Exit.evaluate(element,assets.get(element.assetId),scene.canvas,exits.get(element.id),frameIndex),motion=entrance??exit,
+          currentPoints=motion?Composition.corners({...element,x:motion.x,y:motion.y,scale:motion.scale},assets.get(element.assetId)):points,
           projected=currentPoints.map(p=>({x:(p.x-viewport.x)/viewport.width,y:(p.y-viewport.y)/viewport.height}));
         const bounds={left:Math.min(...projected.map(p=>p.x)),right:Math.max(...projected.map(p=>p.x)),top:Math.min(...projected.map(p=>p.y)),bottom:Math.max(...projected.map(p=>p.y))};
         const inside=bounds.left>=safeRect.left-1e-10&&bounds.top>=safeRect.top-1e-10&&bounds.right<=safeRect.right+1e-10&&bounds.bottom<=safeRect.bottom+1e-10;
-        const sample={frameIndex,camera:pose,viewport,bounds,inside,visible:element.visible,drawingState:item?.state??'pending',...(entrance?{entrance}:{})};
-        if(!inside||!element.visible){failedFrameCount++;if(firstFailure===null)firstFailure=sample;}
+        const sample={frameIndex,camera:pose,viewport,bounds,inside,visible:element.visible,drawingState:item?.state??'pending',...(entrance?{entrance}:{}),...(exit?{exit,effectiveVisible:element.visible&&exit.opacity>0}:{})};
+        if(!inside||!element.visible||exit&&exit.opacity===0){failedFrameCount++;if(firstFailure===null)firstFailure=sample;}
         if(sampleSet.has(frameIndex))samples.push(sample);
       }
       const verdict=check.intent==='intentionalCrop'?'NOT_APPLICABLE':failedFrameCount===0?'PASS':check.strict?'FAIL':'REVIEW';
       checks.push({elementId:element.id,marginPercent:check.safeRect?null:check.marginPercent,safeRect,allFrames:check.allFrames,intent:check.intent,strict:check.strict,reason:check.reason??null,verdict,
         checkedFrameCount:indices.length,failedFrameCount,firstFailure,samples});
     }
+    let subtitlePreflight=null;
+    if(scene.subtitles){
+      if(!GlobalFonts.has('Arial'))fail('Arial font is required for native subtitles.');
+      const subtitleCanvas=createCanvas(output.width,output.height);
+      try{subtitlePreflight=Subtitles.preflight(subtitleCanvas.getContext('2d'),scene.subtitles);}
+      finally{subtitleCanvas.width=subtitleCanvas.height=1;}
+    }
     const formatMatch=targetWidth==null||(targetWidth===output.width&&targetHeight===output.height);
     return {result:{fingerprint:Scene.fingerprint(scene),profile,output,frameCount:scene.timeline.durationFrames,fps:scene.timeline.fps,
-      camera:scene.camera?'validated':'identity',nativeAssets:'ready',validatedVisibleAssets:used.size,formatMatch,checks,ready:formatMatch&&!checks.some(c=>c.verdict==='FAIL'),
-      scope:'Exact structural and requested-frame conservative asset-rectangle geometry only (all frames when explicitly selected). Not a pixel-content, occlusion, text-legibility or artistic certification.',
+      camera:scene.camera?'validated':'identity',nativeAssets:'ready',validatedVisibleAssets:used.size,formatMatch,checks,...(subtitlePreflight?{subtitleChecks:subtitlePreflight.checks}:{}),ready:formatMatch&&!checks.some(c=>c.verdict==='FAIL')&&(!subtitlePreflight||subtitlePreflight.ready),
+      scope:'Exact structural and requested-frame conservative asset-rectangle geometry only (all frames when explicitly selected). Not a pixel-content, occlusion, text-legibility or artistic certification.'+(subtitlePreflight?' Subtitle checks use actual Canvas layout at the selected output dimensions; no pixel-content or occlusion certification.':''),
       visualEvidence:'Request official scene_timeline_frame at specified frames and inspect the PNG, SHA and evaluation; decode the resulting MP4 for final acceptance.'}};
   }
   if(action==='scene_timeline_inventory')return {result:require('../static/scene-timeline.js').inventory(scene,request.elementId)};

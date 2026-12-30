@@ -10,6 +10,7 @@
     let playerRequestedEdge=0,qualityTimer=null,qualityPending=false,lastScrubAt=-Infinity,rangeScrubbing=false;
     const timeline=()=>h.scene().timeline,secs=n=>Number((n/FPS).toFixed(4)).toString(),frames=n=>Math.round(n*FPS);
     const audioUI=globalThis.SceneAudioUI.create(h,{track,scroll,pause:()=>{pendingPlay=false;playToken++;cancelScrub();pausePlayback();},seekAt:scrubFromPointer,blocked:()=>h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag),changed:()=>{h.syncDisabled();lock();}});
+    const subtitleUI=globalThis.SceneSubtitlesUI.create(h,{position:()=>position,seekFrame:requestFrame,blocked:()=>h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag||audioUI.dragging())});
     const clipKey=c=>c.clipId||c.elementId;
     const entranceMode=c=>c?globalThis.SceneEntrance.mode(h.scene().elements.find(e=>e.id===c.elementId)):'draw';
     const isDraw=c=>entranceMode(c)==='draw';
@@ -651,7 +652,24 @@
       $('scene-timeline-edit').disabled=locked;
       // Do not disable the actively captured clip; pointerup must still arrive.
       for(const b of clips.querySelectorAll('button'))b.disabled=(h.locked()||Boolean(cameraDrag||cameraKeyDrag))&&!drag;
-      syncCameraControls();audioUI.lock();
+      for(const b of $('scene-visibility-track').querySelectorAll('button'))b.disabled=locked;
+      syncCameraControls();audioUI.lock();subtitleUI.lock();
+    }
+    function renderVisibility(){
+      const s=h.scene(),t=s.timeline,e=s.elements.find(e=>e.id===h.selection()),lane=$('scene-visibility-track'),label=$('scene-visibility-label'),grid=lane.closest('.scene-timeline-grid');
+      const schedule=e?.exit&&t?globalThis.SceneExit.schedule(e,t):null,visible=Boolean(schedule);
+      if(grid.dataset.visibility!==String(visible)){grid.dataset.visibility=String(visible);h.fit();}
+      lane.hidden=label.hidden=!visible;lane.replaceChildren();if(!visible)return;
+      const name=$('scene-visibility-name');name.textContent=e.name;name.title=e.name;
+      lane.dataset.elementId=e.id;
+      for(const [phase,start,end,text] of [['hold',schedule.holdStart,schedule.holdEnd,'Hold'],['exit',schedule.exitStart,schedule.exitEnd,h.exitLabel(schedule.mode)]]){
+        if(end<=start)continue;
+        const button=el('button','scene-visibility-phase',text);button.type='button';button.dataset.phase=phase;button.dataset.startFrame=String(start);button.dataset.endFrame=String(end);
+        button.style.left=start/t.durationFrames*100+'%';button.style.width=(end-start)/t.durationFrames*100+'%';
+        button.title=text+' · '+secs(start)+'–'+secs(end)+' s · Click to preview';button.setAttribute('aria-label',button.title);
+        button.onclick=event=>{event.stopPropagation();if(h.locked()||drag)return;const ratio=event.detail?((event.clientX-button.getBoundingClientRect().left)/button.getBoundingClientRect().width):.5;requestFrame(Math.max(start,Math.min(end-1,start+Math.floor((end-start)*ratio))));};
+        lane.append(button);
+      }
     }
     function renderRuler(t){
       ruler.replaceChildren();
@@ -670,7 +688,7 @@
       if((!t||!expanded)&&cameraEdit){cameraEdit=false;h.repaint();}
       $('scene-timeline-body').hidden=!t||!expanded;$('scene-timeline-toggle').textContent=expanded?'Collapse':'Expand';$('scene-timeline-toggle').setAttribute('aria-expanded',String(expanded));
       $('scene-timeline-summary').textContent=t?secs(t.durationFrames)+' s · '+t.clips.length+(t.clips.some(c=>!isDraw(c))?(t.version===2?' parts':' elements')+' · drawing and entrances':t.version===2?' parts · stroke direction':' elements · drawing order'):'Drawing order independent of layer order';
-      if(!t){position=0;clips.replaceChildren();renderCamera();audioUI.render();lock();return;}
+      if(!t){position=0;clips.replaceChildren();renderVisibility();renderCamera();audioUI.render();subtitleUI.render(fp);lock();return;}
       seek.max=String(Math.max(0,t.durationFrames-1));updatePlayhead();renderRuler(t);
       const c=currentClip();selectedClipId=c?clipKey(c):null;setInput('scene-timeline-duration',t.durationFrames);setInput('scene-timeline-start',c?.startFrame);setInput('scene-timeline-clip-duration',c?.durationFrames);
       $('scene-timeline-start').required=Boolean(c);$('scene-timeline-clip-duration').required=Boolean(c);
@@ -697,7 +715,7 @@
         clips.append(button);
       }
       $('scene-timeline-help').textContent=(c&&!isDraw(c)?'Selected entrance: '+h.entranceLabel(entranceMode(c))+'. '+entranceSplitHint+' ':'')+'Drag into free space to move a clip in time; drag over a neighboring part of the same Illustration to reorder. Gaps are pauses; a Draw strokes clip includes the color phase if present. Interactive preview has no MP4 export limit. '+(s.audio?'MP4 export includes the Voice/Music mix.':'Silent MP4 export.')+' Maximum 20 s in this version.'+(t.durationFrames>VIDEO_CAP?' Shorten the scene to 20 s to export an MP4.':'')+(t.version===2?' For Draw strokes, color appears after the final part of each Illustration is complete.':'');
-      renderCamera();audioUI.render();lock();
+      renderVisibility();renderCamera();audioUI.render();subtitleUI.render(fp);lock();
     }
     function commitSchedule(t,id){
       if(h.locked())return;
@@ -738,7 +756,7 @@
       else render();
     }
     $('scene-timeline-earlier').onclick=()=>stepReorder(-1);$('scene-timeline-later').onclick=()=>stepReorder(1);
-    $('scene-timeline-enable').onclick=()=>{expanded=true;h.apply({op:'enableTimeline'});};
+    $('scene-timeline-enable').onclick=()=>{expanded=true;if(h.apply({op:'enableTimeline'})&&h.scene().elements.some(e=>e.exit))h.notice('Timeline created: '+secs(timeline().durationFrames)+' s, including configured holds and exits.','success');};
     $('scene-timeline-upgrade').onclick=()=>{if(h.apply({op:'enableStrokeTimeline'}))h.notice('Stroke direction enabled. Existing timings were preserved.','success');};
     $('scene-timeline-split').onclick=()=>{if(splitOpen)closeSplit();else try{openSplit();$('scene-timeline-split-form').dataset.clipId=selectedClipId;}catch(error){h.report(error);}};
     $('scene-timeline-split-cancel').onclick=closeSplit;
@@ -837,7 +855,8 @@
     });
     document.addEventListener('keydown',event=>{
       if(event.key!=='Escape')return;
-      if(audioUI.cancel()){event.preventDefault();event.stopPropagation();}
+      if(subtitleUI.cancel()){event.preventDefault();event.stopPropagation();}
+      else if(audioUI.cancel()){event.preventDefault();event.stopPropagation();}
       else if(cameraDrag){event.preventDefault();event.stopPropagation();finishCameraDrag({pointerId:cameraDrag.pointer},false);}
       else if(cameraKeyDrag){event.preventDefault();event.stopPropagation();finishCameraKeyDrag({pointerId:cameraKeyDrag.pointer},false);}
       else if(cameraEdit){event.preventDefault();event.stopPropagation();leaveCameraEdit();}
