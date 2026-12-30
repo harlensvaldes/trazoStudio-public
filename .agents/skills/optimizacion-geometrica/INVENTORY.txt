@@ -8,5 +8,5 @@
      8459  references/compactacion-adaptativa.md
      5231  references/integracion.md
      4629  references/operaciones.md
-    13932  runtime-sources.json
+    13461  runtime-sources.json
     10429  SKILL.md

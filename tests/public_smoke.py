@@ -122,5 +122,29 @@ with live() as c:
     assert video.headers.get('X-Scene-Frames')=='40' and video.headers.get('X-Scene-Audio-Samples')==str(40*1600)
     assert video.headers.get('X-Scene-Sha256')==hashlib.sha256(video.content).hexdigest() and video.headers.get('X-Scene-Fingerprint')==fingerprint
     subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=video.content,capture_output=True,check=True)
+    # Entrance modes: same public native Illustration, immutable asset / timeline / audio / camera.
+    legacy=current; previous=scene; final=frame['sha256']; mode_frames={}
+    for mode in ('slide-left','slide-right','slide-top','slide-bottom','fade','scale','instant'):
+        current=legacy; current=edit({'op':'setEntrance','id':'cactus','entrance':mode}); entered=current['scene']
+        stripped=json.loads(json.dumps(entered));stripped['elements'][0].pop('entrance');assert stripped==previous
+        samples=[call('POST',prefix+'/timeline/frame',{'scene':entered,'frameIndex':n,'profile':'full'}) for n in (0,15,29,39)]
+        assert all(hashlib.sha256(base64.b64decode(v['data'])).hexdigest()==v['sha256'] for v in samples)
+        assert samples[1]['evaluation']['entrance']['mode']==mode and samples[2]['evaluation']['entrance']['progress']==1
+        assert samples[3]['sha256']==final and samples[1]['evaluation']['native'] is None
+        assert call('POST',prefix+'/timeline/frame',{'scene':entered,'frameIndex':15,'profile':'full'})['sha256']==samples[1]['sha256']
+        mode_frames[mode]=samples[1]['sha256']
+        restored=edit({'op':'setEntrance','id':'cactus','entrance':None});assert restored['scene']==previous and restored['inspection']['fingerprint']==fingerprint
+    assert len(set(mode_frames.values()))==7, mode_frames
+    current=legacy;current=edit({'op':'setEntrance','id':'cactus','entrance':'slide-left'});entered=current['scene']
+    strict={**body,'scene':entered};failed=c.request('POST',prefix+'/timeline/video',strict);assert failed.status_code==422 and failed.json()['detail']['code']=='SCENE_PREFLIGHT_FAILED'
+    intent={**strict,'safeChecks':[{'elementId':'cactus','allFrames':True,'marginPercent':5.0,'strict':True,'intent':'intentionalCrop','reason':'Intentional slide entrance from paper edge'}]}
+    pre=call('POST',prefix+'/timeline/preflight',intent);assert pre['ready'] and pre['checks'][0]['verdict']=='NOT_APPLICABLE'
+    actual=call('POST',prefix+'/timeline/video',intent,raw=True);assert actual.headers.get('X-Scene-Frames')=='40' and actual.headers.get('X-Scene-Sha256')==hashlib.sha256(actual.content).hexdigest()
+    subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=actual.content,capture_output=True,check=True)
+    generated_path=root/'.work/public-cactus-generated.trazo';generated_path.parent.mkdir(exist_ok=True);generated_path.write_text(payload,encoding='utf-8')
+    subprocess.run(['node','--test','tests/scene_entrance.test.cjs'],env={**os.environ,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
+    if os.environ.get('TRAZO_PUBLIC_ENTRANCE_UI')=='1':
+        subprocess.run([executable,'tests/smoke_scene_entrance.py'],env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
+    print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)

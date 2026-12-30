@@ -2,9 +2,9 @@
 (function(root,factory){
   const node=typeof module==='object'&&module.exports;
   const api=factory(node?require('./project-format.js'):root.TrazoProjectFormat,
-    node?require('../herramientas/trazos-deterministas/src/canonical.js'):root.TrazosDeterministas.canonical,node?require('./scene-timeline.js'):root.SceneTimeline,node?require('./scene-camera.js'):root.SceneCamera,node?require('./scene-audio.js'):root.SceneAudio);
+    node?require('../herramientas/trazos-deterministas/src/canonical.js'):root.TrazosDeterministas.canonical,node?require('./scene-timeline.js'):root.SceneTimeline,node?require('./scene-camera.js'):root.SceneCamera,node?require('./scene-audio.js'):root.SceneAudio,node?require('./scene-entrance.js'):root.SceneEntrance);
   if(node)module.exports=api;else root.SceneDocument=api;
-})(globalThis,(Format,C,T,Camera,Audio)=>{
+})(globalThis,(Format,C,T,Camera,Audio,Entrance)=>{
   'use strict';
   const LIMITS=Object.freeze({side:4096,pixels:16777216,assetBytes:32*1024*1024,sceneBytes:64*1024*1024,assets:12,elements:64});
   const FORMATS=Object.freeze([{id:'landscape',label:'16:9 landscape',width:1920,height:1080},{id:'portrait',label:'9:16 portrait',width:1080,height:1920},{id:'square',label:'1:1 square',width:1080,height:1080}]);
@@ -66,7 +66,8 @@
     }
   }
   function checkElement(e,refs){
-    keys(e,['id','assetId','name','x','y','scale','rotation','visible']);
+    keys(e,['id','assetId','name','x','y','scale','rotation','visible','entrance']);
+    if(Object.hasOwn(e,'entrance'))Entrance.validate(e.entrance);
     if(!id(e.id)||!refs.has(e.assetId)||!label(e.name)||!finite(e.x,-65536,65536)||!finite(e.y,-65536,65536)||
       !finite(e.scale,.001,100)||!finite(e.rotation,-360,360)||typeof e.visible!=='boolean')fail('Invalid element or transform.');
   }
@@ -148,6 +149,13 @@
       case 'addExisting':{
         keys(c,['op','assetId','id']);const a=s.assets.find(a=>a.id===c.assetId);if(!a)fail('Asset not found.');
         next.elements=[...s.elements,defaultElement(s,a,c.id)];break;
+      }
+      case 'setEntrance':{
+        keys(c,['op','id','entrance']);find();if(!Object.hasOwn(c,'entrance'))fail('Entrance operation requires a mode or null.');
+        if(c.entrance!==null)Entrance.validate(c.entrance);
+        if(c.entrance===null&&!Object.hasOwn(element,'entrance')||c.entrance===element.entrance)return s;
+        const changed={...element};if(c.entrance===null)delete changed.entrance;else changed.entrance=c.entrance;
+        next.elements=s.elements.map((e,i)=>i===index?changed:e);break;
       }
       case 'update':{
         keys(c,['op','id','changes']);find();keys(c.changes,['name','x','y','scale','rotation','visible']);

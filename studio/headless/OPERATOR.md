@@ -226,6 +226,18 @@ camera interpolates or cuts independently. Completed ink persists, while
 color and shadows settle only on an instance's final drawing part.
 Scene hand animation and regional color are not implemented.
 
+Use `setEntrance` with `id` and `entrance`: `slide-left`, `slide-right`,
+`slide-top`, `slide-bottom`, `fade`, `scale`, `instant` or null (Draw strokes).
+It changes only that instance's entrance, not its saved placement or clip
+duration, camera/audio cues or native Illustration. B2 non-Draw instances
+require one complete clip; merge multiple parts explicitly, and switch to
+Draw before splitting. The entrance reveals the fully settled native art,
+then interpolates the transient pose/opacity into the saved target; slide
+starts off the specified paper edge, with the camera applied afterwards.
+Frame and preflight samples report the actual active entrance pose. A strict
+containment check through a slide will fail during intentional off-paper
+frames; document that intent rather than silently relaxing the check.
+
 Use authorized local binary audio import (WAV, MP3, FLAC, Ogg or M4A,
 32 MiB input, up to 180 seconds decoded per source); the result is canonical
 stereo PCM s16le at 48 kHz, with sample count and SHA-256. Audio v2 has one

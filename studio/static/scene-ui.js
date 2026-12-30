@@ -11,6 +11,8 @@
   const fingerprint=()=>D.fingerprint(scene);
   const dirty=()=>fingerprint()!==saved;
   const current=()=>scene.elements.find(e=>e.id===selection)||null;
+  const entranceLabel=mode=>Array.from($('scene-element-entrance').options).find(option=>option.value===mode)?.textContent||'Draw strokes';
+  const entranceBlocked=e=>Boolean(e&&scene.timeline?.version===2&&scene.timeline.clips.filter(c=>c.elementId===e.id).length>1);
   const resourceFor=e=>scene.assets.find(a=>a.id===e.assetId);
   const makeId=()=> 'e_'+globalThis.TrazoRequestId.create();
   const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;};
@@ -183,6 +185,13 @@
     apply({op:'update',id:e.id,changes:{name:$('scene-element-name').value.trim(),x:readNumeric('scene-element-x',e.x),y:readNumeric('scene-element-y',e.y),
       scale:readNumeric('scene-element-scale',e.scale,100),rotation:readNumeric('scene-element-rotation',e.rotation),visible:$('scene-element-visible').checked}});
   };
+  $('scene-element-entrance').onchange=()=>{
+    const e=current();if(!e)return;const mode=$('scene-element-entrance').value;
+    if(entranceBlocked(e)){notice('Merge the drawing parts into a single clip before changing the entrance.','info');renderInspector();return;}
+    if(apply({op:'setEntrance',id:e.id,entrance:mode==='draw'?null:mode})){
+      notice('Entrance animation: '+entranceLabel(mode)+'. Illustration geometry is unchanged.','success');
+    }else renderInspector();
+  };
   for(const [button,direction] of [['scene-forward','forward'],['scene-backward','backward']])$(button).onclick=()=>{const e=current();if(e)apply({op:'layer',id:e.id,direction});};
   $('scene-duplicate').onclick=()=>{const e=current(),id=makeId();if(e)apply({op:'duplicate',id:e.id,newId:id},id);};
   $('scene-remove').onclick=()=>{const e=current();if(e)apply({op:'remove',id:e.id},null);};
@@ -196,7 +205,8 @@
     for(const id of fixed)$(id).disabled=locked;
     $('scene-undo').disabled=locked||!past.length;$('scene-redo').disabled=locked||!future.length;
     for(const control of document.querySelectorAll('#scene-format-form button'))control.disabled=locked;
-    for(const control of document.querySelectorAll('#scene-element-controls input,#scene-element-controls button'))control.disabled=locked||!e;
+    for(const control of document.querySelectorAll('#scene-element-controls input,#scene-element-controls button,#scene-element-controls select'))control.disabled=locked||!e;
+    $('scene-element-entrance').disabled=locked||!e||entranceBlocked(e);
     $('scene-forward').disabled=locked||index<0||index>=scene.elements.length-1;
     $('scene-backward').disabled=locked||index<=0;
     for(const button of document.querySelectorAll('#scene-assets button,#scene-layers button'))button.disabled=locked;
@@ -298,6 +308,9 @@
       const a=resourceFor(e);$('scene-resource-note').textContent=a.title+' · '+a.width+' × '+a.height+' px · '+a.strokes+' strokes';
       $('scene-element-name').value=e.name;setNumeric('scene-element-x',e.x);setNumeric('scene-element-y',e.y);setNumeric('scene-element-scale',e.scale,100);
       setNumeric('scene-element-rotation',e.rotation);$('scene-element-visible').checked=e.visible;
+      const mode=globalThis.SceneEntrance.mode(e),blocked=entranceBlocked(e),note=$('scene-entrance-note');
+      $('scene-element-entrance').value=mode;note.dataset.blocked=String(blocked);
+      note.textContent=blocked?'Merge the drawing parts into one continuous clip before choosing another entrance.':!scene.timeline?'Create a timeline to preview this entrance. The final position stays unchanged.':mode==='draw'?'Draws native strokes and color. The timeline controls its timing.':'Uses the whole Illustration and its clip duration. Choose Draw strokes to split into parts.';
     }
   }
   const imageMap=()=>new Map([...cache].map(([id,f])=>[id,f.image]));
@@ -502,6 +515,6 @@
   });
   window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag){event.preventDefault();event.returnValue='';}});
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>fit()).observe(stage);else window.addEventListener('resize',fit);
-  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
+  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
   render();
 })();

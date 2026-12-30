@@ -6,6 +6,7 @@ const Timeline=require('../static/scene-timeline.js');
 const Camera=require('../static/scene-camera.js');
 const Audio=require('../static/scene-audio.js');
 const Composition=require('../static/scene-composition.js');
+const Entrance=require('../static/scene-entrance.js');
 const NativeScene=require('./scene_runtime.cjs');
 const Visual=require('./visual_runtime.cjs');
 const {createCanvas,Image}=require('@napi-rs/canvas');
@@ -52,7 +53,7 @@ function prepare(scene,{profile='preview'}={}){
     const started=performance.now(),timed=Timeline.evaluate(scene,index),camera=scene.camera?Camera.evaluate(scene.camera,index):null;
     const activeElement=elements.get(timed.activeElementId),visibleActive=activeElement?.visible?activeElement.id:null;
     if(active&&active.id!==visibleActive)releaseActive();
-    let native=null,raster=null;
+    let native=null,entrance=null,raster=null;
     // Identical artwork in a pause or hold can reuse the previous compressed
     // scene PNG. The evaluation remains frame-specific and is never reused.
     const gapKey=visibleActive===null?
@@ -64,11 +65,11 @@ function prepare(scene,{profile='preview'}={}){
       // native settled render never runs alongside a second active renderer.
       const required=new Set(timed.items.filter(item=>{
         const e=elements.get(item.elementId);
-        return e?.visible&&(item.state==='complete'||(item.state==='active'&&item.localFrame===item.clipDurationFrames-1));
+        return e?.visible&&(item.state==='complete'||(item.state==='active'&&(Entrance.mode(e)!=='draw'||item.localFrame===item.clipDurationFrames-1)));
       }).map(item=>elements.get(item.elementId).assetId));
       const missing=[...required].filter(id=>!settled.has(id));
       if(missing.length){releaseActive();for(const id of missing)settledImage(id);}
-      const instanceImages=new Map();
+      const instanceImages=new Map(),instanceTransforms=new Map();
       for(const item of timed.items){
         const e=elements.get(item.elementId);
         if(!e?.visible||item.state==='pending')continue;
@@ -77,6 +78,10 @@ function prepare(scene,{profile='preview'}={}){
           continue;
         }
         if(item.state!=='active')fail('Unsupported Scene timeline state.','INVALID_PROJECT');
+        if(Entrance.mode(e)!=='draw'){
+          releaseActive();entrance=Entrance.evaluate(e,assets.get(e.assetId),scene.canvas,item);
+          instanceImages.set(e.id,settledImage(e.assetId));instanceTransforms.set(e.id,entrance);continue;
+        }
         const p=ensureActive(e,clips.get(e.id)),value=nativeDiagnostic(p,item);
         native=value.diagnostic;
         // The native last sample maps to the exact total and has all ink and
@@ -94,7 +99,7 @@ function prepare(scene,{profile='preview'}={}){
       }
       // Shared spatial compositor keeps the saved visual (Z) order. Never
       // substitute an asset's settled image for another pending instance.
-      Composition.draw(ctx,scene,new Map(),{instanceImages,camera});
+      Composition.draw(ctx,scene,new Map(),{instanceImages,camera,...(instanceTransforms.size?{instanceTransforms}:{})});
       // Preview dimensions are even-quantized; cover any subpixel letterbox
       // outside the fitted sheet with the scene's own background.
       ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;
@@ -105,7 +110,7 @@ function prepare(scene,{profile='preview'}={}){
     }
     const memory=process.memoryUsage();
     return {data:raster.data,sha256:raster.sha256,width,height,fingerprint,profile,
-      backend:'@napi-rs/canvas',evaluation:{...timed,native,...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})},renderMs:performance.now()-started,
+      backend:'@napi-rs/canvas',evaluation:{...timed,native,...(entrance?{entrance}:{}),...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})},renderMs:performance.now()-started,
       memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
   }
   function dispose(){

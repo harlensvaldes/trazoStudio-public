@@ -14,7 +14,7 @@ This independent public source edition is includes the December 2026 Illustratio
 
 - **Studio:** import PNG/JPEG, inspect and correct the structural ink mask, extract editable strokes and color, inspect and select strokes, organize semantic groups and passes, edit order and direction, compare geometric alternatives, edit regions and colors.
 - **Animation:** configurable drawing sequence, CLASSIC and NATURAL-LITE motion, microstroke reveal, opening and final hold, interactive preview and editable .trazo projects.
-- **Scene:** compose multiple editable Illustrations in a .scene file, direct native stroke clips and zones, reorder and merge them, edit camera keyframes, and place separate Voice and Music tracks. Interactive preview, timeline scrubbing and native MP4 export.
+- **Scene:** compose multiple editable Illustrations in a .scene file, direct native stroke clips and zones, reorder and merge them, choose Draw strokes or seven entrance animations, edit camera keyframes, and place separate Voice and Music tracks. Interactive preview, timeline scrubbing and native MP4 export.
 - **Headless:** local HTTP API with discoverable operations, guarded edits, document versions, mask/geometry/color operations, timeline, rendering, and artifact download. Acknowledge the installed [engine contract](studio/headless/ENGINE-CONTRACT.md) before productive operations; see [the operator guide](studio/headless/OPERATOR.md).
 - **Exports:** PNG, SVG, GIF and MP4 (FFmpeg installed separately).
 - **AI operators:** eleven project skills in .agents/skills and two agent profiles in agents and .codex/agents. See the [production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md) and [Studio guide](docs/guia-studio.md).

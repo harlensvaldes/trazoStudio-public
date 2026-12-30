@@ -154,6 +154,19 @@ can be recognized by content). There is no native Story API.
   durations, IDs, internal drawing order and ordinal gaps. Completed ink
   persists across later blocks; color/shadows settle only in the final part
   of an instance. A visual layer reorder is not a temporal reorder.
+- Illustration instances may use an optional entrance instead of Draw strokes.
+  Apply `setEntrance` with `id` and `entrance` set to `slide-left`,
+  `slide-right`, `slide-top`, `slide-bottom`, `fade`, `scale` or `instant`;
+  null restores Draw strokes (the field is omitted). The saved instance pose,
+  asset, clip duration and camera/audio schedule are unchanged. Version 2
+  requires one complete native stroke partition clip for a non-Draw entrance;
+  merge parts explicitly before changing mode, switch back to Draw before
+  splitting. Entry uses the fully settled native Illustration (no hand,
+  stroke reveal or progressive color). Slide starts outside the paper edge
+  and moves to the exact saved pose with smoothstep frame easing; fade/scale
+  start hidden, instant appears at the first active frame. The camera and Z
+  composition remain native, and the final clip frame matches the saved pose.
+  Frame diagnostics include active entrance mode, progress, pose and opacity.
 - A camera track requires an enabled timeline. Keyframes have unique IDs and
   increasing zero-based frame indices inside the timeline (up to 256), paper
   normalized centers, zoom 1–8 and incoming `smooth`, `linear` or `cut`
@@ -247,7 +260,11 @@ can be recognized by content). There is no native Story API.
   checkedFrameCount, failedFrameCount, firstFailure and samples (only the
   explicitly requested indices). Samples include camera/viewport,
   conservative projected asset bounds, containment, visibility flag and
-  drawingState. Containment and visible flag at every checked frame is
+  drawingState. During a non-Draw entrance, bounds reflect its actual
+  transient pose (not the settled target) and samples include entrance
+  diagnostics. A slide deliberately begins outside the paper: strict
+  containment over those frames will fail; explicitly justify the existing
+  intentionalCrop intent when that is the desired entrance. Containment and visible flag at every checked frame is
   `PASS`; otherwise strict is `FAIL` and non-strict is `REVIEW`. Intentional
   crop is `NOT_APPLICABLE`, not a passed containment check. Inspect
   `REVIEW` and reconcile a requested strict failure before export.

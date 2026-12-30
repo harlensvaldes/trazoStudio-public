@@ -2,6 +2,7 @@
 /* Scene A: official settled Illustration renders, composed through the shared Canvas contract. */
 const Scene=require('../static/scene-document.js');
 const Composition=require('../static/scene-composition.js');
+const Entrance=require('../static/scene-entrance.js');
 const Visual=require('./visual_runtime.cjs');
 const {createCanvas,Image}=require('@napi-rs/canvas');
 const {createHash}=require('node:crypto');
@@ -34,7 +35,7 @@ function execute(request){
     const compiled=safeChecks.length?Timeline.compile(scene):null;
     function frameState(frameIndex){
       if(!frameStates.has(frameIndex)){
-        const pose=Camera.evaluate(scene.camera,frameIndex),viewport=Camera.rect(pose,width,height),states=new Map(compiled.evaluate(frameIndex).items.map(item=>[item.elementId,item.state]));
+        const pose=Camera.evaluate(scene.camera,frameIndex),viewport=Camera.rect(pose,width,height),states=new Map(compiled.evaluate(frameIndex).items.map(item=>[item.elementId,item]));
         frameStates.set(frameIndex,{pose,viewport,states});
       }
       return frameStates.get(frameIndex);
@@ -47,11 +48,13 @@ function execute(request){
       const indices=check.allFrames?Array.from({length:scene.timeline.durationFrames},(_,i)=>i):check.frameIndices;
       let failedFrameCount=0,firstFailure=null;
       for(const frameIndex of indices){
-        const {pose,viewport,states}=frameState(frameIndex),
-          projected=points.map(p=>({x:(p.x-viewport.x)/viewport.width,y:(p.y-viewport.y)/viewport.height}));
+        const {pose,viewport,states}=frameState(frameIndex),item=states.get(element.id),
+          entrance=item?Entrance.evaluate(element,assets.get(element.assetId),scene.canvas,item):null,
+          currentPoints=entrance?Composition.corners({...element,x:entrance.x,y:entrance.y,scale:entrance.scale},assets.get(element.assetId)):points,
+          projected=currentPoints.map(p=>({x:(p.x-viewport.x)/viewport.width,y:(p.y-viewport.y)/viewport.height}));
         const bounds={left:Math.min(...projected.map(p=>p.x)),right:Math.max(...projected.map(p=>p.x)),top:Math.min(...projected.map(p=>p.y)),bottom:Math.max(...projected.map(p=>p.y))};
         const inside=bounds.left>=safeRect.left-1e-10&&bounds.top>=safeRect.top-1e-10&&bounds.right<=safeRect.right+1e-10&&bounds.bottom<=safeRect.bottom+1e-10;
-        const sample={frameIndex,camera:pose,viewport,bounds,inside,visible:element.visible,drawingState:states.get(element.id)??'pending'};
+        const sample={frameIndex,camera:pose,viewport,bounds,inside,visible:element.visible,drawingState:item?.state??'pending',...(entrance?{entrance}:{})};
         if(!inside||!element.visible){failedFrameCount++;if(firstFailure===null)firstFailure=sample;}
         if(sampleSet.has(frameIndex))samples.push(sample);
       }

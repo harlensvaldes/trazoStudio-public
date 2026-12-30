@@ -27,6 +27,8 @@ class SceneAsset(StrictScene):
     strokes: int
     payload: str = Field(max_length=32*1024*1024)
 
+SceneEntranceMode = Literal["slide-left", "slide-right", "slide-top", "slide-bottom", "fade", "scale", "instant"]
+
 class SceneElement(StrictScene):
     id: str
     assetId: str
@@ -36,6 +38,13 @@ class SceneElement(StrictScene):
     scale: float
     rotation: float
     visible: bool
+    entrance: SceneEntranceMode | None = Field(default=None, description="Optional whole-Illustration entrance; omit for Draw strokes. Uses its one complete timeline clip.")
+
+    @model_validator(mode="after")
+    def explicit_entrance_not_null(self):
+        if "entrance" in self.model_fields_set and self.entrance is None:
+            raise ValueError("A supplied entrance cannot be null; omit it for Draw strokes.")
+        return self
 
 class SceneClip(StrictScene):
     elementId: str
@@ -221,6 +230,11 @@ class SceneUpdate(StrictScene):
     id: str
     changes: SceneChanges
 
+class SceneSetEntrance(StrictScene):
+    op: Literal["setEntrance"]
+    id: str
+    entrance: SceneEntranceMode | None = Field(description="Whole settled Illustration entrance mode; null restores Draw strokes. B2 requires one complete clip; no timing changes.")
+
 class SceneRemove(StrictScene):
     op: Literal["remove"]
     id: str
@@ -275,7 +289,7 @@ class SceneFitAndSplitTimelineZones(StrictScene):
     op: Literal["fitAndSplitTimelineZones"]
     clipId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
 
-SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneRemove | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
+SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneSetEntrance | SceneRemove | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
 
 class SceneEdit(SceneInput):
     expected: str = Field(pattern=r"^[a-f0-9]{64}$")

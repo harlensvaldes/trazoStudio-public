@@ -88,7 +88,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/INVENTORY.txt",
       "bytes": 353,
-      "sha256": "247605c8575453b37623b3f3a77fcc8ccbea028faa7999177d9834c089e3a958"
+      "sha256": "5e0e82030a42e5371df5e985160a6a555e114c2428a0c258f7beee811c0483af"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/LICENSE",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
-      "bytes": 2375,
-      "sha256": "3aebf6f747b699ebb29a8de27f949c9db106e2fbb6221d46c9112cb4ec3fa39a"
+      "bytes": 2299,
+      "sha256": "cf08238ea45f96a501cf9756d5db0b31683ad16edbc602509867c1792d6e2756"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -112,8 +112,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
-      "bytes": 1187,
-      "sha256": "8431e7b29aa795434769052c07d10d6670e5e0ba021aec08a1307786e37e456c"
+      "bytes": 1173,
+      "sha256": "a24d92af4505337fe9797c23f6b2084e89c4227580f2ee8e7fcf67a924a7575b"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -127,8 +127,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
-      "bytes": 2360,
-      "sha256": "54604ab4a366e449dc90f78c234877201eaab56a2b028afb94c040a2182f6199"
+      "bytes": 2276,
+      "sha256": "74980aa4dcfbff6384785b11b80eaab495955ac6f3712b9e27b4eb6973aafeb9"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -148,7 +148,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
       "bytes": 13461,
-      "sha256": "f873188f655167a62d674b1f96ad23ee7b38827f83ccaaab1fb2587b8e0c5a3b"
+      "sha256": "2f4b4884c7aaebbd11893b1e0af664f52075cb0a0ba5e2cb76e03cb1a5940d59"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 20986,
-      "sha256": "3ec75b63afb00b5ff528f1bf26dc1515680fb78bd8cd545832d9bf2f448b126c"
+      "bytes": 21803,
+      "sha256": "9a13851d0401c32bf8c8fed0bb12108d0a68d93e8496881978563c0bca8c4531"
     }
   ],
   "sharedModuleSource": [
@@ -683,7 +683,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "bc9b2f0f45d6f6b95ba8d234bce6746ca15c8b264e90bfddc3edba6845e9be71"
+      "sha256Lf": "d6920aa9eb836d715f5f40fc0a83844142104813c0fd477971c8631725b2395c"
     }
   ],
   "dependency": {
@@ -811,7 +811,7 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "03630dd8c4fdedf9f12b9a8fbc0dd8bd2bfc8cecbce4960add4242817946560a"
+        "sha256Lf": "3837130c340143850655bebcbc5efe7bfa5072faa2d348f456ca2ff0daf0914f"
       }
     ]
   },

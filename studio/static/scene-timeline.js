@@ -38,7 +38,7 @@
       !Array.isArray(t.clips)||t.clips.length>MAX_PARTS||(t.version===1&&t.clips.length!==elements.length))
       fail('The timeline must include all elements and respect duration limits.');
     const byElement=new Map(elements.map(e=>[e.id,e])),byAsset=new Map(assets.map(a=>[a.id,a])),seen=new Set(),clipIds=new Set(),partitions=new Map(),clips=[];
-    if(t.version===2)for(const e of elements){const info=assetInventory(byAsset.get(e.assetId));partitions.set(e.id,{info,seen:new Set()});}
+    if(t.version===2)for(const e of elements){const info=assetInventory(byAsset.get(e.assetId));partitions.set(e.id,{info,seen:new Set(),count:0});}
     for(const c of t.clips){
       keys(c,t.version===1?['elementId','startFrame','durationFrames']:['clipId','elementId','strokeIds','label','startFrame','durationFrames']);
       if(typeof c.elementId!=='string'||!byElement.has(c.elementId)||
@@ -48,6 +48,7 @@
       else{
         if(!identifier(c.clipId)||clipIds.has(c.clipId)||!label(c.label)||!Array.isArray(c.strokeIds)||!c.strokeIds.length)fail('Invalid part identity, label or stroke selection.');
         clipIds.add(c.clipId);const part=partitions.get(c.elementId);let prior=-1;
+        if(++part.count>1&&Object.hasOwn(byElement.get(c.elementId),'entrance'))fail('Entrance animations use one complete Illustration clip. Merge the parts or switch to Draw strokes.');
         for(const id of c.strokeIds){
           const index=part.info.index.get(id);
           if(typeof id!=='string'||index===undefined||index<=prior||part.seen.has(id))
@@ -87,6 +88,7 @@
     if(t.version!==2)fail('Enable stroke direction before splitting a clip.');
     validate(t,elements,assets);
     const c=t.clips.find(x=>x.clipId===clipId);
+    if(c&&Object.hasOwn(elements.find(e=>e.id===c.elementId),'entrance'))fail('Entrance animations use one complete Illustration clip. Switch to Draw strokes before splitting.');
     if(!c||!identifier(newClipId)||t.clips.some(x=>x.clipId===newClipId)||!label(partLabel)||!Array.isArray(strokeIds)||
       !strokeIds.length||strokeIds.length>=c.strokeIds.length||new Set(strokeIds).size!==strokeIds.length||
       !Number.isSafeInteger(firstDurationFrames)||firstDurationFrames<MIN_CLIP||c.durationFrames-firstDurationFrames<MIN_CLIP)
@@ -106,7 +108,9 @@
     validate(t,elements,assets);
     const clip=t.clips.find(c=>c.clipId===clipId);
     if(!clip)fail('Timeline clip not found.');
-    const element=elements.find(e=>e.id===clip.elementId),resource=assets.find(a=>a.id===element.assetId),info=assetInventory(resource);
+    const element=elements.find(e=>e.id===clip.elementId);
+    if(Object.hasOwn(element,'entrance'))fail('Entrance animations use one complete Illustration clip. Switch to Draw strokes before splitting.');
+    const resource=assets.find(a=>a.id===element.assetId),info=assetInventory(resource);
     const zoneByStroke=new Map(),partsByZone=new Map();
     for(const zone of info.zones)for(const id of zone.strokeIds)zoneByStroke.set(id,zone);
     for(const id of clip.strokeIds){

@@ -65,7 +65,7 @@
     for(const p of points){ctx.fillRect(p.x-hw,p.y-hh,hw*2,hh*2);ctx.strokeRect(p.x-hw,p.y-hh,hw*2,hh*2);}
     ctx.restore();
   }
-  function draw(ctx,scene,images,{selection=null,override=null,editorScale=1,instanceImages=null,camera=null}={}){
+  function draw(ctx,scene,images,{selection=null,override=null,editorScale=1,instanceImages=null,camera=null,instanceTransforms=null}={}){
     const w=ctx.canvas.width,h=ctx.canvas.height,hasCamera=camera!==null&&camera.zoom!==1,
       view=hasCamera?Camera.rect(camera,scene.canvas.width,scene.canvas.height):{x:0,y:0,width:scene.canvas.width,height:scene.canvas.height},
       k=Math.min(w/view.width,h/view.height),offsetX=(w-view.width*k)/2,offsetY=(h-view.height*k)/2,
@@ -80,9 +80,9 @@
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
     let selected=null;
     for(const item of scene.elements){
-      const e=override?.id===item.id?{...item,...override}:item;
-      if(!e.visible)continue;const a=assets.get(e.assetId),image=instanceImages===null?images.get(e.assetId):instanceImages.get(e.id);
-      ctx.save();ctx.translate(e.x,e.y);ctx.rotate(radians(e.rotation));ctx.scale(e.scale,e.scale);
+      const base=override?.id===item.id?{...item,...override}:item,pose=instanceTransforms?.get(item.id),e=pose?{...base,x:pose.x,y:pose.y,scale:pose.scale}:base;
+      if(!e.visible||pose?.opacity===0)continue;const a=assets.get(e.assetId),image=instanceImages===null?images.get(e.assetId):instanceImages.get(e.id);
+      ctx.save();if(pose&&pose.opacity!==1)ctx.globalAlpha*=pose.opacity;ctx.translate(e.x,e.y);ctx.rotate(radians(e.rotation));ctx.scale(e.scale,e.scale);
       if(image)ctx.drawImage(image,-a.width/2,-a.height/2,a.width,a.height);
       ctx.restore();
       if(selection===e.id)selected=e;

@@ -16,8 +16,8 @@
     },
     {
       "path": "dependencies.json",
-      "bytes": 2360,
-      "sha256": "54604ab4a366e449dc90f78c234877201eaab56a2b028afb94c040a2182f6199"
+      "bytes": 2276,
+      "sha256": "74980aa4dcfbff6384785b11b80eaab495955ac6f3712b9e27b4eb6973aafeb9"
     },
     {
       "path": "INSTALLATION.md",
@@ -27,7 +27,7 @@
     {
       "path": "INVENTORY.txt",
       "bytes": 353,
-      "sha256": "247605c8575453b37623b3f3a77fcc8ccbea028faa7999177d9834c089e3a958"
+      "sha256": "5e0e82030a42e5371df5e985160a6a555e114c2428a0c258f7beee811c0483af"
     },
     {
       "path": "LICENSE",
@@ -62,7 +62,7 @@
     {
       "path": "runtime-sources.json",
       "bytes": 13461,
-      "sha256": "f873188f655167a62d674b1f96ad23ee7b38827f83ccaaab1fb2587b8e0c5a3b"
+      "sha256": "2f4b4884c7aaebbd11893b1e0af664f52075cb0a0ba5e2cb76e03cb1a5940d59"
     },
     {
       "path": "SKILL.md",

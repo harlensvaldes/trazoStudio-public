@@ -6,7 +6,7 @@
   <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=scene004-loading1">
+  <link rel="stylesheet" href="/static/scene.css?v=scene005-entrance2">
 </head>
 <body class="scene-app">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
@@ -123,6 +123,20 @@
       <p id="scene-inspector-empty" class="scene-empty-note">Select an illustration on the canvas or in Layers to edit its position, scale and rotation.</p>
       <div id="scene-element-controls" hidden>
         <div id="scene-resource-note" class="scene-resource-note"></div>
+        <div class="scene-form scene-entrance-form">
+          <label for="scene-element-entrance">Entrance animation</label>
+          <select id="scene-element-entrance" aria-describedby="scene-entrance-note">
+            <option value="draw">Draw strokes</option>
+            <option value="slide-left">Slide in from left</option>
+            <option value="slide-right">Slide in from right</option>
+            <option value="slide-top">Slide in from top</option>
+            <option value="slide-bottom">Slide in from bottom</option>
+            <option value="fade">Fade in</option>
+            <option value="scale">Scale in</option>
+            <option value="instant">Instant</option>
+          </select>
+          <p id="scene-entrance-note" class="scene-entrance-note" aria-live="polite"></p>
+        </div>
         <form id="scene-element-form" class="scene-form">
           <label for="scene-element-name">Name</label><input id="scene-element-name" maxlength="120" required>
           <div class="scene-field-grid">
@@ -279,11 +293,12 @@
 <script src="/static/structured-compaction.js?v=ts003-ux5" defer></script>
 <script src="/static/project-format.js?v=ts094d" defer></script>
 <script src="/static/request-id.js?v=lan2" defer></script>
-<script src="/static/scene-timeline.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-timeline.js?v=scene005-entrance2" defer></script>
 <script src="/static/scene-camera.js?v=scene004-loading1" defer></script>
 <script src="/static/scene-audio.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-document.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-composition.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-entrance.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-document.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-composition.js?v=scene005-entrance2" defer></script>
 <script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
 <script src="/static/audiovisual-defaults.js?v=1" defer></script>
 <script src="/static/animation-timeline.js?v=ts094d" defer></script>
@@ -292,11 +307,11 @@
 <script src="/static/color-regions.js?v=1" defer></script>
 <script src="/static/color-editor-core.js?v=1-en1" defer></script>
 <script src="/static/illustration-visual-core.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-visual-core.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-interactive.js?v=scene004-loading1" defer></script>
+<script src="/static/scene-visual-core.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-interactive.js?v=scene005-entrance2" defer></script>
 <script src="/static/headless-contract-client.js?v=contract1" defer></script>
 <script src="/static/scene-audio-ui.js?v=contract1" defer></script>
-<script src="/static/scene-timeline-ui.js?v=contract1" defer></script>
-<script src="/static/scene-ui.js?v=contract1" defer></script>
+<script src="/static/scene-timeline-ui.js?v=scene005-entrance2" defer></script>
+<script src="/static/scene-ui.js?v=scene005-entrance2" defer></script>
 </body>
 </html>

@@ -6,6 +6,7 @@ const Timeline=require('../static/scene-timeline.js');
 const Camera=require('../static/scene-camera.js');
 const Audio=require('../static/scene-audio.js');
 const Composition=require('../static/scene-composition.js');
+const Entrance=require('../static/scene-entrance.js');
 const Visual=require('./visual_runtime.cjs');
 const NativeScene=require('./scene_runtime.cjs');
 const {createCanvas,Image}=require('@napi-rs/canvas');
@@ -52,15 +53,15 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
         cueIds=atEnd&&!final?[...item.completedClipIds,item.activeClipId]:item.completedClipIds;
       return {e,item,isActive,atEnd,done,cueIds};
     });
-    let native=null,raster=null;
+    let native=null,entrance=null,raster=null;
     const gapKey=visibleClip===null?JSON.stringify([...(camera?[camera]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
     if(gapKey!==null&&gapRaster?.key===gapKey)raster=gapRaster;
     if(!raster){
       // Warm missing static states before preparing the active native renderer;
       // retain only one compressed cumulative raster per instance.
-      const ready=new Map();
+      const ready=new Map(),instanceTransforms=new Map();
       for(const r of resolved){
-        if(r.done){if(!settled.has(r.e.assetId))release();ready.set(r.e.id,nativeSettled(r.e));}
+        if(r.done||r.isActive&&Entrance.mode(r.e)!=='draw'){if(!settled.has(r.e.assetId))release();ready.set(r.e.id,nativeSettled(r.e));}
         else if((!r.isActive||r.atEnd)&&r.cueIds.length){
           if(partial.get(r.e.id)?.key!==JSON.stringify(r.cueIds))release();
           ready.set(r.e.id,nativePartial(r.e,r.cueIds));
@@ -69,7 +70,9 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
       let activeImage=null;
       for(const r of resolved){
         if(!r.isActive)continue;
-        const {e,item}=r,clip=clips.get(item.activeClipId),p=ensureActive(e,clip,item.completedClipIds),value=Core.evaluateBlock(Visual,p,item,clip),at=value.at;
+        const {e,item}=r;
+        if(Entrance.mode(e)!=='draw'){release();entrance=Entrance.evaluate(e,assets.get(e.assetId),scene.canvas,item);instanceTransforms.set(e.id,entrance);continue;}
+        const clip=clips.get(item.activeClipId),p=ensureActive(e,clip,item.completedClipIds),value=Core.evaluateBlock(Visual,p,item,clip),at=value.at;
         native=value.diagnostic;
         if(r.atEnd){if(at.drawingProgress!==1||at.completed.length!==p.c.art.paths.length)fail('The block did not complete its strokes.');release();continue;}
         p.prepared.renderer.draw(value.drawing,value.color,at.phase,value.mapped);
@@ -79,13 +82,13 @@ function prepareRegions(scene,{profile,width,height,resourceDimensions}){
       // Decode static PNGs lazily during shared Z composition, avoiding a
       // decoded 1024-square image cache per instance.
       const instanceImages={get(id){if(activeImage?.id===id)return decode(activeImage.data);const data=ready.get(id);return data?decode(data):undefined;}};
-      Composition.draw(ctx,scene,new Map(),{instanceImages,camera});
+      Composition.draw(ctx,scene,new Map(),{instanceImages,camera,...(instanceTransforms.size?{instanceTransforms}:{})});
       ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();
       const png=canvas.toBuffer('image/png');raster={key:gapKey,data:png.toString('base64'),sha256:createHash('sha256').update(png).digest('hex')};
       if(gapKey!==null)gapRaster=raster;
     }
     const memory=process.memoryUsage();return {data:raster.data,sha256:raster.sha256,width,height,fingerprint,profile,backend:'@napi-rs/canvas',
-      evaluation:{...timed,native,...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,frameIndex)}:{})},renderMs:performance.now()-started,memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
+      evaluation:{...timed,native,...(entrance?{entrance}:{}),...(camera?{camera}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,frameIndex)}:{})},renderMs:performance.now()-started,memory:{rssBytes:memory.rss,heapUsedBytes:memory.heapUsed}};
   }
   function dispose(){if(disposed)return;disposed=true;release();settled.clear();partial.clear();gapRaster=null;canvas.width=canvas.height=1;}
   return {frame,dispose,width,height,count,fps:FPS,fingerprint,profile};

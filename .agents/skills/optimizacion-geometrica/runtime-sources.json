@@ -299,7 +299,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "bc9b2f0f45d6f6b95ba8d234bce6746ca15c8b264e90bfddc3edba6845e9be71"
+      "sha256Lf": "d6920aa9eb836d715f5f40fc0a83844142104813c0fd477971c8631725b2395c"
     }
   ],
   "liveDiscoveryRequired": true,
@@ -394,7 +394,7 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "03630dd8c4fdedf9f12b9a8fbc0dd8bd2bfc8cecbce4960add4242817946560a"
+        "sha256Lf": "3837130c340143850655bebcbc5efe7bfa5072faa2d348f456ca2ff0daf0914f"
       }
     ]
   },

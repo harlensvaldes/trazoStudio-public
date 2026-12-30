@@ -11,6 +11,9 @@
     const timeline=()=>h.scene().timeline,secs=n=>Number((n/FPS).toFixed(4)).toString(),frames=n=>Math.round(n*FPS);
     const audioUI=globalThis.SceneAudioUI.create(h,{track,scroll,pause:()=>{pendingPlay=false;playToken++;cancelScrub();pausePlayback();},seekAt:scrubFromPointer,blocked:()=>h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag),changed:()=>{h.syncDisabled();lock();}});
     const clipKey=c=>c.clipId||c.elementId;
+    const entranceMode=c=>c?globalThis.SceneEntrance.mode(h.scene().elements.find(e=>e.id===c.elementId)):'draw';
+    const isDraw=c=>entranceMode(c)==='draw';
+    const entranceSplitHint='Choose Draw strokes in Element Properties to split this entrance into stroke parts or zones.';
     // Stable per-Illustration palette: sorted clip IDs, never timeline order.
     // Only multi-part instances receive colors; authored artwork is untouched.
     const ZONE_COLORS=[[205,66,79,29],[12,72,81,28],[140,42,76,26],[270,54,83,32],[44,78,74,26],[177,47,78,26],[330,54,82,29],[91,50,73,25],[235,61,83,32],[23,68,72,26],[294,52,75,27],[160,52,71,23],[2,62,73,30],[64,48,80,25],[218,39,73,23],[315,35,72,24]];
@@ -26,7 +29,7 @@
     }
     function planReorder(ids){const s=h.scene();return globalThis.SceneTimeline.planReorderParts(s.timeline,s.elements,s.assets,{clipIds:ids});}
     function reorderStatus(text='',invalid=false){const status=$('scene-timeline-reorder-status');status.dataset.invalid=String(invalid);status.textContent=text;}
-    function reorderDefault(){const c=currentClip(),run=c?reorderRun(timeline(),clipKey(c)):[];return !c?'Drag parts to reorder, or move into free space.':run.length<2?'Drag into free space to move in time.':'Drag over a neighboring part to reorder, or into free space to move in time.';}
+    function reorderDefault(){const c=currentClip(),run=c?reorderRun(timeline(),clipKey(c)):[];return !c?'Drag parts to reorder, or move into free space.':!isDraw(c)?'Drag into free space to move this entrance. Choose Draw strokes to split.':run.length<2?'Drag into free space to move in time.':'Drag over a neighboring part to reorder, or into free space to move in time.';}
     function syncReorder(locked,c,t){
       const visible=t?.version===2,run=c?reorderRun(t,clipKey(c)):[],index=run.findIndex(v=>clipKey(v)===clipKey(c));
       $('scene-timeline-reorder-tools').hidden=!visible;
@@ -99,7 +102,7 @@
     function closeSplit(){const form=$('scene-timeline-split-form'),wasOpen=!form.hidden;splitOpen=false;form.hidden=true;delete form.dataset.clipId;$('scene-timeline-split').setAttribute('aria-expanded','false');if(wasOpen)h.fit();}
     function openSplit(){
       leaveCameraEdit();closeZonePlan();closeMerge();pausePlayback();
-      const c=currentClip();if(!c?.strokeIds||c.strokeIds.length<2||c.durationFrames<60)return;
+      const c=currentClip();if(!isDraw(c)){h.notice(entranceSplitHint,'info');return;}if(!c?.strokeIds||c.strokeIds.length<2||c.durationFrames<60)return;
       const select=$('scene-timeline-split-method'),count=$('scene-timeline-split-count'),label=$('scene-timeline-split-label');
       select.replaceChildren(el('option','','First N strokes in clip'));select.firstChild.value='first';
       splitOptions=new Map();
@@ -126,6 +129,7 @@
     }
     function openZonePlan(){
       const t=timeline(),c=currentClip();if(t?.version!==2||!c||h.locked()||drag)return;
+      if(!isDraw(c)){h.notice(entranceSplitHint,'info');return;}
       leaveCameraEdit();pausePlayback();closeSplit();closeMerge();
       const s=h.scene(),plan=globalThis.SceneTimeline.planZoneSplit(t,s.elements,s.assets,{clipId:c.clipId});
       zonePlan=plan;zonePlanFingerprint=h.fingerprint();
@@ -620,17 +624,18 @@
       $('scene-timeline-enable').disabled=locked||!h.scene().elements.length;
       $('scene-timeline-toggle').disabled=locked;
       $('scene-timeline-upgrade').disabled=locked||!t||t.version!==1||!t.clips.length;
-      $('scene-timeline-split').disabled=locked||t?.version!==2||!c||c.strokeIds.length<2||c.durationFrames<60;
-      $('scene-timeline-split-zones').disabled=locked||t?.version!==2||!c;
-      $('scene-timeline-zones-apply').disabled=locked||!zonePlan?.canSplit;
-      $('scene-timeline-zones-fit-apply').disabled=locked||!zoneFitPlan?.canFit;
+      $('scene-timeline-split').disabled=locked||t?.version!==2||!c||!isDraw(c)||c.strokeIds.length<2||c.durationFrames<60;
+      $('scene-timeline-split-zones').disabled=locked||t?.version!==2||!c||!isDraw(c);
+      $('scene-timeline-split-zones').title=!isDraw(c)?entranceSplitHint:'Split by the existing Illustration zones.';
+      $('scene-timeline-zones-apply').disabled=locked||!isDraw(c)||!zonePlan?.canSplit;
+      $('scene-timeline-zones-fit-apply').disabled=locked||!isDraw(c)||!zoneFitPlan?.canFit;
       $('scene-timeline-zones-cancel').disabled=locked;
-      $('scene-timeline-merge').disabled=locked||t?.version!==2||!c;
+      $('scene-timeline-merge').disabled=locked||t?.version!==2||!c||!isDraw(c);
       $('scene-timeline-merge-other').disabled=locked||!mergeCandidates.size;
       $('scene-timeline-merge-label').disabled=locked||!mergePlan?.canMerge;
       $('scene-timeline-merge-apply').disabled=locked||!mergePlan?.canMerge||!mergeLabelValid();
       $('scene-timeline-merge-cancel').disabled=locked;
-      $('scene-timeline-split').title=c?.strokeIds?.length<2?'The clip must contain at least two strokes.':c?.durationFrames<60?'Extend the clip to at least 2 seconds before splitting.':'Select a zone, group or range of strokes.';
+      $('scene-timeline-split').title=!isDraw(c)?entranceSplitHint:c?.strokeIds?.length<2?'The clip must contain at least two strokes.':c?.durationFrames<60?'Extend the clip to at least 2 seconds before splitting.':'Select a zone, group or range of strokes.';
       for(const input of $('scene-timeline-split-form').querySelectorAll('input,select,button'))input.disabled=locked;
       if(splitOpen&&!locked){$('scene-timeline-split-count').disabled=$('scene-timeline-split-method').value!=='first';updateSplit();}
       for(const id of ['scene-timeline-seek','scene-timeline-frame','scene-timeline-duration','scene-timeline-apply','scene-timeline-playhead-handle'])$(id).disabled=locked||!t;
@@ -664,7 +669,7 @@
       if(!t||!expanded||t.version!==2){closeSplit();closeZonePlan();closeMerge();}
       if((!t||!expanded)&&cameraEdit){cameraEdit=false;h.repaint();}
       $('scene-timeline-body').hidden=!t||!expanded;$('scene-timeline-toggle').textContent=expanded?'Collapse':'Expand';$('scene-timeline-toggle').setAttribute('aria-expanded',String(expanded));
-      $('scene-timeline-summary').textContent=t?secs(t.durationFrames)+' s · '+t.clips.length+(t.version===2?' parts · stroke direction':' elements · drawing order'):'Drawing order independent of layer order';
+      $('scene-timeline-summary').textContent=t?secs(t.durationFrames)+' s · '+t.clips.length+(t.clips.some(c=>!isDraw(c))?(t.version===2?' parts':' elements')+' · drawing and entrances':t.version===2?' parts · stroke direction':' elements · drawing order'):'Drawing order independent of layer order';
       if(!t){position=0;clips.replaceChildren();renderCamera();audioUI.render();lock();return;}
       seek.max=String(Math.max(0,t.durationFrames-1));updatePlayhead();renderRuler(t);
       const c=currentClip();selectedClipId=c?clipKey(c):null;setInput('scene-timeline-duration',t.durationFrames);setInput('scene-timeline-start',c?.startFrame);setInput('scene-timeline-clip-duration',c?.durationFrames);
@@ -678,10 +683,11 @@
         button.type='button';button.dataset.elementId=c.elementId;button.dataset.clipId=clipKey(c);button.dataset.part=String(t.version===2);button.style.left=(c.startFrame/t.durationFrames*100)+'%';button.style.width=(c.durationFrames/t.durationFrames*100)+'%';
         if(palette.has(c.clipId)){const color=palette.get(c.clipId),[hue,sat,light,dark]=ZONE_COLORS[color];button.dataset.zoneColor=String(color);for(const [k,v] of [['hue',hue],['sat',sat+'%'],['light',light+'%'],['dark',dark+'%']])button.style.setProperty('--zone-'+k,v);}
         button.setAttribute('aria-pressed',String(clipKey(c)===selectedClipId));
-        const name=(e?.name||c.elementId)+(t.version===2?' · '+c.label:'');
-        button.title=name+' · '+secs(c.startFrame)+'–'+secs(c.startFrame+c.durationFrames)+' s';
+        const name=(e?.name||c.elementId)+(t.version===2?' · '+c.label:''),mode=entranceMode(c),draw=mode==='draw',label=h.entranceLabel(mode);
+        button.dataset.entrance=mode;
+        button.title=(draw?name:(e?.name||c.elementId)+' · '+label)+' · '+secs(c.startFrame)+'–'+secs(c.startFrame+c.durationFrames)+' s';
         button.setAttribute('aria-label',button.title+(t.version===2?'. Drag over a neighboring part to reorder, or into free space to move in time.':'. Drag to move, or select and edit timing.'));
-        button.append(el('span','',t.version===2?c.label:name),el('small','',secs(c.durationFrames)+' s'+(t.version===2?' · '+c.strokeIds.length+' strokes':'')));
+        button.append(el('span','',draw?(t.version===2?c.label:name):label+' · '+(e?.name||c.elementId)),el('small','',secs(c.durationFrames)+' s'+(draw&&t.version===2?' · '+c.strokeIds.length+' strokes':'')));
         button.addEventListener('pointerdown',event=>beginDrag(event,c,button));
         button.addEventListener('pointermove',moveDrag);
         button.addEventListener('pointerup',event=>finishDrag(event,true));
@@ -690,7 +696,7 @@
         button.addEventListener('click',event=>{if(event.detail===0&&!h.locked())chooseClip(c);});
         clips.append(button);
       }
-      $('scene-timeline-help').textContent='Drag into free space to move a clip in time; drag over a neighboring part of the same Illustration to reorder. Gaps are pauses; a clip includes the color phase if present. Interactive preview has no MP4 export limit. '+(s.audio?'MP4 export includes the Voice/Music mix.':'Silent MP4 export.')+' Maximum 20 s in this version.'+(t.durationFrames>VIDEO_CAP?' Shorten the scene to 20 s to export an MP4.':'')+(t.version===2?' Color appears after the final part of each Illustration is complete.':'');
+      $('scene-timeline-help').textContent=(c&&!isDraw(c)?'Selected entrance: '+h.entranceLabel(entranceMode(c))+'. '+entranceSplitHint+' ':'')+'Drag into free space to move a clip in time; drag over a neighboring part of the same Illustration to reorder. Gaps are pauses; a Draw strokes clip includes the color phase if present. Interactive preview has no MP4 export limit. '+(s.audio?'MP4 export includes the Voice/Music mix.':'Silent MP4 export.')+' Maximum 20 s in this version.'+(t.durationFrames>VIDEO_CAP?' Shorten the scene to 20 s to export an MP4.':'')+(t.version===2?' For Draw strokes, color appears after the final part of each Illustration is complete.':'');
       renderCamera();audioUI.render();lock();
     }
     function commitSchedule(t,id){
@@ -774,7 +780,7 @@
     $('scene-timeline-split-duration').oninput=()=>updateSplit();
     $('scene-timeline-split-form').onsubmit=event=>{
       event.preventDefault();if(h.locked()||drag||!splitOpen)return;
-      const c=currentClip(),ids=selectedStrokeIds();if(!c)return;
+      const c=currentClip(),ids=selectedStrokeIds();if(!c||!isDraw(c))return;
       const newClipId='c_'+globalThis.TrazoRequestId.create(),label=$('scene-timeline-split-label').value.trim()||'First part';
       const firstDurationFrames=frames($('scene-timeline-split-duration').valueAsNumber);
       if(h.apply({op:'splitTimelineClip',clipId:c.clipId,newClipId,strokeIds:ids,label,firstDurationFrames},c.elementId)){
