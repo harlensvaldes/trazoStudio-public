@@ -1,7 +1,7 @@
 {
   "name": "optimizacion-geometrica",
   "version": "0.2.1",
-  "release": "PUBLIC-STORY-TRANSITIONS-HEADER-RUNTIME",
+  "release": "PUBLIC-SCENE-CAMERA-AUTO-RUNTIME",
   "status": "stable operational contract; per-assignment validation required",
   "files": [
     {
@@ -17,7 +17,7 @@
     {
       "path": "dependencies.json",
       "bytes": 2276,
-      "sha256": "98fe7dc253602f16a90cfe92da6bee24acaea20fccdf31eb34860ab7ab7ce8d7"
+      "sha256": "a27180c667e334f46c73b11130ea73dd38286e7cc6a8715dbe153af0399167a6"
     },
     {
       "path": "INSTALLATION.md",
@@ -27,7 +27,7 @@
     {
       "path": "INVENTORY.txt",
       "bytes": 353,
-      "sha256": "1f4f04f8d8e7210901b26272b836ded7199c54f1b33d9607042e09abd02b475e"
+      "sha256": "8bd0f4cc054296705b648e2abb8d16f612a6a059e34f2bcd06007c9aef095d7d"
     },
     {
       "path": "LICENSE",
@@ -61,8 +61,8 @@
     },
     {
       "path": "runtime-sources.json",
-      "bytes": 13567,
-      "sha256": "5266289976c239a1dc6e66067087f91812a80e194884f212bb6dfd982dc3870f"
+      "bytes": 13560,
+      "sha256": "c308806cef0ad9c076c9f3ad2e01018ea311a442ffc774bb6800ddefc34cdd86"
     },
     {
       "path": "SKILL.md",

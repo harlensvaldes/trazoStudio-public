@@ -6,7 +6,7 @@
   <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=artist011a">
+  <link rel="stylesheet" href="/static/scene.css?v=scene-camera-auto001">
 <link rel="stylesheet" href="/static/scene-artist-workspace.css?v=artist003a2">
 <link rel="stylesheet" href="/static/project-size-ui.css?v=artist005a">
   <link rel="stylesheet" href="/static/studio-header.css?v=studio-header001a">
@@ -127,6 +127,7 @@
       <p id="scene-inspector-empty" class="scene-empty-note">Select an illustration on the canvas or in Layers to edit its position, scale and rotation.</p>
       <div id="scene-element-controls" hidden>
         <div id="scene-resource-note" class="scene-resource-note"></div>
+        <button id="scene-shot-frame" class="scene-btn" type="button" title="Frame the selected drawing; hold the camera throughout its clip">Frame selection</button><p id="scene-shot-hint" class="scene-entrance-note">Automatic framing follows the drawing.</p>
         <div class="scene-form scene-entrance-form">
           <label for="scene-element-entrance">Entrance animation</label>
           <select id="scene-element-entrance" aria-describedby="scene-entrance-note">
@@ -251,7 +252,14 @@
       </form>
     </div>
     <section id="scene-camera-controls" class="scene-camera-controls" aria-label="Camera keyframe controls">
-      <div class="scene-camera-actions">
+      <div class="scene-shot-controls">
+        <p id="scene-shot-guide" class="scene-entrance-note">Automatic framing is saved with each drawing. Choose Frame selection to adjust it visually.</p>
+        <button id="scene-shot-mode" class="scene-btn" type="button">Use manual camera</button><div id="scene-overview-controls"><label class="scene-check"><input id="scene-overview-toggle" type="checkbox"> Final overview</label><p id="scene-overview-status" class="scene-entrance-note" role="status" aria-live="polite"></p></div><div id="scene-shot-draft" hidden><strong id="scene-shot-name"></strong><p id="scene-shot-status" class="scene-entrance-note" role="status" aria-live="polite"></p>
+          <div class="scene-camera-actions"><button id="scene-shot-fit" class="scene-btn" type="button">Fit selection</button><button id="scene-shot-full" class="scene-btn" type="button">Full paper</button></div>
+          <div class="scene-camera-actions"><button id="scene-shot-match" class="scene-btn" type="button">Match previous</button><button id="scene-shot-cancel" class="scene-btn" type="button">Done</button></div>
+        </div>
+      </div>
+      <details id="scene-camera-advanced"><summary>Advanced keyframes</summary><div class="scene-camera-actions">
         <button id="scene-camera-edit" class="scene-btn" type="button" aria-pressed="false" title="Edit camera framing on the full paper">Edit camera</button>
         <button id="scene-camera-add" class="scene-btn" type="button" title="Add a camera keyframe at the playhead">Add keyframe</button>
         <span id="scene-camera-status" role="status" aria-live="polite"></span>
@@ -263,7 +271,7 @@
         <label>Zoom (×)<input id="scene-camera-zoom" type="number" min="1" max="8" step="any" required></label>
         <label>Incoming easing<select id="scene-camera-easing"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="cut">Cut</option></select></label>
         <div><button id="scene-camera-apply" class="scene-btn scene-primary" type="submit">Apply keyframe</button><button id="scene-camera-delete" class="scene-btn scene-danger" type="button">Delete keyframe</button></div>
-      </form>
+      </form></details>
     </section>
 
     <section id="scene-audio-controls" class="scene-audio-controls" aria-label="Audio settings">
@@ -350,7 +358,7 @@
       <p class="scene-timeline-zones-note">Only touching clips of the same Illustration instance can merge. Internal stroke timing is recalculated; other clips and scene duration stay unchanged.</p>
     </section>
 
-    <p id="scene-timeline-help" class="scene-timeline-help">Drag a clip to move it in time or edit its timing. Gaps are pauses; a clip includes the color phase if present. Interactive preview has no MP4 export limit. Silent MP4 export · maximum 20 s in this version.</p>
+    <p id="scene-timeline-help" class="scene-timeline-help">Drag a clip to move it in time or edit its timing. Gaps are pauses; a clip includes the color phase if present. Fresh scenes frame each drawing automatically. Camera &gt; Final overview uses only existing trailing time; manual camera remains available. Interactive preview has no MP4 export limit. Silent MP4 export · maximum 20 s in this version.</p>
   </div>
 </section>
 
@@ -388,9 +396,10 @@
 <script src="/static/project-gif-ui.js?v=artist011a" defer></script>
 <script src="/static/scene-audio-ui.js?v=artist005a2" defer></script>
 <script src="/static/scene-subtitles-ui.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-timeline-ui.js?v=artist011a" defer></script>
+<script src="/static/scene-camera-shots.js?v=scene-camera-auto001" defer></script>
+<script src="/static/scene-timeline-ui.js?v=scene-camera-auto001" defer></script>
 <script src="/static/project-save.js?v=artist001-save1" defer></script>
-<script src="/static/scene-ui.js?v=studio-header001a" defer></script>
+<script src="/static/scene-ui.js?v=scene-camera-auto001" defer></script>
 <script src="/static/scene-artist-workspace.js?v=artist003a5" defer></script>
 <script src="/static/studio-header.js?v=studio-header001a" defer></script>
 </body>

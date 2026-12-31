@@ -4,7 +4,7 @@
   const D=globalThis.SceneDocument,C=globalThis.SceneComposition,Canonical=globalThis.TrazosDeterministas.canonical,Delivery=globalThis.ProjectDelivery,SizeUI=globalThis.ProjectSizeUI,HistoryBudget=globalThis.SceneHistoryBudget;
   const $=id=>document.getElementById(id),canvas=$('scene-canvas'),ctx=canvas.getContext('2d'),stage=$('scene-stage'),paper=$('scene-paper'),scrollSpace=$('scene-scroll-space');
   const API='/api/headless/scenes/',MAX_HISTORY=64,MIN_ZOOM=.1,MAX_ZOOM=3,ZOOM_STEP=1.25;
-  let scene=D.create(),selection=null,past=[],future=[],cache=new Map(),saved=D.fingerprint(scene),busy=null,drag=null,savePending=false,layout={k:1,dx:0,dy:0};
+  let scene=D.create(),autoCamera=true,selection=null,past=[],future=[],cache=new Map(),saved=D.fingerprint(scene),busy=null,drag=null,savePending=false,layout={k:1,dx:0,dy:0};
   // Viewport state is editor-only: never passed to SceneDocument or persisted.
   let timelineUI=null;
   let viewZoom=1,viewFit=true,viewportFormat='',pan=null,spacePan=false,stageHovered=false,layerDrag=null;
@@ -106,28 +106,46 @@
       if(setScene(next,selection))notice('Unused Illustration removed: '+asset.title+'. '+(undoable?'Undo restores it.':'This removal cannot be undone.'),'success');
     }catch(error){report(error);}
   }
-  function setScene(next,nextSelection,{record=true}={}){
+  const Auto=globalThis.SceneCameraShots;
+  function autoApply(operation){
+    if(!autoCamera||operation.op==='setCamera')return D.apply(scene,operation,{expected:fingerprint()});
+    const base=scene.camera?D.apply(scene,{op:'setCamera',camera:null}):scene;
+    let next=D.apply(base,operation,{expected:D.fingerprint(base)});
+    if(!next.timeline&&next.elements.length)next=D.apply(next,{op:'enableTimeline'});
+    const camera=Auto.build(scene,next);return camera?D.apply(next,{op:'setCamera',camera}):next;
+  }
+  function changeAutoCamera(enabled){
+    if(busy||drag||pan||layerDrag||timelineUI?.dragging()||enabled===autoCamera)return false;
+    try{
+      if(enabled&&scene.camera&&!Auto.owned(scene)&&!window.confirm('Replace existing manual camera framing with automatic shots? Undo restores the original camera.'))return false;
+      let next=scene;
+      if(enabled){if(!next.timeline&&next.elements.length)next=D.apply(next,{op:'enableTimeline'});const camera=Auto.build({elements:[],canvas:next.canvas},next);if(camera)next=D.apply(next,{op:'setCamera',camera});}
+      else if(scene.camera)next=D.apply(scene,{op:'setCamera',camera:Auto.manual(scene.camera)});
+      return setScene(next,selection,{nextMode:enabled});
+    }catch(error){report(error);return false;}
+  }
+  function setScene(next,nextSelection,{record=true,nextMode=autoCamera}={}){
     const changed=D.fingerprint(next)!==fingerprint();
-    if(changed&&record){past.push({scene,selection});if(past.length>MAX_HISTORY)past.shift();future=[];}
-    scene=next;selection=scene.elements.some(e=>e.id===nextSelection)?nextSelection:null;
+    if(changed&&record){past.push({scene,selection,autoCamera});if(past.length>MAX_HISTORY)past.shift();future=[];}
+    scene=next;autoCamera=nextMode;selection=scene.elements.some(e=>e.id===nextSelection)?nextSelection:null;
     pruneHistory();pruneCache();render();
     return changed;
   }
   function apply(operation,nextSelection=selection){
     if(busy||drag||pan||layerDrag||timelineUI?.dragging())return false;
-    try{const next=D.apply(scene,operation,{expected:fingerprint()});return setScene(next,nextSelection);}
+    try{const next=autoApply(operation);return setScene(next,nextSelection);}
     catch(error){report(error);render();return false;}
   }
   function restoreHistory(direction){
     if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;
     const source=direction==='undo'?past:future,target=direction==='undo'?future:past;
     const entry=source.pop();if(!entry)return;
-    target.push({scene,selection});scene=entry.scene;selection=entry.selection;pruneHistory();pruneCache();render();
+    target.push({scene,selection,autoCamera});scene=entry.scene;autoCamera=entry.autoCamera??Auto.owned(scene);selection=entry.selection;pruneHistory();pruneCache();render();
   }
   function select(id){if(layerDrag)return;selection=scene.elements.some(e=>e.id===id)?id:null;render();}
-  function replaceScene(next,previewCache){
+  function replaceScene(next,previewCache,fresh=false){
     for(const [id,entry] of cache)if(previewCache.get(id)!==entry)disposeEntry(entry);
-    scene=next;selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewFit=true;viewportFormat='';$('scene-history-status').hidden=true;$('scene-history-status').textContent='';titleRendered=null;render();
+    scene=next;autoCamera=fresh||(!next.elements.length&&!next.camera)||Auto.owned(next);selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewFit=true;viewportFormat='';$('scene-history-status').hidden=true;$('scene-history-status').textContent='';titleRendered=null;render();
   }
   function download(blob,name){
     const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);
@@ -144,7 +162,7 @@
       const payload=await utf8(file,D.LIMITS.assetBytes);assertActive(job);
       const asset=D.resource(payload,file.name.replace(/\.trazo$/i,'')),id=makeId(),existing=scene.assets.find(a=>a.id===asset.id);
       // Ask the shared document to validate the proposed mutation before allocating a preview.
-      const next=D.apply(scene,existing?{op:'addExisting',assetId:existing.id,id}:{op:'add',asset,id},{expected:fingerprint()});
+      const next=autoApply(existing?{op:'addExisting',assetId:existing.id,id}:{op:'add',asset,id});
       let entry=cache.get(asset.id),created=false;
       try{
         if(!entry){entry=await assetPreview(asset,job);created=true;}
@@ -175,7 +193,7 @@
   $('scene-import-file').onchange=event=>{const file=event.target.files?.[0];event.target.value='';if(file)void importFile(file);};
   $('scene-open-file').onchange=event=>{const file=event.target.files?.[0];event.target.value='';if(file)void openFile(file);};
   $('scene-new').onclick=()=>{
-    if(busy||!tryReplace())return;replaceScene(D.create(),new Map());notice('New scene. Choose the format and add your illustrations.');
+    if(busy||!tryReplace())return;replaceScene(D.create(),new Map(),true);notice('New scene. Choose the format and add your illustrations.');
   };
   $('scene-save').onclick=async()=>{
     if(busy||drag||savePending||!commitTitleDraft())return;
@@ -644,6 +662,6 @@
   });
   window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag||savePending){event.preventDefault();event.returnValue='';}});
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>fit()).observe(stage);else window.addEventListener('resize',fit);
-  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
+  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,autoCamera:()=>autoCamera,changeAutoCamera,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
   render();
 })();

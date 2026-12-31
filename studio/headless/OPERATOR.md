@@ -235,6 +235,20 @@ zone/merge/reorder plans and camera keyframes are supported. Drawing clips
 are non-overlapping integer frame intervals at 30 fps, minimum 30 frames;
 camera interpolates or cuts independently. Completed ink persists, while
 color and shadows settle only on an instance's final drawing part.
+
+Studio automatic camera framing is an editing convenience, not a new
+Headless authoring operation. Fresh Scene workspaces create ordinary
+drawing clips and camera shots when illustrations are placed. Camera
+poses remain fixed during each drawing; moves use existing gaps, and
+adjacent drawings cut. The optional Final overview uses trailing time
+only and never extends drawing/audio timing implicitly. Studio saves
+the resulting standard native camera keyframes, which Headless renders
+unchanged. Headless authors must explicitly send valid setCamera
+keyframes after changing geometry or timing when camera framing should
+follow those edits. Do not invent automatic operations or rewrite
+Studio-owned key IDs. A valid populated legacy Scene without automatic
+ownership is opened in Manual mode. Existing native schema and renderer
+are unchanged.
 Use setHand with element id and hand {assetId,size,motion} or null to remove.
 Original A–D catalog; size 10–400 percent of paper reference; CLASSIC or
 NATURAL-LITE. Off by absence, no automatic enable from imported Illustration.

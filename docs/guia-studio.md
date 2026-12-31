@@ -54,6 +54,8 @@ In **Strokes**, use the lasso tool beside the canvas to select entire paths; Shi
 5. Press **Play**, or move **Position** and click **View frame** to inspect a particular moment. The scene may take a little time to prepare. **Scene PNG** is a static composition export, not a moving video.
 6. When the shot looks right, enter a name in the **Scene** field and click **Save scene**. Save Cactus-01.scene and reopen it with **Open** to verify its contents. Make a second short Scene with the same format (you can reopen the first, change the name or composition, and save a separate Cactus-02.scene download).
 
+Fresh Scenes use automatic camera framing. Placing illustrations creates ordinary drawing clips and fixed camera shots. Select a shot to adjust its crop directly, Fit selection, Full paper or Match previous. Camera moves use existing gaps; adjacent drawings cut. Enable **Final overview** only with at least 1.8 seconds of unused trailing time (0.8 seconds movement and at least 1 second hold). It fits artwork still visible on the final frame; it does not extend the scene or retime audio. Use Manual mode for explicit native keyframes. A populated legacy scene without automatic ownership opens in Manual mode unchanged.
+
 Optional direction tools in the Timeline include **Split clip**, **Split by zones**, **Merge clips**, native entrance and exit modes, hold timing, camera keyframes, **Voice** and **Music** import, and **Import SRT / TXT** for subtitles. Review timing and safe placement before export. TXT imports estimate timing across the specified range; they do not recognize speech. SRT imports use its timecodes. Audio import needs the local FFmpeg tools.
 
 ## 3. Story: assemble the sequence

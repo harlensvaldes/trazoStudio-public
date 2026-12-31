@@ -3,3 +3,5 @@ This independent public source edition includes Illustration, Scene composition,
 The artist-workflow update keeps the same original public media and independent history. It includes the current launcher, Illustration and contextual Scene/Story workflows, safe project saving, advisory ink inspection, native drawing hand support, GIF preview and lossless bounded rendering improvements. No private diagnostic media or historical production reports are distributed. See VERIFICATION.md for precisely exercised cases.
 
 The Story transition and shared Studio header update adds seven explicit inserted transition effects, with exact original Scene timing/audio preserved and backward-compatible legacy fades. Public assets and license remain unchanged.
+
+Scene Studio now supports automatic framing on illustration placement, editable drawing shots and an optional final composition overview using existing trailing time. The saved project still contains ordinary native camera keys; Headless renders those keys and does not automatically author shots.

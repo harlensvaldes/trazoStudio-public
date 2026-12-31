@@ -88,7 +88,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/INVENTORY.txt",
       "bytes": 353,
-      "sha256": "8bd0f4cc054296705b648e2abb8d16f612a6a059e34f2bcd06007c9aef095d7d"
+      "sha256": "35681406ae6cb3cf144d8f6cccd63c4bb6e052385ebb8f4dd1f0a4f4f8a780fa"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/LICENSE",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
-      "bytes": 2307,
-      "sha256": "c8321ef0876dae3bf28db6d2d162e48c7f1a8575bf8264bb5ee0d38fbe1389e4"
+      "bytes": 2300,
+      "sha256": "8c82b06632846d6c966803975542a94101f75477ecb6d976ea2ffcf824d8b398"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -113,7 +113,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
       "bytes": 1173,
-      "sha256": "2a93fa17b60e8b4608ec4c636355caf0fbf45f3a7ab6fdccc52c51caa3a68d7e"
+      "sha256": "886c28623852f2ff6d5ab343aca6f0961d76340801bb632da0552e7bc9b9d495"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -128,7 +128,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
       "bytes": 2276,
-      "sha256": "98fe7dc253602f16a90cfe92da6bee24acaea20fccdf31eb34860ab7ab7ce8d7"
+      "sha256": "a27180c667e334f46c73b11130ea73dd38286e7cc6a8715dbe153af0399167a6"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -147,8 +147,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
-      "bytes": 13567,
-      "sha256": "5266289976c239a1dc6e66067087f91812a80e194884f212bb6dfd982dc3870f"
+      "bytes": 13560,
+      "sha256": "c308806cef0ad9c076c9f3ad2e01018ea311a442ffc774bb6800ddefc34cdd86"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 33200,
-      "sha256": "32ad8d514467fb6b78a8d8a1e41d15c0ac797f225186c8793e38c8ab5ce30e19"
+      "bytes": 34047,
+      "sha256": "33aeb5fe15813fc0bc5f23d9f88e351ce902949db2a71dc4678631520acff329"
     }
   ],
   "sharedModuleSource": [
@@ -683,7 +683,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "71b32a7f86284b139da0ead1b58ecc2592c31c7be8e68107f509575ef02cb293"
+      "sha256Lf": "e4040ba386d3d93040f824ab84debac05d004a3ea5506e0d7881cb94ae2df295"
     },
     {
       "path": "studio/static/project-save.js",

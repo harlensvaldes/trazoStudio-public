@@ -219,7 +219,8 @@
     }
 
     const Camera=globalThis.SceneCamera,cameraTrack=$('scene-camera-track'),cameraKeys=$('scene-camera-keyframes'),cameraOverlay=$('scene-camera-overlay'),cameraViewport=$('scene-camera-viewport'),paper=$('scene-paper');
-    let cameraEdit=false,cameraKeyId=null,cameraDrag=null,cameraKeyDrag=null;
+    let cameraEdit=false,cameraKeyId=null,cameraDrag=null,cameraKeyDrag=null,shotDraft=null,lastCameraMode=null;
+    const Shots=globalThis.SceneCameraShots;
     const cameraFrames=()=>h.scene().camera?.keyframes||[];
     const cameraKey=()=>cameraFrames().find(k=>k.id===cameraKeyId)||null;
     const keyAtPosition=()=>cameraFrames().find(k=>k.frameIndex===position)||null;
@@ -228,8 +229,8 @@
     function renderCameraPose(draft=null){
       cameraOverlay.hidden=!cameraEdit||!timeline();
       if(cameraOverlay.hidden)return;
-      const key=cameraKey(),editable=!!key&&key.frameIndex===position;
-      const pose=draft||Camera.evaluate(h.scene().camera,position),{width,height}=h.scene().canvas,rect=Camera.rect(pose,width,height);
+      const key=cameraKey(),editable=Boolean(shotDraft)||!!key&&key.frameIndex===position;
+      const pose=draft||shotDraft?.pose||Camera.evaluate(h.scene().camera,position),{width,height}=h.scene().canvas,rect=Camera.rect(pose,width,height);
       cameraOverlay.dataset.editable=String(editable);cameraOverlay.dataset.dragging=String(Boolean(cameraDrag));
       cameraViewport.style.left=(rect.x/width*100)+'%';cameraViewport.style.top=(rect.y/height*100)+'%';
       cameraViewport.style.width=(rect.width/width*100)+'%';cameraViewport.style.height=(rect.height/height*100)+'%';
@@ -242,10 +243,33 @@
       $('scene-camera-edit').disabled=locked||!t;
       $('scene-camera-add').disabled=locked||!t||Boolean(exact)||keys.length>=256;
       $('scene-camera-add').title=exact?'A keyframe already exists at the playhead.':'Add a camera keyframe at the playhead using its current framing.';
-      $('scene-camera-key-count').textContent=keys.length+(keys.length===1?' keyframe':' keyframes');
+      $('scene-camera-key-count').textContent=h.autoCamera()?(keys.length/2)+' shot'+(keys.length===2?'':'s'):keys.length+(keys.length===1?' keyframe':' keyframes');
+      $('scene-camera-key-count').title=Shots.hasOverview(h.scene())?'Includes the final overview':'';
       $('scene-camera-empty').hidden=keys.length>0;
       $('scene-camera-form').hidden=!editable;
       const status=$('scene-camera-status');
+      const auto=h.autoCamera();
+      $('scene-shot-frame').disabled=locked||!currentClip()||!auto;
+      $('scene-shot-frame').hidden=!auto;
+      $('scene-shot-hint').textContent=auto?'Automatic framing follows the selected drawing.':'Manual camera is preserved. Use Camera to enable automatic framing.';
+      $('scene-shot-mode').textContent=auto?'Use manual camera':'Enable automatic framing';
+      $('scene-shot-mode').disabled=locked;
+      const overview=Shots.hasOverview(h.scene()),overviewPlan=auto?Shots.overviewPlan(h.scene()):null;
+      $('scene-overview-controls').hidden=!auto;
+      $('scene-overview-toggle').checked=overview;
+      $('scene-overview-toggle').disabled=locked||(!overview&&!overviewPlan?.ready);
+      $('scene-overview-status').textContent=auto?(overviewPlan.ready?(overview?'Enabled · ':'')+'0.8 s smooth move; '+secs(overviewPlan.holdFrames)+' s final hold. '+(overviewPlan.outside.length?overviewPlan.outside.length+' illustration(s) extend beyond the paper; existing crop remains. ':'')+(overviewPlan.excluded.length?overviewPlan.excluded.length+' illustration(s) not visible at the end remain excluded.':''):overviewPlan.reason):'';
+
+      $('scene-shot-draft').hidden=!shotDraft;$('scene-shot-guide').hidden=!!shotDraft;
+      $('scene-shot-guide').textContent=auto?'Automatic framing is saved with each drawing. Choose Frame selection to adjust it visually.':'Manual camera framing is preserved. Enable automatic framing only if you want to replace it.';
+      $('scene-camera-advanced').hidden=auto;
+      if(lastCameraMode!==auto){$('scene-camera-advanced').open=!auto;lastCameraMode=auto;}
+      if(shotDraft){
+        $('scene-shot-name').textContent=shotDraft.name+' · '+secs(shotDraft.clip.startFrame)+'–'+secs(shotDraft.clip.startFrame+shotDraft.clip.durationFrames)+' s';
+        $('scene-shot-status').textContent='Drag or resize the framing. Changes save automatically when you release. No clip timing changes.';
+      }
+      for(const id of ['scene-shot-fit','scene-shot-full','scene-shot-cancel','scene-shot-match'])$(id).disabled=locked;
+      $('scene-shot-match').disabled=locked||!shotDraft||!timeline()?.clips.some(c=>c.startFrame<shotDraft.clip.startFrame);
       status.textContent=cameraEdit?(editable?'Drag the framing or corners. Apply numeric edits to this keyframe.':'Add a keyframe at this position to edit the framing.'):
         keys.length?'Camera framing applies in Play, View frame and MP4. Editor zoom remains independent.':'Camera off · Add a keyframe to frame your scene.';
       if(fields&&editable){
@@ -259,10 +283,23 @@
     }
     function renderCamera(){
       const t=timeline(),keys=cameraFrames();
-      if(!t){cameraEdit=false;cameraKeyId=null;}
+      if(!t){cameraEdit=false;cameraKeyId=null;shotDraft=null;}
       if(cameraKeyId&&!cameraKey())cameraKeyId=null;
       cameraKeys.replaceChildren();
-      if(t)for(const key of keys){
+      if(t&&h.autoCamera()){
+        for(const c of t.clips){
+          const button=el('button','scene-camera-shot',h.scene().elements.find(e=>e.id===c.elementId)?.name||'Shot');
+          button.type='button';button.dataset.shotClip=clipKey(c);
+          button.style.left=c.startFrame/t.durationFrames*100+'%';button.style.width=c.durationFrames/t.durationFrames*100+'%';
+          button.title='Edit the camera framing for this drawing';button.setAttribute('aria-label',button.title);
+          button.onclick=event=>{event.stopPropagation();selectedClipId=clipKey(c);h.select(c.elementId);openShot();};cameraKeys.append(button);
+        }
+        if(Shots.hasOverview(h.scene())){
+          const p=Shots.overviewPlan(h.scene()),button=el('button','scene-camera-shot scene-camera-overview','Final overview');
+          button.type='button';button.style.left=p.drawEnd/t.durationFrames*100+'%';button.style.width=(t.durationFrames-p.drawEnd)/t.durationFrames*100+'%';
+          button.title='Preview the final overview';button.onclick=event=>{event.stopPropagation();leaveCameraEdit();requestFrame(p.last);};cameraKeys.append(button);
+        }
+      }else if(t)for(const key of keys){
         const button=el('button','scene-camera-keyframe');
         button.type='button';button.dataset.keyframeId=key.id;
         button.style.left=key.frameIndex/t.durationFrames*100+'%';
@@ -282,11 +319,12 @@
       syncCameraControls({fields:true});renderCameraPose();
     }
     function leaveCameraEdit(){
-      if(!cameraEdit)return;
-      cameraEdit=false;renderCamera();h.repaint();h.fit();
+      if(!cameraEdit&&!shotDraft)return;
+      cameraEdit=false;shotDraft=null;renderCamera();h.repaint();h.fit();
     }
     function selectCameraKey(key){
-      clearMedia();closeSplit();closeZonePlan();closeMerge();
+      if(h.autoCamera()){const c=timeline()?.clips.find(c=>key&&key.frameIndex>=c.startFrame&&key.frameIndex<c.startFrame+c.durationFrames);if(c){h.select(c.elementId);selectedClipId=clipKey(c);$('scene-shot-frame').click();}return;}
+      shotDraft=null;$("scene-camera-advanced").open=true;clearMedia();closeSplit();closeZonePlan();closeMerge();
       cameraEdit=true;cameraKeyId=key?.id||null;
       if(key)position=key.frameIndex;
       updatePlayhead();renderCamera();h.repaint();h.fit();
@@ -302,6 +340,39 @@
     function updateCameraKey(key,changes){
       return commitCamera(cameraFrames().map(k=>k.id===key.id?{...k,...changes}:k),key.id,changes.frameIndex??key.frameIndex);
     }
+    function openShot(){
+      if(h.locked()||!h.autoCamera()||!currentClip())return;
+      try{
+        const clip=currentClip(),pose=Camera.evaluate(h.scene().camera,clip.startFrame);
+        clearMedia();closeSplit();closeZonePlan();closeMerge();
+        shotDraft={clip:{...clip},pose,name:h.scene().elements.find(e=>e.id===clip.elementId).name,fingerprint:h.fingerprint()};
+        cameraEdit=true;cameraKeyId=null;position=clip.startFrame;
+        $('scene-context-camera').click();updatePlayhead();renderCamera();h.repaint();h.fit();
+      }catch(error){h.report(error);}
+    }
+    function saveShot(mode,pose){
+      if(!shotDraft||h.locked()||shotDraft.fingerprint!==h.fingerprint()||!currentClip()||clipKey(shotDraft.clip)!==clipKey(currentClip()))return;
+      try{
+        const clip=shotDraft.clip,camera=Shots.build(h.scene(),h.scene(),{clip,mode,pose});
+        shotDraft=null;
+        if(h.apply({op:'setCamera',camera},h.selection()))h.notice('Camera framing updated automatically.','success');
+        openShot();
+      }catch(error){h.report(error);renderCamera();}
+    }
+    $('scene-shot-frame').onclick=openShot;
+    $('scene-shot-fit').onclick=()=>saveShot('fit');
+    $('scene-shot-full').onclick=()=>saveShot('full');
+    $('scene-shot-match').onclick=()=>saveShot('same');
+    $('scene-shot-cancel').onclick=()=>leaveCameraEdit();
+    $('scene-overview-toggle').onchange=()=>{
+      if(h.locked()||!h.autoCamera())return;
+      try{
+        const enabled=$('scene-overview-toggle').checked,camera=Shots.build(h.scene(),h.scene(),null,enabled);
+        leaveCameraEdit();
+        if(h.apply({op:'setCamera',camera},h.selection()))h.notice(enabled?'Final overview enabled. No drawing or audio timing changed.':'Final overview disabled.','success');
+      }catch(error){h.report(error);renderCamera();}
+    };
+    $('scene-shot-mode').onclick=()=>{leaveCameraEdit();if(h.changeAutoCamera(!h.autoCamera())&&!h.autoCamera())$('scene-camera-advanced').open=true;renderCamera();};
     $('scene-camera-edit').onclick=()=>{
       if(h.locked()||drag||cameraDrag||cameraKeyDrag)return;
       if(cameraEdit)leaveCameraEdit();else selectCameraKey(keyAtPosition());
@@ -332,10 +403,10 @@
       const r=paper.getBoundingClientRect();return {x:(event.clientX-r.left)/r.width,y:(event.clientY-r.top)/r.height};
     }
     function beginCameraDrag(event){
-      const key=cameraKey();if(!cameraEdit||!key||key.frameIndex!==position||event.button!==0||h.locked()||drag||cameraDrag||cameraKeyDrag)return;
+      const key=cameraKey();if(!cameraEdit||(!shotDraft&&(!key||key.frameIndex!==position))||event.button!==0||h.locked()||drag||cameraDrag||cameraKeyDrag)return;
       event.preventDefault();event.stopPropagation();
       const target=event.target.closest('.scene-camera-handle')||cameraViewport,corner=target.dataset.corner||null,p=cameraPoint(event);
-      const pose=Camera.clamp(key.centerX,key.centerY,key.zoom);
+      const pose=shotDraft?.pose||Camera.clamp(key.centerX,key.centerY,key.zoom);
       const d={pointer:event.pointerId,target,key,corner,pose,start:p,next:pose,moved:false};
       if(corner){
         const sx=corner.endsWith('e')?1:-1,sy=corner.startsWith('s')?1:-1,half=.5/pose.zoom;
@@ -364,7 +435,8 @@
       if(commit)moveCameraDrag(event);
       cameraDrag=null;try{if(d.target.hasPointerCapture(d.pointer))d.target.releasePointerCapture(d.pointer);}catch{}
       h.syncDisabled();
-      if(commit&&d.moved&&(d.next.centerX!==d.pose.centerX||d.next.centerY!==d.pose.centerY||d.next.zoom!==d.pose.zoom))updateCameraKey(d.key,d.next);
+      if(commit&&d.moved&&shotDraft){saveShot('custom',d.next);}
+      else if(commit&&d.moved&&(d.next.centerX!==d.pose.centerX||d.next.centerY!==d.pose.centerY||d.next.zoom!==d.pose.zoom))updateCameraKey(d.key,d.next);
       else renderCamera();
     }
     cameraViewport.addEventListener('pointerdown',beginCameraDrag);
@@ -374,6 +446,7 @@
     cameraViewport.addEventListener('lostpointercapture',e=>finishCameraDrag(e,false));
     function beginCameraKeyDrag(event,key,button){
       if(h.locked()||drag||cameraDrag||cameraKeyDrag||event.button!==0)return;
+      if(h.autoCamera()){event.preventDefault();event.stopPropagation();selectCameraKey(key);return;}
       event.preventDefault();event.stopPropagation();pausePlayback();
       button.focus({preventScroll:true});
       cameraKeyDrag={pointer:event.pointerId,key,button,startX:event.clientX,scrollX:scroll.scrollLeft,width:track.getBoundingClientRect().width,frame:key.frameIndex,moved:false};
@@ -688,12 +761,13 @@
     }
     function render(){
       const s=h.scene(),t=s.timeline,fp=h.fingerprint();
+      if(shotDraft&&(shotDraft.fingerprint!==fp||shotDraft.clip.elementId!==h.selection()||!currentClip()||clipKey(shotDraft.clip)!==clipKey(currentClip()))){shotDraft=null;cameraEdit=false;h.repaint();}
       if(lastFingerprint!==fp){clearMedia({dispose:true});lastFingerprint=fp;closeSplit();closeZonePlan();closeMerge();scheduleWarm();}
       panel.dataset.enabled=String(Boolean(t));$('scene-timeline-empty').hidden=!!t;$('scene-timeline-enable').hidden=!!t;$('scene-timeline-toggle').hidden=!t;
       $('scene-timeline-upgrade').hidden=t?.version!==1;
       $('scene-timeline-split').hidden=t?.version!==2;$('scene-timeline-split-zones').hidden=t?.version!==2;$('scene-timeline-merge').hidden=t?.version!==2;
       if(!t||!expanded||t.version!==2){closeSplit();closeZonePlan();closeMerge();}
-      if((!t||!expanded)&&cameraEdit){cameraEdit=false;h.repaint();}
+      if((!t||!expanded)&&(cameraEdit||shotDraft)){cameraEdit=false;shotDraft=null;h.repaint();}
       $('scene-timeline-body').hidden=!t||!expanded;$('scene-timeline-toggle').textContent=expanded?'Collapse':'Expand';$('scene-timeline-toggle').setAttribute('aria-expanded',String(expanded));
       $('scene-timeline-summary').textContent=t?secs(t.durationFrames)+' s · '+t.clips.length+(t.clips.some(c=>!isDraw(c))?(t.version===2?' parts':' elements')+' · drawing and entrances':t.version===2?' parts · stroke direction':' elements · drawing order'):'Drawing order independent of layer order';
       if(!t){position=0;clips.replaceChildren();renderVisibility();renderCamera();audioUI.render();subtitleUI.render(fp);lock();return;}

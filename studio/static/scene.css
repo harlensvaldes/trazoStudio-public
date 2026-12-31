@@ -407,3 +407,17 @@
 .project-gif-error{margin:6px 0 0;font-size:12px;color:var(--ui-danger,#b83232);line-height:1.4}
 .project-gif-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:12px;border-top:1px solid var(--ui-border)}
 @media(max-width:440px){.project-gif-dialog{padding:16px}.project-gif-fields{grid-template-columns:91px minmax(0,1fr)}.project-gif-start{flex-wrap:wrap}.project-gif-start input{flex:1;min-width:70px}.project-gif-spec{font-size:11px}}
+/* Artist camera shot prototype, compact contextual inspector only. */
+.scene-shot-controls,#scene-camera-advanced{width:100%;min-width:0}
+.scene-shot-controls .scene-camera-actions{margin-top:7px;flex-wrap:wrap}
+.scene-shot-controls #scene-shot-name{display:block;color:var(--ui-text);font-size:13px}
+#scene-camera-advanced{border-top:1px solid var(--ui-border);padding-top:10px;margin-top:8px}
+#scene-camera-advanced summary{cursor:pointer;color:var(--ui-muted);font-size:12px;padding:4px 0 8px}
+#scene-camera-advanced .scene-camera-actions{flex-wrap:wrap}
+#scene-shot-frame{width:100%;margin:5px 0}
+
+.scene-camera-shot{position:absolute;top:3px;height:26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:3px 7px;border:1px solid #34799d;background:rgba(60,144,184,.18);color:var(--ui-text);border-radius:4px;font-size:11px;cursor:pointer}
+.scene-camera-shot:hover{background:rgba(60,144,184,.3)}
+
+#scene-overview-controls{border-top:1px solid var(--ui-border);margin-top:8px;padding:8px 0 0}
+.scene-camera-overview{background:rgba(235,143,54,.22);border-color:#d98230;font-weight:650}

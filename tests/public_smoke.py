@@ -237,6 +237,8 @@ with live() as c:
         ui_env={**os.environ,'TRAZO_STORY_TEST_URL':c.base,'TRAZO_HEADER_TEST_URL':c.base,'TRAZO_HEADER_TEST_DIR':str(root/'.work/public-header'),'PYTHONPATH':str(root)}
         for test in ('tests/smoke_studio_header_independent.py','tests/smoke_studio_header_routes.py','tests/smoke_story_transitions_ui.py','tests/smoke_story_ui.py'):
             subprocess.run([executable,test],env=ui_env,check=True)
+    if os.environ.get('TRAZO_PUBLIC_CAMERA_UI')=='1':
+        subprocess.run([executable,'tests/smoke_scene_camera_auto.py'],env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base},check=True)
     print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)
