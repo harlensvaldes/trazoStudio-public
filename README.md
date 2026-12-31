@@ -18,22 +18,45 @@ This independent public source edition includes the December 2026 Illustration, 
 - **Story:** order complete editable Scenes in a `.story` file, select Cut or fade through black transitions, preview the global timeline and export one native MP4 with embedded Scene audio and subtitles. Download and replace any Scene without losing editability.
 - **Headless:** local HTTP API with discoverable operations, guarded edits, document versions, mask/geometry/color operations, timeline, rendering, and artifact download. Acknowledge the installed [engine contract](studio/headless/ENGINE-CONTRACT.md) before productive operations; see [the operator guide](studio/headless/OPERATOR.md).
 - **Exports:** PNG, SVG, GIF and MP4 (FFmpeg installed separately).
-- **AI operators:** eleven project skills in .agents/skills and two agent profiles in agents and .codex/agents. See the [production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md) and [Studio guide](docs/guia-studio.md).
+- **AI operators:** eleven project skills in .agents/skills and two agent profiles in agents and .codex/agents. See the [production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md) and [human Studio guide](docs/guia-studio.md).
 
 ## Quick start (Windows x64)
 
-Install CPython 3.12 x64, Node.js 22 x64 with npm, Git, and a modern browser. Install FFmpeg/ffprobe with libx264 separately if exporting MP4. Run in PowerShell:
+TrazoStudio runs locally. Install **CPython 3.12 x64** with the Windows Python launcher, **Node.js 22 x64** with npm, and a modern browser. Download the source ZIP from GitHub and extract the whole folder to a writable local directory, or clone this repository with Git. Do not start the software from inside the ZIP. Git is not needed if you choose the ZIP.
 
-    git clone https://github.com/harlensvaldes/trazoStudio-public.git
-    cd trazoStudio-public
+**Recommended with the updated source launcher:** double-click **Iniciar TrazoStudio.cmd**. This path requires the matching first-run launcher containing the locked Python dependency and native Canvas checks. It installs dependencies locally in the checkout (first setup needs Internet), verifies the local native runtime, and opens the actual ready address. Keep the console open and stop this instance with Ctrl+C. If port 8765 is already occupied, the updated launcher chooses another local port and reports it; an existing instance is not stopped.
+
+The updated launcher also supports a non-installing runtime check and an explicit port:
+
+    py -3.12 -m studio.launcher --check
+    py -3.12 -m studio.launcher --no-browser --port 8877
+
+Use its --offline option only when exact dependency packages or an installed verified local environment are available. If a lock or dependency check fails, restore the complete published checkout or fix the local dependency installation. Do not bypass the hash checks.
+
+**Manual source setup (also works with the earlier source snapshot):** from the extracted repository root, run PowerShell commands:
+
     py -3.12 -m venv .venv
     .\.venv\Scripts\python.exe -m pip install --only-binary=:all: --require-hashes -r deploy/distribution/windows.lock
-    npm ci --prefix studio/headless
+    npm ci --prefix studio/headless --ignore-scripts --no-audit --no-fund --omit=dev
     .\.venv\Scripts\python.exe -m uvicorn studio.app:app --host 127.0.0.1 --port 8765
 
-Open http://127.0.0.1:8765 and import your own image or use the included original cactus. The initial download requires Internet access. Open Scene or Story from the Studio header (http://127.0.0.1:8765/scene or http://127.0.0.1:8765/story). For Headless capabilities open http://127.0.0.1:8765/api/headless/discovery; the contract bootstrap is at /api/headless/discovery/contract. Stop the local service with Ctrl+C.
+Open http://127.0.0.1:8765 or the address printed by the launcher. Use another free port if necessary; do not expose the service to the Internet.
 
-Docker source recipe: deploy/portainer/Dockerfile. Build locally. No prebuilt container, Python wheels, Canvas binary, FFmpeg or codecs are distributed here. Windows is the primary tested development platform; macOS self-service is not verified. See SECURITY.md and THIRD_PARTY_NOTICES.md.
+**Optional for native/professional MP4 and local audio:** separately install FFmpeg and ffprobe with the libx264 encoder and add both to PATH. Editing, PNG, SVG and GIF remain available without these tools. If tools are present but the capability probe cannot verify them (for example during heavy load), recheck on an idle computer; this is not proof that FFmpeg is absent.
+
+Docker source recipe: deploy/portainer/Dockerfile. Build locally. No prebuilt container, Python wheels, Canvas binary, FFmpeg or codecs are distributed here. Windows is the primary tested development platform; macOS self-service is not verified. See [SECURITY.md](SECURITY.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Your first editable visual story
+
+The Studio interface is in English. Start with the original cactus included in the repository, inspect its ink mask, generate and organize its strokes, preview the animation, and save an editable .trazo. Import it into Scene, compose and time a shot, save a .scene, then order complete Scenes in Story and save a .story. Reopen each downloaded project before relying on it; keep the editable files outside the program folder.
+
+Follow the **[beginner Studio guide](docs/guia-studio.md)** and the shorter [hands-on strokes exercise](docs/tutorial-trazos.md). They use the actual included PNG, not missing screenshots or private example projects. Illustration offers professional PNG and MP4 up to 4K presets (actual aspect-dependent dimensions, maximum 4096 px per side and 16,777,216 pixels). Native Scene and Story MP4 are separate Full HD workflows, not 4K exporters.
+
+## AI / Headless operators
+
+Read the [engine contract](studio/headless/ENGINE-CONTRACT.md) before every new productive Headless run. At the actual local service, use **GET /api/headless/discovery/contract**, read the relevant manifest references and verify their digests, acknowledge the active challenge, and send the returned receipt on required operations. Discover exact route and schema details through **GET /api/headless/discovery**. Studio performs the handshake automatically; an AI client must follow this documented procedure and should not rely on every provider automatically loading a repository instruction file. The handshake is not evidence that the AI understood the contract or passed artistic acceptance.
+
+Use the [operator guide](studio/headless/OPERATOR.md), the [autonomous production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md), and installed relevant skills before producing or delivering work.
 
 ## Scope and limitations
 

@@ -1,6 +1,6 @@
 # Public-edition verification
 
-This is an independently published source snapshot. It contains Illustration and Scene; private test fixtures, rendered projects and production evidence are not shipped.
+This is an independently published source snapshot. It contains Illustration, Scene and a bounded first Story implementation; private test fixtures, rendered projects and production evidence are not shipped.
 
 The December 2026 public update was tested on Windows x64 with Python 3.12 and Node 22:
 
@@ -31,6 +31,10 @@ The public source now includes native Hold/Exit, timed SRT/TXT subtitles and an 
 - 17/17 Python contract, Story audio sample-grid/mux and native export orchestration tests passed. The separate required-contract public HTTP smoke performed the native handshake, verified Illustration preview/extraction/reopening/GIF/MP4, all seven entrances, Hold/Exit, SRT and estimated TXT import, strict hidden/overflow rejection and successful native captioned Scene export. Three complete editable Scenes were then exported as a 120-frame native Story MP4 (4 s), with 192,000 global audio samples per channel, transition endpoint equality, manifest hashes and full FFmpeg decode.
 - Real isolated Edge smoke passed for Entrance, Hold/Exit, SRT/TXT captions, and a three-Scene Story: editable import/reorder/replace/export selected Scene, exact save/reopen, Undo/Redo, preflight guard, deterministic cross-boundary seek, native/browser frame comparison (maximum mean absolute channel error 0.660/255 on the tested frames), and no browser page/console errors or preview frame HTTP requests. Two actual WebAudio starts used the original synthetic pulse clips in separate scenes; the middle scene was silent. Preview can buffer at boundaries, and seamless real-time AV playback is not claimed. The actual UI exported a 135-frame (4.5 s), 320x180, 30 fps H.264 MP4 with AAC stereo 48 kHz, and exact SHA and 216,000 audio samples per channel in the response. Full FFmpeg decode completed.
 - These are bounded technical tests, not demonstration or artistic-quality certification. Story permits a maximum of 9000 total frames (300 s) and 24 editable Scenes, each limited to 600 frames, but this public run did not export a five-minute production. No global soundtrack, audio crossfade, overlapping Scene dissolve or clean-OS/macOS installation is claimed.
+
+## Human onboarding check (public baseline)
+
+The published d9696700 source was exercised in a disposable local archive, with the existing verified Python runtime, locked local Node dependencies installed from cache, and a fresh Edge profile. No private art or projects were used. The included cactus generated 14 strokes and three suggested geometric zones; the operator selected By object, used the visible Animate Playback control, downloaded and reopened an editable Illustration, created and saved two matching 150-frame Scenes, reopened one and saved a second copy, then imported both in Story. A 0.2-second fade-through-black per side (6 frames) was applied, and the 300-frame Story was downloaded and reopened. No page errors or HTTP failures were observed. These observations verify the beginner steps on that baseline, not a clean-OS installation, independent novice usability, full accessibility, all export formats, or future launcher/runtime changes. The test did not require a privately archived project or create a new public production video.
 
 Repeat from the repository root:
 
