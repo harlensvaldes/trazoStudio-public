@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "snapshot": "PUBLIC-ARTIST-DELIVERY-RUNTIME",
+  "snapshot": "PUBLIC-STORY-TRANSITIONS-HEADER-RUNTIME",
   "scope": "Installed skill checks current organization and compaction source pins; historical releases remain unchanged",
   "extensions": [
     "TS-ENGINE-GEOMETRIC-DIAGNOSTICS-001",
@@ -195,7 +195,7 @@
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
+      "sha256Lf": "b61ca667c3ea9d9deeae49ee6a144d41dbd6242c882c6cf64bf6c8f3048f2596"
     },
     {
       "path": "studio/static/mask-raster.js",
@@ -374,7 +374,7 @@
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
+        "sha256Lf": "b61ca667c3ea9d9deeae49ee6a144d41dbd6242c882c6cf64bf6c8f3048f2596"
       },
       {
         "path": "studio/app.py",

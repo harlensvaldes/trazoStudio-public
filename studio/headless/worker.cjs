@@ -54,7 +54,7 @@ function run(request){
     if(!id||storyPreparations.has(id)||scenePreparations.has(id)||preparations.has(id))throw Object.assign(Error('Duplicate preparation identifier.'),{code:'REQUEST_CONFLICT'});
     const entry=require('./story_runtime.cjs').prepare(request.story,{profile:request.profile});
     storyPreparations.set(id,entry);
-    return {result:{preparation_id:id,width:entry.width,height:entry.height,count:entry.count,fps:entry.fps,fingerprint:entry.fingerprint,segments:entry.segments,audioPlans:entry.audioPlans}};
+    return {result:{preparation_id:id,width:entry.width,height:entry.height,count:entry.count,fps:entry.fps,fingerprint:entry.fingerprint,segments:entry.segments,audioPlans:entry.audioPlans,...(entry.bridges?{bridges:entry.bridges}:{})}};
   }
   if(request.action==='story_timeline_prepared_frame'){
     const entry=storyPreparations.get(request.preparation_id);

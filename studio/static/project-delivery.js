@@ -56,13 +56,17 @@
     invalid('Native delivery contract provenance is unavailable or invalid.');
   }
   function verifyPng(data,expected,evidence){
-    const {kind,mode,fingerprint,width,height,frameIndex,durationFrames,fps=FPS,profile='full',sceneId,localFrame,sceneFingerprint,fadeAlpha,transitionPhase}=expected??{};
+    const {kind,mode,fingerprint,width,height,frameIndex,durationFrames,fps=FPS,profile='full',sceneId,localFrame,sceneFingerprint,fadeAlpha,transitionPhase,transition}=expected??{};
     if(!['scene','story'].includes(kind)||!['composition','frame'].includes(mode)||!SHA.test(fingerprint)||!checkSize({width,height}))invalid('Invalid PNG delivery snapshot.');
     if(mode==='composition'&&kind!=='scene')invalid('Only Scene can export a static composition.');
     if(data?.fingerprint!==fingerprint||data?.width!==width||data?.height!==height||data?.backend!=='@napi-rs/canvas'||data.profile!==(mode==='composition'?'scene-composition-preview':profile))invalid('The PNG does not match the requested delivery snapshot.');
     if(mode==='frame'){
       if(!integer(frameIndex,0)||!integer(durationFrames)||frameIndex>=durationFrames||fps!==FPS||data.evaluation?.frameIndex!==frameIndex||data.evaluation?.durationFrames!==durationFrames||data.evaluation?.fps!==fps)invalid('The PNG does not match the requested timeline frame.');
-      if(kind==='story'&&(!sceneId||!integer(localFrame,0)||!SHA.test(sceneFingerprint)||data.evaluation.sceneId!==sceneId||data.evaluation.localFrame!==localFrame||data.evaluation.sceneFingerprint!==sceneFingerprint||data.evaluation.scene?.frameIndex!==localFrame||!Number.isFinite(fadeAlpha)||fadeAlpha<0||fadeAlpha>1||!['incoming','outgoing',null].includes(transitionPhase)||data.evaluation.fadeAlpha!==fadeAlpha||data.evaluation.transitionPhase!==transitionPhase))invalid('The PNG does not match the Story-to-Scene frame mapping.');
+      if(kind==='story'&&transition){
+        const evaluation=data.evaluation,keys=['kind','mode','startFrame','endFrame','transitionDurationFrames','offset','progress','fromSceneId','fromSceneIndex','fromLocalFrame','toSceneId','toSceneIndex','toLocalFrame','fromSceneFingerprint','toSceneFingerprint'];
+        const {startFrame,endFrame,transitionDurationFrames:n,offset,progress,fromSceneId,toSceneId,fromSceneIndex,toSceneIndex,fromLocalFrame,toLocalFrame,fromSceneFingerprint,toSceneFingerprint}=transition;
+        if(transition.kind!=='transition'||!['fade-black','fade-white','crossfade','push-left','push-right','push-up','push-down'].includes(transition.mode)||!integer(startFrame,0)||!integer(endFrame)||!integer(n,2)||n>300||endFrame-startFrame!==n||!integer(offset,0)||offset>=n||frameIndex!==startFrame+offset||endFrame>durationFrames||progress!==(offset+1)/(n+1)||!fromSceneId||!toSceneId||fromSceneId===toSceneId||!integer(fromSceneIndex,0)||toSceneIndex!==fromSceneIndex+1||!integer(fromLocalFrame,0)||toLocalFrame!==0||!SHA.test(fromSceneFingerprint)||!SHA.test(toSceneFingerprint)||keys.some(key=>evaluation[key]!==transition[key])||evaluation.fromScene?.frameIndex!==fromLocalFrame||evaluation.toScene?.frameIndex!==toLocalFrame||Object.hasOwn(evaluation,'sceneId')||Object.hasOwn(evaluation,'localFrame')||Object.hasOwn(evaluation,'scene'))invalid('The PNG does not match the saved Story transition endpoints.');
+      }else if(kind==='story'&&(data.evaluation?.kind==='transition'||!sceneId||!integer(localFrame,0)||!SHA.test(sceneFingerprint)||data.evaluation.sceneId!==sceneId||data.evaluation.localFrame!==localFrame||data.evaluation.sceneFingerprint!==sceneFingerprint||data.evaluation.scene?.frameIndex!==localFrame||!Number.isFinite(fadeAlpha)||fadeAlpha<0||fadeAlpha>1||!['incoming','outgoing',null].includes(transitionPhase)||data.evaluation.fadeAlpha!==fadeAlpha||data.evaluation.transitionPhase!==transitionPhase))invalid('The PNG does not match the Story-to-Scene frame mapping.');
     }
     if(typeof data.data!=='string'||!SHA.test(data.sha256)||!data.data.length)invalid('Incomplete PNG delivery response.');
     let bytes;try{bytes=Uint8Array.from(atob(data.data),c=>c.charCodeAt(0));}catch{invalid('Invalid base64 PNG delivery.');}
@@ -71,7 +75,7 @@
     if(view.getUint32(8)!==13||String.fromCharCode(...bytes.slice(12,16))!=='IHDR'||view.getUint32(16)!==width||view.getUint32(20)!==height)invalid('PNG raster dimensions differ from the requested output.');
     const contract=contractEvidence(evidence),receipt={kind,mode,fingerprint,sha256:data.sha256,width,height,profile:data.profile,backend:data.backend,contract};
     if(mode==='frame')Object.assign(receipt,{frameIndex,durationFrames,fps});
-    if(mode==='frame'&&kind==='story')Object.assign(receipt,{sceneId,localFrame,sceneFingerprint,fadeAlpha,transitionPhase});
+    if(mode==='frame'&&kind==='story')Object.assign(receipt,transition?{transition:Object.freeze({...transition})}:{sceneId,localFrame,sceneFingerprint,fadeAlpha,transitionPhase});
     return Object.freeze({bytes,receipt:Object.freeze(receipt)});
   }
   function verifyPreflight(data,expected,evidence){

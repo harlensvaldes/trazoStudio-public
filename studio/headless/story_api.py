@@ -1,7 +1,7 @@
 """Story: explicit, bounded, stateless composition of editable Scenes."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import Field, model_validator
@@ -21,15 +21,37 @@ class StoryCanvas(StrictScene):
     height: int = Field(ge=64, le=4096)
 
 
-class StoryTransition(StrictScene):
+class LegacyStoryTransition(StrictScene):
     mode: Literal["fade-black"]
-    durationFrames: int = Field(ge=2, le=300, description="Frames on EACH side of the boundary. No overlap, retiming or audio fade.")
+    durationFrames: int = Field(ge=2, le=300, description="Legacy frames on EACH side of the boundary. No added time, overlap, retiming or audio fade.")
+
+
+StoryBridgeMode = Literal["fade-black", "fade-white", "crossfade", "push-left", "push-right", "push-up", "push-down"]
+
+
+class StoryBridgeTransition(StrictScene):
+    mode: StoryBridgeMode
+    durationFrames: int = Field(ge=2, le=300, description="TOTAL inserted frames before the incoming Scene (15 frames is 0.5 s). Frozen native endpoints; exact silence if audio exists. No Scene frames or samples are trimmed.")
+    placement: Literal["between"]
+
+
+StoryTransition = LegacyStoryTransition | StoryBridgeTransition
+
+
+def story_transition_capabilities() -> dict:
+    return {"cut": {"default": True, "persisted": "omit", "operation": None},
+            "between": {"placement": "between", "modes": list(get_args(StoryBridgeMode)),
+                        "durationFrames": {"min": 2, "max": 300, "recommended": 15, "semantics": "totalAdded"},
+                        "endpoints": "frozenPreviousLastAndIncomingFirst", "audio": "insertSilenceIfAudioAttached"},
+            "legacy": {"mode": "fade-black", "placement": "omit",
+                       "durationFrames": {"min": 2, "max": 300, "semantics": "perSideNoAddedTime"}},
+            "maxStoryFramesIncludingTransitions": 9000, "fps": 30, "samplesPerFrame": 1600}
 
 
 class StoryEntry(StrictScene):
     id: StoryId
     scene: SceneEnvelope
-    transition: StoryTransition | None = Field(default=None, description="Incoming fade from the previous scene. Omit for a cut; the first scene must omit it.")
+    transition: StoryTransition | None = Field(default=None, description="Incoming transition from the previous scene: explicit between adds frames; legacy fade-black omits placement. Omit for a cut; the first scene must omit it.")
 
     @model_validator(mode="after")
     def explicit_transition_not_null(self):
@@ -43,7 +65,7 @@ class StoryEnvelope(StrictScene):
     version: Literal[1]
     title: Title
     canvas: StoryCanvas
-    scenes: list[StoryEntry] = Field(max_length=24, description="Complete embedded timed Scene documents: each <=600 frames at 30 FPS with identical canvas dimensions. Total <=9000 frames and 64 MiB exact UTF-8 bytes.")
+    scenes: list[StoryEntry] = Field(max_length=24, description="Complete embedded timed Scene documents: each <=600 frames at 30 FPS with identical canvas dimensions. Total <=9000 frames including inserted transitions, and 64 MiB exact UTF-8 bytes.")
 
 
 class StoryCreate(StrictScene):
@@ -83,13 +105,13 @@ class StoryRemoveScene(StrictScene):
 
 class StoryReorderScenes(StrictScene):
     op: Literal["reorderScenes"]
-    ids: list[StoryId] = Field(max_length=24, description="Exact new permutation of existing Story scene IDs. Transitions remain attached to entries; invalid first or overlapping fades must be corrected explicitly.")
+    ids: list[StoryId] = Field(max_length=24, description="Exact new permutation of existing Story scene IDs. Transitions remain attached to incoming entries; invalid first or overlapping legacy fades must be corrected explicitly.")
 
 
 class StorySetTransition(StrictScene):
     op: Literal["setTransition"]
     id: StoryId
-    transition: StoryTransition | None = Field(description="Incoming fade, or null removes it (cut). No implicit timeline changes.")
+    transition: StoryTransition | None = Field(description="Incoming explicit transition, or null removes it (cut). Between adds its specified frames; legacy fade-black preserves prior time.")
 
 
 StoryOperation = Annotated[StoryRename | StorySetCanvas | StoryAddScene | StoryReplaceScene | StoryRemoveScene | StoryReorderScenes | StorySetTransition, Field(discriminator="op")]
@@ -101,7 +123,7 @@ class StoryEdit(StoryInput):
 
 
 class StoryFrameRequest(StoryInput):
-    frameIndex: int = Field(ge=0, lt=9000, description="Zero-based GLOBAL Story frame; local Scene frame is reported in the result.")
+    frameIndex: int = Field(ge=0, lt=9000, description="Zero-based GLOBAL Story frame; reports a local Scene frame or explicit between-Scene transition and both frozen endpoints.")
     profile: Literal["preview", "full"] = "preview"
 
 
@@ -177,7 +199,7 @@ async def story_timeline_video(body: StoryVideoRequest, request: Request):
 
 class StoryGifRequest(StoryVideoRequest):
     profile: Literal['preview'] = 'preview'
-    startFrame: int = Field(ge=0, lt=9000, description='Inclusive global Story source frame, 30 fps.')
+    startFrame: int = Field(ge=0, lt=9000, description='Inclusive global Story source frame (including inserted transitions), 30 fps.')
     endFrameExclusive: int = Field(ge=1, le=9000, description='Exclusive global source frame; range length 6–450, divisible by 3.')
     expected: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$', description='Optional exact snapshot fingerprint.')
 

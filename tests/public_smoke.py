@@ -178,6 +178,50 @@ with live() as c:
     storyvideo=call('POST',story_prefix+'/timeline/video',opts,raw=True);assert storyvideo.headers.get('X-Story-Frames')=='120' and storyvideo.headers.get('X-Story-Audio-Samples')==str(120*1600) and storyvideo.headers.get('X-Story-Audio-Sample-Rate')=='48000' and storyvideo.headers.get('X-Story-Fingerprint')==story_fp and storyvideo.headers.get('X-Story-Sha256')==hashlib.sha256(storyvideo.content).hexdigest()
     subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=storyvideo.content,capture_output=True,check=True)
     print('PUBLIC EXIT + SRT/TXT + NATIVE STORY 120-FRAME MP4 PASS')
+    # New explicit inserted transitions: public cactus plus original silent test PCM only.
+    caps=call('GET','/api/headless/capabilities')['story_transitions']
+    assert caps['between']['durationFrames']['semantics']=='totalAdded'
+    assert caps['legacy']['durationFrames']['semantics']=='perSideNoAddedTime'
+    assert caps==next(x['transitions'] for x in call('GET','/api/headless/discovery')['project_formats'] if x['extension']=='.story')
+    api=call('GET','/openapi.json');assert hashlib.sha256(json.dumps(api,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()==offer['manifest']['openapi_sha256']
+    st=story_edit({'op':'setTransition','id':'b','transition':None});cut=st['story']
+    st=story_edit({'op':'setTransition','id':'b','transition':{'mode':'crossfade','durationFrames':6,'placement':'between'}})
+    bridged=st['story'];bridge_fp=st['inspection']['fingerprint'];assert st['inspection']['durationFrames']==126
+    assert [row['scene'] for row in bridged['scenes']]==[row['scene'] for row in cut['scenes']]
+    def bf(n):
+        v=call('POST',story_prefix+'/timeline/frame',{'story':bridged,'profile':'full','frameIndex':n})
+        png=base64.b64decode(v['data']);assert v['sha256']==hashlib.sha256(png).hexdigest();return v,png
+    for global_idx,local_idx,src in [(39,39,previous),(46,0,captioned)]:
+        v,png=bf(global_idx);expected=call('POST',prefix+'/timeline/frame',{'scene':src,'profile':'full','frameIndex':local_idx})
+        assert v['sha256']==expected['sha256']
+    held={}
+    for n in (45,40,43,42,40,45):
+        v,png=bf(n);e=v['evaluation']
+        assert e['kind']=='transition' and e['mode']=='crossfade' and e['offset']==n-40 and e['progress']==(n-39)/7
+        assert e['fromLocalFrame']==39 and e['toLocalFrame']==0 and 'localFrame' not in e
+        if n in held:assert held[n]==png
+        held[n]=png
+    req={'story':bridged,'profile':'preview','startFrame':40,'endFrameExclusive':46,'expected':bridge_fp}
+    gpre=call('POST',story_prefix+'/timeline/gif/preflight',req,raw=True)
+    assert gpre.json()['ready'] and gpre.json()['sampleIndices']==[40,45]
+    gv=call('POST',story_prefix+'/timeline/gif',req,raw=True);assert gv.headers['X-Story-Sha256']==hashlib.sha256(gv.content).hexdigest()
+    assert gv.headers['X-Story-Preflight-Sha256']==hashlib.sha256(gpre.content).hexdigest()
+    assert gv.headers['X-Trazo-Contract-Mode']=='required'
+    with Image.open(io.BytesIO(gv.content)) as im:
+        delays=[]
+        for i in range(im.n_frames):im.seek(i);im.load();delays.append(im.info['duration'])
+        assert sum(delays)==200 and im.info['loop']==0
+    opts={'story':bridged,'profile':'full','targetWidth':320,'targetHeight':240}
+    bp=call('POST',story_prefix+'/timeline/preflight',opts);assert bp['ready'] and bp['frameCount']==126
+    bvideo=call('POST',story_prefix+'/timeline/video',opts,raw=True)
+    assert bvideo.headers['X-Story-Frames']=='126' and bvideo.headers['X-Story-Audio-Samples']==str(126*1600)
+    assert bvideo.headers['X-Story-Sha256']==hashlib.sha256(bvideo.content).hexdigest() and bvideo.headers['X-Story-Fingerprint']==bridge_fp
+    assert bvideo.headers['X-Trazo-Contract-Mode']=='required'
+    subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-f','null','-'],input=bvideo.content,capture_output=True,check=True)
+    decoded=subprocess.run(['ffmpeg','-v','error','-i','pipe:0','-map','0:a:0','-f','s16le','pipe:1'],input=bvideo.content,capture_output=True,check=True).stdout
+    assert len(decoded)>=126*1600*4 and not any(decoded)
+    print('PUBLIC INSERTED BRIDGE PNG/GIF/126-FRAME MP4 AUDIO PASS')
+
     generated_path=root/'.work/public-cactus-generated.trazo';generated_path.parent.mkdir(exist_ok=True);generated_path.write_text(payload,encoding='utf-8')
     subprocess.run(['node','--test','tests/scene_entrance.test.cjs','tests/scene_exit.test.cjs','tests/scene_subtitles_render.test.cjs','tests/story_runtime.test.cjs'],env={**os.environ,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)},check=True)
     if os.environ.get('TRAZO_PUBLIC_ENTRANCE_UI')=='1':
@@ -188,6 +232,10 @@ with live() as c:
     if os.environ.get('TRAZO_PUBLIC_ARTIST_UI')=='1':
         ui_env={**os.environ,'TRAZO_INK_RISK_URL':c.base,'TRAZO_SAVE_TEST_URL':c.base,'TRAZO_SAVE_TEST_DIR':str(root/'.work/public-safe-save'),'TRAZO_ARTIST_URL':c.base,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_HAND_UI_QUICK':'1','PYTHONPATH':str(root)}
         for test in ('tests/smoke_artist_ink_risk.py','tests/smoke_safe_project_save.py','tests/smoke_project_size_ui.py','tests/smoke_scene_artist_workspace.py','tests/smoke_public_artist_gif.py','tests/smoke_title_draft.py','tests/smoke_scene_hand_inspector.py'):
+            subprocess.run([executable,test],env=ui_env,check=True)
+    if os.environ.get('TRAZO_PUBLIC_TRANSITION_HEADER_UI')=='1':
+        ui_env={**os.environ,'TRAZO_STORY_TEST_URL':c.base,'TRAZO_HEADER_TEST_URL':c.base,'TRAZO_HEADER_TEST_DIR':str(root/'.work/public-header'),'PYTHONPATH':str(root)}
+        for test in ('tests/smoke_studio_header_independent.py','tests/smoke_studio_header_routes.py','tests/smoke_story_transitions_ui.py','tests/smoke_story_ui.py'):
             subprocess.run([executable,test],env=ui_env,check=True)
     print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')

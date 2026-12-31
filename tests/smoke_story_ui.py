@@ -26,7 +26,7 @@ original=[json.loads((OUT/(str(i)+'.scene')).read_bytes()) for i in range(4)]
 
 def save(page,name):
     with page.expect_download(timeout=60000) as event:page.locator('#story-save').click()
-    p=OUT/(name+'.story');event.value.save_as(p);return json.loads(p.read_bytes())
+    p=OUT/(name+'.story');event.value.save_as(p);page.wait_for_function("document.querySelector('#story-save-state').dataset.dirty==='false'");return json.loads(p.read_bytes())
 
 
 def seek(page,frame):
@@ -51,12 +51,16 @@ with sync_playwright() as pw:
     page.goto(BASE+'/story',wait_until='networkidle');assert page.locator('#story-preview-empty').is_visible();assert page.locator('nav a[aria-current=page]').inner_text()=='Story'
     page.locator('#story-import-file').set_input_files([str(OUT/(str(i)+'.scene')) for i in range(3)]);page.wait_for_function("document.querySelector('#story-banner-text').textContent.includes('Added 3 scenes')",timeout=60000)
     base=save(page,'base');assert base['canvas']=={'width':320,'height':180};assert [e['scene'] for e in base['scenes']]==original[:3]
-    ids=[e['id'] for e in base['scenes']];cards=page.locator('#story-scenes button');assert cards.count()==3
+    ids=[e['id'] for e in base['scenes']];cards=page.locator('#story-scenes button[data-scene-id]');assert cards.count()==3 and page.locator('#story-scenes button[data-transition-id]').count()==2
     cards.nth(2).click();page.locator('#story-earlier').click();moved=save(page,'earlier');assert [e['id'] for e in moved['scenes']]==[ids[0],ids[2],ids[1]]
     page.locator('#story-undo').click();assert save(page,'undo-earlier')==base;page.locator('#story-redo').click();assert save(page,'redo-earlier')==moved;page.locator('#story-undo').click()
     # Native HTML5 drag, insert third before first, Undo exact prior sequence.
     cards.nth(2).drag_to(cards.first,target_position={'x':40,'y':5});dragged=save(page,'dragged');assert [e['id'] for e in dragged['scenes']]==[ids[2],ids[0],ids[1]];page.locator('#story-undo').click();assert save(page,'undo-drag')==base
-    cards.nth(1).click();page.locator('#story-transition').select_option('fade-black');page.locator('#story-transition-duration').fill('0.2');page.locator('#story-transition-apply').click();fade=save(page,'fade');assert fade['scenes'][1]['transition']=={'mode':'fade-black','durationFrames':6};assert [e['scene'] for e in fade['scenes']]==original[:3]
+    # Existing legacy Story keeps its original fade-through-black semantics. The new
+    # boundary editor exposes the historical per-side setting without inserting time.
+    legacy=json.loads(json.dumps(base));legacy['scenes'][1]['transition']={'mode':'fade-black','durationFrames':3};legacy_path=OUT/'legacy.story';legacy_path.write_text(json.dumps(legacy),encoding='utf8')
+    page.locator('#story-open-file').set_input_files(str(legacy_path));page.wait_for_function("document.querySelector('#story-banner-text').textContent.includes('Story opened')",timeout=60000)
+    page.locator('#story-scenes button[data-transition-id]').first.click();assert page.locator('#story-transition').input_value()=='legacy-fade-black';page.locator('#story-transition-duration').fill('0.2');page.locator('#story-transition-apply').click();fade=save(page,'fade');assert fade['scenes'][1]['transition']=={'mode':'fade-black','durationFrames':6};assert [e['scene'] for e in fade['scenes']]==original[:3]
     page.locator('#story-earlier').click();assert page.locator('#story-banner').get_attribute('data-kind')=='error';assert save(page,'rejected-reorder')==fade
     # Cross-scene random seek + live shared fade; no native frame HTTP in browser.
     got={n:seek(page,n) for n in (38,39,42,44,45,48,50,80,95,134,42)};assert Image.open(BytesIO(got[44])).convert('RGB').getextrema()==((0,0),(0,0),(0,0));assert got[44]==got[45];assert seek(page,42)==got[42]
@@ -68,7 +72,7 @@ with sync_playwright() as pw:
         native=call('POST','/stories/timeline/frame',{'story':fade,'profile':'preview','frameIndex':n},receipt);raw=base64.b64decode(native['data']);assert hashlib.sha256(raw).hexdigest()==native['sha256'];diff=ImageChops.difference(Image.open(BytesIO(raw)).convert('RGB'),Image.open(BytesIO(got[n])).convert('RGB'));mae.append(max(ImageStat.Stat(diff).mean))
     assert max(mae)<2.5,mae
     # Actual Play crosses both boundaries, stops at final frame, and schedules each owned pulse on WebAudio.
-    seek(page,0);page.locator('#story-play').click();page.wait_for_function("document.querySelector('#story-preview-canvas').dataset.frameIndex==='134'&&document.querySelector('#story-play').getAttribute('aria-pressed')==='false'",timeout=60000)
+    seek(page,0);page.evaluate('window.audioStarts=[]');page.locator('#story-play').click();page.wait_for_function("document.querySelector('#story-preview-canvas').dataset.frameIndex==='134'&&document.querySelector('#story-play').getAttribute('aria-pressed')==='false'",timeout=60000)
     starts=page.evaluate('window.audioStarts');assert len(starts)==2 and all(r['rate']==48000 and r['args'][1]==0 for r in starts),starts
     assert abs(starts[0]['args'][2]-1.5)<1e-8 and abs(starts[1]['args'][2]-40/30)<1e-8,starts
     # Replace selected Scene, original order and incoming fade retained. Download exact editable Scene.

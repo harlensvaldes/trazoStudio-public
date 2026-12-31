@@ -10,7 +10,7 @@ The workspace has three levels. A saved project is editable; a delivered image/v
 | Scene | A framed composition of one or more prepared Illustrations with timing, camera, audio and captions | .scene |
 | Story | Several complete Scenes in a single sequence, with transitions | .story |
 
-Save your own copies and exports outside the application folder. The browser downloads files. Do not rely on an open browser session as your backup.
+Save your own copies and exports outside the application folder. The shared header contains Open, Save, Undo/Redo, title and workspace switching. Save is confirmed only after the browser verifies a file write; when a download fallback is used, verify the file yourself and retain the Unsaved guard. Do not rely on an open browser session as your backup.
 
 ## 1. Illustration: from raster image to a drawing
 
@@ -59,7 +59,7 @@ Optional direction tools in the Timeline include **Split clip**, **Split by zone
 ## 3. Story: assemble the sequence
 
 1. Open **Story**. Click **Add scenes** and select the two .scene files. Both must match the first Scene's actual dimensions and 30 fps.
-2. Order the Scene cards using drag and drop or **Earlier** / **Later**. Select the second card; under **Incoming transition**, keep the default **Cut** (no change to apply), or choose **Fade through black**, set a short valid **Fade (s per side)** (for example 0.2 seconds with two five-second Scenes), and click **Apply transition**. A fade-through-black does not overlap Scenes or crossfade their audio.
+2. Order the Scene cards using drag and drop or **Earlier** / **Later**. Click the transition button between the two Scene cards; select **Cut**, **Fade through black**, **Fade through white**, **Crossfade**, or a directional push. Set the duration (0.5 seconds is the default), review the explicit added time, then apply. The inserted interval preserves the original Scene frames and audio, with silence during the transition. Old per-side fades retain their prior timing and remain editable.
 3. Move the Story timeline playhead and use **View frame** or **Play** to check the sequence. Preview can briefly buffer when preparing a different Scene.
 4. Name the Story and choose **Save story**. Reopen the saved .story with **Open** to verify both Scenes and their sequence. To edit a constituent Scene, select its card and use **Download .scene**, edit it in Scene, save it and use **Replace scene** in Story.
 5. The **MP4** button exports the complete native sequence with any embedded Scene audio and captions. Do not discard the .story project after export.

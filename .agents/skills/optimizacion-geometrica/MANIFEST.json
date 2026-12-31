@@ -1,7 +1,7 @@
 {
   "name": "optimizacion-geometrica",
   "version": "0.2.1",
-  "release": "PUBLIC-ARTIST-DELIVERY-RUNTIME",
+  "release": "PUBLIC-STORY-TRANSITIONS-HEADER-RUNTIME",
   "status": "stable operational contract; per-assignment validation required",
   "files": [
     {
@@ -17,7 +17,7 @@
     {
       "path": "dependencies.json",
       "bytes": 2276,
-      "sha256": "72663d41198ca4a6e7e00b162561d627e00b88b5e9994dcbdacf218d26db694f"
+      "sha256": "98fe7dc253602f16a90cfe92da6bee24acaea20fccdf31eb34860ab7ab7ce8d7"
     },
     {
       "path": "INSTALLATION.md",
@@ -61,8 +61,8 @@
     },
     {
       "path": "runtime-sources.json",
-      "bytes": 13558,
-      "sha256": "db5332f13f3ffd688755688e512a2bdb5c62e011cc9506f1d18a15c3f1642eed"
+      "bytes": 13567,
+      "sha256": "5266289976c239a1dc6e66067087f91812a80e194884f212bb6dfd982dc3870f"
     },
     {
       "path": "SKILL.md",

@@ -186,13 +186,14 @@ async def discover_service(request: Request) -> ServiceInfo:
     counts = Counter(OPERATIONS[name]["category"] for name in _index(document))
     properties = document["components"]["schemas"]["ProjectEnvelope"]["properties"]
     build = os.getenv("TRAZO_HEADLESS_BUILD_ID")
+    from .story_api import story_transition_capabilities
     return ServiceInfo(name="TrazoStudio Headless", product_version=request.app.version, api_version="1",
                        discovery_contract_version=CONTRACT_VERSION,
                        build_id=build if build and re.fullmatch(r"[a-zA-Z0-9._-]{1,80}", build) else None,
                        project_formats=[{"extension": ".trazo", "format": properties["format"]["const"],
                                          "version": properties["version"]["const"]},
                                         {"extension": ".scene", "format": "trazo-scene", "version": 1, "scope": "composition, timeline, camera, audio and subtitles"},
-                                        {"extension": ".story", "format": "trazo-story", "version": 1, "scope": "ordered editable Scenes, cuts, fade-through-black and native video"}],
+                                        {"extension": ".story", "format": "trazo-story", "version": 1, "scope": "ordered editable Scenes, cuts, legacy fade-black and explicit between-Scene transitions; native video", "transitions": story_transition_capabilities()}],
                        categories=[{"id": key, "name": label, "operations": counts[key],
                                     "link": f"{URL}/operations?category={key}"} for key, label in CATEGORIES.items()],
                        links={"catalog": f"{URL}/operations", "openapi": "/openapi.json",

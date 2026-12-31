@@ -7,8 +7,9 @@
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
   <link rel="stylesheet" href="/static/scene.css?v=artist011a">
-  <link rel="stylesheet" href="/static/story.css?v=story001a">
+  <link rel="stylesheet" href="/static/story.css?v=story-transitions1">
 <link rel="stylesheet" href="/static/project-size-ui.css?v=artist005a">
+  <link rel="stylesheet" href="/static/studio-header.css?v=studio-header001a">
 </head>
 <body class="scene-app story-app">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
@@ -25,14 +26,14 @@
   <symbol id="st-down" viewBox="0 0 24 24"><path d="m6 13 6 6 6-6M12 19V5"/></symbol>
   <symbol id="st-delete" viewBox="0 0 24 24"><path d="m3 8 18 0M5 8l1 13h12l1-13M9 8V4h6v4"/></symbol>
 </svg>
-<header class="scene-topbar">
+<header class="scene-topbar studio-common-header">
   <div class="brand"><img class="brand-logo" src="/static/brand/logo-symbol.svg" alt="" width="42" height="42"><span class="brand-name">trazoStudio</span></div>
   <nav class="studio-mode-switch" aria-label="Work mode"><a class="studio-mode-tab" href="/">Illustration</a><a class="studio-mode-tab" href="/scene">Scene</a><a class="studio-mode-tab" href="/story" aria-current="page">Story</a></nav>
-  <div class="scene-current"><label for="story-title">Story</label><input id="story-title" type="text" maxlength="120" aria-label="Story name"><span id="story-save-state" class="scene-save-state">No changes</span></div>
-  <div class="scene-top-actions">
+  <div class="scene-current"><input id="story-title" type="text" maxlength="120" aria-label="Story name"><div class="studio-document-meta"><span class="studio-extension">.story</span><span id="story-save-state" class="scene-save-state">No changes</span></div></div>
+  <div class="scene-top-actions studio-header-actions">
     <button class="scene-icon-btn" id="story-undo" type="button" aria-label="Undo" title="Undo (Ctrl+Z)"><svg><use href="#st-undo"/></svg></button><button class="scene-icon-btn" id="story-redo" type="button" aria-label="Redo" title="Redo (Ctrl+Y)"><svg><use href="#st-redo"/></svg></button><span class="scene-divider"></span>
-    <button id="story-new" class="scene-btn" type="button"><svg><use href="#st-plus"/></svg>New</button><button id="story-open" class="scene-btn" type="button" title="Open an editable .story file"><svg><use href="#st-open"/></svg>Open</button>
-    <button id="story-save" class="scene-btn scene-primary" type="button"><svg><use href="#st-save"/></svg>Save story</button><button type="button" class="scene-icon-btn scene-theme-toggle" aria-label="Toggle theme" data-theme-toggle><svg><use href="#st-theme"/></svg></button>
+    <button id="story-new" class="scene-btn" type="button"><svg><use href="#st-plus"/></svg>New</button><button id="story-open" data-header-file="open" aria-label="Open story project" class="scene-btn" type="button" title="Open an editable .story file"><svg><use href="#st-open"/></svg>Open</button>
+    <button id="story-save" data-header-file="save" title="Save as a .story file - Ctrl+S" aria-label="Save story project" aria-keyshortcuts="Control+S Meta+S" class="scene-btn scene-primary" type="button"><svg><use href="#st-save"/></svg>Save</button><button type="button" class="scene-icon-btn scene-theme-toggle" aria-label="Toggle theme" data-header-theme data-theme-toggle><svg><use href="#st-theme"/></svg></button>
   </div>
 </header>
 <div class="scene-banner" id="story-banner" role="status" aria-live="polite" hidden><span class="scene-loading-spinner" id="story-loading-spinner" aria-hidden="true" hidden></span><span id="story-banner-text"></span><button class="scene-btn" id="story-cancel" type="button" hidden>Cancel</button><button class="scene-icon-btn" id="story-dismiss" type="button" aria-label="Dismiss message" hidden>x</button></div>
@@ -62,22 +63,28 @@
     <section class="scene-panel-section"><div class="scene-section-head"><div class="scene-kicker">Selected scene</div><h2 id="story-selected-title">Properties</h2></div><p id="story-selected-empty" class="scene-empty-note">Select a Scene card to inspect its timing or download its editable file.</p>
       <div id="story-selected" hidden>
         <p id="story-selected-summary" class="scene-resource-note"></p>
-        <form id="story-transition-form" class="scene-form">
-          <label for="story-transition">Incoming transition</label><select id="story-transition"><option value="cut">Cut</option><option value="fade-black">Fade through black</option></select>
-          <div id="story-transition-duration-wrap" hidden><label for="story-transition-duration">Fade (s per side)</label><input id="story-transition-duration" type="number" min="0" max="10" step="any" required></div>
-          <p id="story-transition-note" class="scene-help" aria-live="polite"></p><button id="story-transition-apply" class="scene-btn scene-full" type="submit">Apply transition</button>
-        </form>
         <div class="story-handoff"><h3>Edit the original Scene</h3><p class="scene-help">Download its editable .scene, open it in Scene, save your changes and replace it here.</p><button id="story-save-scene" class="scene-btn scene-full" type="button"><svg><use href="#st-export"/></svg> Download .scene</button><button id="story-replace" class="scene-btn scene-full" type="button"><svg><use href="#st-open"/></svg> Replace scene</button></div>
         <button id="story-remove" class="scene-btn scene-danger scene-full" type="button"><svg><use href="#st-delete"/></svg> Remove scene</button>
       </div>
     </section>
   </aside>
 </main>
+<dialog id="story-transition-dialog" class="project-gif-dialog story-transition-dialog" aria-labelledby="story-transition-title">
+  <h2 id="story-transition-title">Transition</h2><p id="story-transition-boundary" class="scene-help"></p>
+  <form id="story-transition-form" class="scene-form">
+    <label for="story-transition">Effect</label>
+    <select id="story-transition"><option value="cut">Cut</option><option value="fade-black">Fade through black</option><option value="fade-white">Fade through white</option><option value="crossfade">Crossfade</option><option value="push-left">Push left</option><option value="push-right">Push right</option><option value="push-up">Push up</option><option value="push-down">Push down</option><option value="legacy-fade-black" hidden>Legacy fade through black (per side)</option></select>
+    <div id="story-transition-duration-wrap" hidden><label id="story-transition-duration-label" for="story-transition-duration">Duration (s)</label><input id="story-transition-duration" type="number" min="0" max="10" step="any" required></div>
+    <p id="story-transition-note" class="scene-help" aria-live="polite"></p>
+    <p id="story-transition-duration-change" class="story-transition-duration-change" aria-live="polite"></p>
+    <div class="story-transition-actions"><button id="story-transition-cancel" class="scene-btn" type="button">Cancel</button><button id="story-transition-preview" class="scene-btn" type="button">Preview</button><button id="story-transition-apply" class="scene-btn scene-primary" type="submit">Apply &amp; preview</button></div>
+  </form>
+</dialog>
 <section class="story-transport" aria-label="Global Story timeline">
   <div class="story-transport-head"><div><strong>Story timeline</strong><span id="story-timeline-summary">0 scenes · 0 s</span></div><div class="story-transport-tools"><button id="story-prev-frame" class="scene-icon-btn" type="button" aria-label="Previous frame">&lt;</button><input id="story-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Global story frame"><button id="story-next-frame" class="scene-icon-btn" type="button" aria-label="Next frame">&gt;</button><output id="story-time">0 s / 0 s</output><button id="story-view-frame" class="scene-btn" type="button">View frame</button><button id="story-export-frame" class="scene-btn" type="button" aria-label="Export current frame PNG" title="Export current frame PNG" disabled>PNG frame</button><button id="story-play" class="scene-btn" type="button" aria-pressed="false">Play</button><button id="story-preflight" class="scene-btn" type="button" aria-describedby="story-video-delivery-limit" title="Check native MP4 readiness">Check MP4</button><button id="story-gif-preview" class="scene-btn" type="button" title="Export a silent looping GIF preview" disabled>GIF preview</button><button id="story-export" class="scene-btn scene-primary" type="button" aria-describedby="story-video-delivery-limit"><svg><use href="#st-export"/></svg> MP4</button></div></div>
   <p id="story-video-delivery-limit" class="scene-delivery-limit" role="status" hidden></p>
   <div class="story-timeline-scroll" id="story-timeline-scroll"><div class="story-timeline-track" id="story-timeline-track" tabindex="0" aria-label="Global story time; arrow keys seek, Space plays or pauses"><div class="story-ruler" id="story-ruler"></div><div id="story-timeline" class="story-timeline"></div><div id="story-playhead" class="story-playhead" aria-hidden="true"></div><p id="story-timeline-empty">Add Scenes to build the timeline.</p></div></div>
-  <p class="story-transport-help">Cuts and fade through black never change the sum of Scene durations. Preview prepares scenes locally and may pause when changing scenes. MP4 uses the native renderer with embedded scene audio.</p>
+  <p class="story-transport-help">Cuts and legacy black fades add no time. Between-Scene effects insert an explicit silent interval. Preview may pause while preparing Scenes. Native MP4 preserves embedded Scene audio.</p>
 </section>
 <footer class="scene-footer"><span><span class="scene-status-dot"></span> Story · Scene sequence</span><span>Story <code>.story</code> · Embedded editable <code>.scene</code> files</span></footer>
 <input id="story-import-file" type="file" accept=".scene,application/json" multiple hidden><input id="story-replace-file" type="file" accept=".scene,application/json" hidden><input id="story-open-file" type="file" accept=".story,application/json" hidden>
@@ -107,13 +114,15 @@
 <script src="/static/scene-visual-core.js?v=artist010-hand1" defer></script>
 <script src="/static/scene-interactive.js?v=artist010-hand1" defer></script>
 <script src="/static/headless-contract-client.js?v=artist004a" defer></script>
-<script src="/static/project-delivery.js?v=artist011a" defer></script>
+<script src="/static/project-delivery.js?v=story-transitions1" defer></script>
 <script src="/static/project-gif-ui.js?v=artist011a" defer></script>
-<script src="/static/story-document.js?v=artist005a" defer></script>
-<script src="/static/story-timeline.js?v=story001a" defer></script>
-<script src="/static/story-interactive.js?v=story001a" defer></script>
+<script src="/static/story-document.js?v=story-transitions1" defer></script>
+<script src="/static/story-timeline.js?v=story-transitions1" defer></script>
+<script src="/static/story-transition-render.js?v=story-transitions1" defer></script>
+<script src="/static/story-interactive.js?v=story-transitions1" defer></script>
 <script src="/static/story-audio-preview.js?v=story001a" defer></script>
 <script src="/static/project-save.js?v=artist001-save1" defer></script>
-  <script src="/static/story-ui.js?v=artist011a" defer></script>
+  <script src="/static/story-ui.js?v=studio-header001a" defer></script>
+<script src="/static/studio-header.js?v=studio-header001a" defer></script>
 </body>
 </html>

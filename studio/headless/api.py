@@ -288,6 +288,7 @@ class CapabilityCatalog(BaseModel):
     version: int
     operations: list[Capability]
     unavailable: list[str]
+    story_transitions: dict[str, Any]
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
@@ -396,8 +397,9 @@ def capabilities() -> CapabilityCatalog:
                                                                                       "select_color_simulation", "create_preparation", "evaluate_prepared",
                                                                                       "frame_prepared", "create_job", "export_preflight",
                                                                                       "create_export"}))
+    from .story_api import story_transition_capabilities
     return CapabilityCatalog(name="trazostudio-document-runtime", version=1, operations=operations,
-                             unavailable=["audio_export"])
+                             unavailable=["audio_export"], story_transitions=story_transition_capabilities())
 
 
 @router.post("/sessions", response_model=SessionStatus, responses=ERRORS)

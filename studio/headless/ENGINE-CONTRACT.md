@@ -263,18 +263,31 @@ for undo. Operations are discoverable; do not silently resize or retime scenes.
 
 ### Story timeline and delivery
 
-- Story positions are zero-based global frames at 30 fps; prefix intervals
-  `[startFrame,endFrame)` map exactly to one Scene and local frame. `cut` is
-  the default (omit transition). An optional incoming `fade-black` transition
-  has `durationFrames` on EACH side (2..300), non-overlapping: previous last N
-  fade to black, next first N fade from black. First entry must omit. Adjacent
-  fades must fit within each local timeline. No frame overlap or duration change.
-  The full native Scene raster including subtitles is faded; audio is unchanged.
+- Story positions are zero-based global frames at 30 fps. Half-open intervals
+  `[startFrame,endFrame)` map to an original Scene local frame or an explicit
+  between-Scene bridge. `cut` is default (omit transition; setTransition null
+  removes one). For new transitions use `{mode:"fade-black",durationFrames:15,
+  placement:"between"}` or fade-white, crossfade, push-left, push-right,
+  push-up, push-down. N is TOTAL inserted frames (integer 2..300), default UI
+  15 = 0.5 s. Adds N frames to Story duration and 9000-frame limit; no local
+  Scene frame, caption, or audio sample is trimmed/retimed. A bridge holds the
+  previous exact last and incoming exact first Scene raster, including captions.
+  Progress `(offset+1)/(N+1)` links the original endpoints at 0 and 1. Push
+  movement is intentional boundary crop in the transition, not an exemption
+  from Scene safe checks. First entry cannot have any incoming transition.
+  Existing `fade-black` **without placement** remains exact legacy: N frames
+  on EACH side of the existing boundary, no added time, two exact black
+  boundary frames. Adjacent legacy fades must fit without overlap. Reorder or
+  edit invalidity rejects atomically. No silent migration or resizing.
 - Story native MP4 uses one sequential native Scene preparation, one official
   encoder and one mux if any scene has audio. Local trims, mute and gains are
   applied on the common 48 kHz stereo grid (1600 samples/frame), with silence for
-  scenes without audio and no crossfade, normalization across scenes, global
-  soundtrack, or per-scene MP4 concatenation. Single-role gain may introduce
+  scenes without audio and inserted bridge frames (N×1600 exact silence per
+  channel if any Scene has attached audio), with no audio crossfade,
+  normalization across scenes, global soundtrack, or per-scene MP4 concatenation.
+  No audio stream if all Scenes are unattached/silent. Bridge composition keeps
+  one active native Scene preparation, releases it before composing two bounded
+  frozen endpoints; existing worker RSS guard still applies. Single-role gain may introduce
   one PCM quantization before global AAC encoding; visual fade alone does not
   alter audio timing. The 9000-frame limit is an admission bound, not a measured
   multi-minute throughput guarantee. Export is bounded/cancellable; full MP4
@@ -286,7 +299,12 @@ for undo. Operations are discoverable; do not silently resize or retime scenes.
   frame evidence. Strict failure blocks export (`STORY_PREFLIGHT_FAILED`); a
   successful check is not artistic, visual legibility or capacity certification.
   `story_timeline_frame` returns Story and Scene fingerprints and a global/local
-  evaluation; native cut preserves original Scene PNG bytes. Verify MP4
+  evaluation, or explicit bridge `kind:transition` with global interval, endpoint
+  IDs/indices/local frames, from/to Scene fingerprints/evaluations and progress.
+  No fabricated Scene-local index during bridge. Native cut preserves original
+  Scene PNG bytes. Selected GIF ranges intersecting a bridge include both
+  endpoints in native preflight, even if no original local frame is selected.
+  Verify MP4
   `X-Story-Fingerprint`, `X-Story-Preflight-Sha256`, `X-Story-Sha256`, dimensions,
   decoded frames/FPS and optional exact audio sample count/rate.
 

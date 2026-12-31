@@ -640,7 +640,6 @@
     if(busy||drag||pan||layerDrag||timelineUI?.dragging()||event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();restoreHistory(event.shiftKey?'redo':'undo');}
     else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();restoreHistory('redo');}
-    else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();$('scene-save').click();}
     else if(event.key==='Delete'&&current()){event.preventDefault();$('scene-remove').click();}
   });
   window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag||savePending){event.preventDefault();event.returnValue='';}});

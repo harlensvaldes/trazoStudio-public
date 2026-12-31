@@ -24,12 +24,67 @@ WORKER_FRAME_SECONDS = 60
 RELEASE_SECONDS = 65
 
 
+def _bridge_frames(row):
+    transition = row.get('transition') or {}
+    return transition['durationFrames'] if transition.get('placement') == 'between' else 0
+
+
+def _story_layout(story):
+    """Independent expected global schedule from submitted Scene lengths and explicit bridges."""
+    segments, bridges, at = [], [], 0
+    rows = story['scenes']
+    for i, row in enumerate(rows):
+        duration = row['scene']['timeline']['durationFrames']
+        n = _bridge_frames(row)
+        if n:
+            if i == 0:
+                raise _error(422, 'INVALID_INPUT', 'The first Story Scene cannot have an entering transition.')
+            prev = rows[i-1]
+            bridges.append({'mode': row['transition']['mode'], 'startFrame': at, 'endFrame': at+n,
+                            'durationFrames': n, 'fromSceneId': prev['id'], 'fromSceneIndex': i-1,
+                            'fromLocalFrame': prev['scene']['timeline']['durationFrames']-1,
+                            'toSceneId': row['id'], 'toSceneIndex': i, 'toLocalFrame': 0})
+            at += n
+        segments.append({'sceneId': row['id'], 'sceneIndex': i, 'startFrame': at,
+                         'endFrame': at+duration, 'durationFrames': duration})
+        at += duration
+    return segments, bridges, at
+
+
+def _validate_story_timing(story, checked, plan, *, gif=False):
+    expected_segments, expected_bridges, expected_count = _story_layout(story)
+    if (len(plan['segments']) != len(expected_segments) or len(checked['scenes']) != len(expected_segments)
+            or plan['count'] != expected_count or plan.get('bridges', []) != expected_bridges):
+        raise _error(500, 'INVALID_RESULT', 'Native Story plan has inconsistent Scene or transition intervals.')
+    expected_preflight_bridges = expected_bridges
+    if gif:
+        selected = checked['frameRange']
+        expected_preflight_bridges = [{**b, 'selected': b['startFrame'] < selected['endFrameExclusive']
+                                       and b['endFrame'] > selected['startFrame']} for b in expected_bridges]
+    if checked.get('bridges', []) != expected_preflight_bridges:
+        raise _error(500, 'INVALID_RESULT', 'Story transition preflight differs from its submitted timing.')
+    for expected, info, seg in zip(expected_segments, checked['scenes'], plan['segments']):
+        identity = info.get('sceneFingerprint') if gif else info['preflight']['fingerprint']
+        if (any(seg.get(k) != v for k,v in expected.items())
+                or any(info.get(k) != v for k,v in expected.items() if k != 'durationFrames' and (gif or k != 'sceneIndex'))
+                or seg['sceneFingerprint'] != identity):
+            raise _error(500, 'INVALID_RESULT', 'Native Story segment differs from its Scene preflight.')
+
+
+def _interval_at(plan, index):
+    interval = next((s for s in [*plan['segments'], *plan.get('bridges', [])]
+                     if s['startFrame'] <= index < s['endFrame']), None)
+    if interval is None:
+        raise _error(500, 'INVALID_RESULT', 'Story preparation has a missing global interval.')
+    return interval
+
+
 def video_constraints(story: dict, profile: str) -> int:
     """The native Scene export constraints remain active for every segment."""
     rows = story.get('scenes') or []
     if not 1 <= len(rows) <= MAX_STORY_SCENES:
         raise _error(422, 'INVALID_INPUT', 'A Story video requires 1–24 Scenes.')
-    count = sum(scene_constraints(row['scene'], profile) for row in rows)
+    count = sum(scene_constraints(row['scene'], profile) for row in rows) + sum(_bridge_frames(row) for row in rows)
     if count > MAX_STORY_FRAMES:
         raise _error(422, 'FRAME_LIMIT', 'Story supports up to 9,000 frames per export.')
     return count
@@ -56,25 +111,32 @@ def _check_plan(story, checked, plan):
             or plan['width'] != width or plan['height'] != height or width % 2 or height % 2
             or len(plan['segments']) != len(story['scenes']) or len(plan['audioPlans']) != len(story['scenes'])):
         raise _error(500, 'INVALID_RESULT', 'Native Story preparation differs from the preflight.')
-    end = 0
-    for i, (row, info, seg, audio_plan) in enumerate(zip(story['scenes'], checked['scenes'], plan['segments'], plan['audioPlans'])):
+    _validate_story_timing(story, checked, plan)
+    for row, audio_plan in zip(story['scenes'], plan['audioPlans']):
         duration = row['scene']['timeline']['durationFrames']
-        if (seg['sceneId'] != row['id'] or info['sceneId'] != row['id'] or seg['sceneIndex'] != i
-                or seg['startFrame'] != end or seg['endFrame'] != end + duration or seg['durationFrames'] != duration
-                or info['startFrame'] != end or info['endFrame'] != end + duration
-                or seg['sceneFingerprint'] != info['preflight']['fingerprint']):
-            raise _error(500, 'INVALID_RESULT', 'A native Story segment does not match its Scene preflight.')
         if ((audio_plan is None) != (row['scene'].get('audio') is None)
                 or (audio_plan is not None and audio_plan.get('sceneSamples') != duration*1600)):
             raise _error(500, 'INVALID_RESULT', 'The native audio plan differs from its Scene frame grid.')
-        end += duration
-    if end != count:
-        raise _error(500, 'INVALID_RESULT', 'The Story plan has missing or extra frames.')
     return width, height, count
 
 
 def _verify_frame(value, plan, index, segment, *, expected_encoding=None):
     ev = value['evaluation']
+    if 'fromSceneIndex' in segment:
+        a, b = plan['segments'][segment['fromSceneIndex']], plan['segments'][segment['toSceneIndex']]
+        mapping = {k:v for k,v in segment.items() if k != 'durationFrames'}
+        offset = index - segment['startFrame']
+        if (value['fingerprint'] != plan['fingerprint'] or value['width'] != plan['width'] or value['height'] != plan['height']
+                or ev.get('kind') != 'transition' or ev.get('frameIndex') != index or ev.get('fps') != 30
+                or ev.get('durationFrames') != plan['count'] or ev.get('transitionDurationFrames') != segment['durationFrames']
+                or ev.get('offset') != offset or ev.get('progress') != (offset+1)/(segment['durationFrames']+1)
+                or any(ev.get(k) != v for k,v in mapping.items()) or any(k in ev for k in ('sceneId','localFrame','scene'))
+                or ev.get('fromSceneFingerprint') != a['sceneFingerprint'] or ev.get('toSceneFingerprint') != b['sceneFingerprint']
+                or any(not isinstance(ev.get(name), dict) or ev[name].get('frameIndex') != segment[frame_key]
+                       or ev[name].get('fps') != 30 or ev[name].get('durationFrames') != source['durationFrames']
+                       for name,frame_key,source in [('fromScene','fromLocalFrame',a),('toScene','toLocalFrame',b)])):
+            raise _error(500, 'INVALID_RESULT', 'A Story transition does not match its prepared endpoint snapshots.')
+        return verify_frame_png(value, expected_encoding=expected_encoding)
     if (value['fingerprint'] != plan['fingerprint'] or value['width'] != plan['width'] or value['height'] != plan['height']
             or ev['frameIndex'] != index or ev['fps'] != 30 or ev['durationFrames'] != plan['count']
             or ev['sceneId'] != segment['sceneId'] or ev['sceneIndex'] != segment['sceneIndex']
@@ -166,14 +228,11 @@ async def video_response(story: dict, profile: str, request: Request, *, preflig
         width,height,count=_check_plan(story,checked,plan)
         await _check_request(request,deadline)
         encoder=await run_in_threadpool(start_encoder,width,height,30,count,20,parent=str(EXPORT_ROOT))
-        seg_index=0
         for index in range(count):
             await _check_request(request,deadline)
-            if index>=plan['segments'][seg_index]['endFrame']:
-                seg_index+=1
             answer=await run_in_threadpool(_execute,{'action':'story_timeline_prepared_frame','preparation_id':preparation_id,
                     'frameIndex':index,'frameEncoding':VIDEO_FAST_PNG},worker_id=worker_id,timeout=WORKER_FRAME_SECONDS)
-            png=_verify_frame(answer['result'],plan,index,plan['segments'][seg_index],expected_encoding=VIDEO_FAST_PNG)
+            png=_verify_frame(answer['result'],plan,index,_interval_at(plan,index),expected_encoding=VIDEO_FAST_PNG)
             await _encoder_step(request,encoder,deadline,append_frame,index,png)
             await asyncio.sleep(0)
         # Release native raster and snapshot before potentially expensive mux/decode.

@@ -15,6 +15,7 @@ MAX_STORY_FRAMES = 9000
 MAX_SCENES = 24
 CHUNK_BYTES = 1024 * 1024
 STORY_MUX_TIMEOUT = 300
+BRIDGE_MODES = frozenset(('fade-black', 'fade-white', 'crossfade', 'push-left', 'push-right', 'push-up', 'push-down'))
 
 
 def _cancelled(job):
@@ -61,8 +62,38 @@ def _gain_pcm(job, source: Path, target: Path, gain: int):
         job['verify_proc'] = None
 
 
+def _bridge_frames(row: dict, index: int) -> int:
+    # The audio writer independently checks the submitted transition grid.
+    # Legacy fade-black remains within local Scene time and adds no samples.
+    if 'transition' not in row:
+        return 0
+    transition = row['transition']
+    if (index == 0 or not isinstance(transition, dict)
+            or type(transition.get('durationFrames')) is not int
+            or not 2 <= transition['durationFrames'] <= 300):
+        raise _error(500, 'INVALID_RESULT', 'Story audio transition grid is invalid.')
+    if 'placement' not in transition:
+        if set(transition) != {'mode', 'durationFrames'} or transition.get('mode') != 'fade-black':
+            raise _error(500, 'INVALID_RESULT', 'Invalid legacy Story audio transition.')
+        return 0
+    mode = transition.get('mode')
+    if (set(transition) != {'mode', 'durationFrames', 'placement'}
+            or transition.get('placement') != 'between' or not isinstance(mode, str) or mode not in BRIDGE_MODES):
+        raise _error(500, 'INVALID_RESULT', 'Invalid between-Scene audio transition.')
+    return transition['durationFrames']
+
+
+def _append_silence(job, aggregate, frames):
+    remaining = frames * SAMPLES_PER_FRAME * 4
+    while remaining:
+        _cancelled(job)
+        count = min(CHUNK_BYTES, remaining)
+        aggregate.write(bytes(count))
+        remaining -= count
+
+
 def write_story_pcm(job: dict, story: dict, audioPlans: list, pcm_path: Path) -> int | None:
-    """Append exact local Scene PCM blocks; silent Story has no stream.
+    """Append exact local Scene PCM blocks + explicit bridge silence; no attached audio means no stream.
 
     Only one Scene's audio mix is resident at a time; the aggregate stays on
     disk. An attached muted/zero-gain track still creates a silent audio stream,
@@ -73,8 +104,10 @@ def write_story_pcm(job: dict, story: dict, audioPlans: list, pcm_path: Path) ->
             or len(audioPlans) != len(rows)):
         raise _error(500, 'INVALID_RESULT', 'Story audio plans do not match its scenes.')
     frames = [row['scene']['timeline']['durationFrames'] for row in rows]
+    gaps = [_bridge_frames(row, i) for i, row in enumerate(rows)]
     if (any(type(n) is not int or not 1 <= n <= MAX_SCENE_FRAMES for n in frames)
-            or sum(frames) != job['frames'] or sum(frames) > MAX_STORY_FRAMES):
+            or type(job['frames']) is not int or sum(frames) + sum(gaps) != job['frames']
+            or job['frames'] > MAX_STORY_FRAMES):
         raise _error(500, 'INVALID_RESULT', 'Story audio frame grid does not match.')
     for row, n, plan in zip(rows, frames, audioPlans):
         audio = row['scene'].get('audio')
@@ -94,17 +127,14 @@ def write_story_pcm(job: dict, story: dict, audioPlans: list, pcm_path: Path) ->
     try:
         with pcm_path.open('xb') as aggregate:
             created = True
-            for row, n, plan in zip(rows, frames, audioPlans):
+            for row, n, gap, plan in zip(rows, frames, gaps, audioPlans):
                 _cancelled(job)
+                # Insert exactly the explicit bridge silence before incoming local frame 0.
+                _append_silence(job, aggregate, gap)
                 local_samples = n * SAMPLES_PER_FRAME
                 expected_bytes = local_samples * 4
                 if plan is None:
-                    remaining = expected_bytes
-                    while remaining:
-                        _cancelled(job)
-                        count = min(CHUNK_BYTES, remaining)
-                        aggregate.write(bytes(count))
-                        remaining -= count
+                    _append_silence(job, aggregate, n)
                     continue
                 audio = row['scene']['audio']
                 segment_job = {**job, 'frames': n}

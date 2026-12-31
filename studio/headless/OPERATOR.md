@@ -360,33 +360,49 @@ an explicit unique Story ID. Save the canonical JSON as `.story`; download or
 extract embedded `scene` JSON to edit in native Scene, then replace via
 `replaceScene`. No file paths or MP4 substitutes. Other operations: `rename`,
 `setCanvas` on an empty Story, `removeScene`, `reorderScenes` exact permutation,
-`setTransition` (null removes fade). Every edit has current expected Story
+`setTransition` (null removes incoming transition, cut). Every edit has current expected Story
 fingerprint; retain snapshots for undo. Changes do not mutate Scene documents.
 
 All timed Scenes must have identical canvas dimensions/30 fps, <=600 frames
-per scene; max 24 scenes, <=9000 total frames, <=64 MiB exact serialized Story
+per scene; max 24 scenes, <=9000 total frames including inserted transitions, <=64 MiB exact serialized Story
 UTF-8 bytes. Empty Story is legal for editing. Native video additionally rejects
 empty, invalid/unsupported formats, and full dimensions above Full HD or odd.
 The 9000-frame maximum is a bound, not a proven 5-minute export throughput.
 Read the live schema/capabilities and handle resource/timeout failures.
 
-By default boundaries are cuts. To fade through black on entry use
-`setTransition` `{id,transition:{mode:"fade-black",durationFrames:10}}` for an
-entry after the first. N frames per side, 2..300. Previous last N fade toward
-black and current first N fade from black, exact black at both boundary frames,
-without retiming or overlap. Invalid first/adjacent transitions reject editing.
-Visual fade applies to the complete native Scene raster including subtitles.
-Audio stays Scene local, hard-cut; trim/mute/gain/headroom plans retained.
-No global soundtrack, audio crossfade, overlapping dissolve or duplicate editor.
-Native audio writes exact per-scene 48 kHz PCM segments and silence when needed,
-then one AAC mux, not MP4 concatenation.
+By default boundaries are cuts. For a new half-second transition before an
+entry after the first:
+`setTransition` `{id,transition:{mode:"fade-black",durationFrames:15,placement:"between"}}`.
+Same explicit shape for fade-white, crossfade and push-left/right/up/down.
+N integer 2..300 is TOTAL added frames, not per-side. The Story duration increases
+by N; all original local frames/captions and exact local audio remain unchanged.
+The bridge freezes the previous last and incoming first exact native Scene rasters
+including captions. A first drawing frame may be mostly blank by design; do not
+invent finished art. Progress `(offset+1)/(N+1)` with original endpoint frames
+retained. Push direction names outgoing movement; transitional edge crop is
+intentional, not approval of any strict Scene crop failure.
+Existing `fade-black` without `placement` remains the legacy form: N frames per
+side, 2..300; exact black on both boundary frames, no added duration. No silent
+migration. Adjacent legacy fades must fit; first entry must omit transition.
+Reorder/edit invalidity rejects without changing authored content. Audio stays
+Scene local, trim/mute/gain/headroom retained. Insert N×1600 exact silent samples
+per channel for a bridge if any Scene has audio. No audio stream for entirely
+unattached Story. No global soundtrack, audio crossfade, overlapping dissolve or
+duplicate editor. Native audio writes exact per-Scene 48k stereo PCM and silence,
+then one AAC mux, not MP4 concatenation. Only one active Scene preparation; bridge
+raster endpoints bounded, existing worker RSS guard does not change.
 
 Use `story_timeline_frame` with a global `frameIndex`, actual target profile.
-Inspect global and local scene timing, fingerprint, PNG SHA and geometry. Use
+Inspect global/local Scene timing, or bridge kind:transition mapped to both
+frozen endpoint identities with global bounds, frame offset/progress and actual
+fingerprints/evaluations. Do not treat bridge as a fake local frame. Verify PNG
+SHA and geometry. Use
 `story_timeline_preflight` with `sceneChecks:[{sceneId,safeChecks:[...]}]` and
 optional exact target dimensions. Safe-check indices are local within that
 Scene. Automatic subtitle layout preflight is inherited. Review strict checks
-and crop intent; the fade does not alter geometric transforms. Export re-runs
+and crop intent; original Scene checks apply to Scene frames, push bridge
+crop is an intentional transition effect. Selected GIF range overlapping a bridge
+must check its two frozen endpoints even without any local frame in range. Export re-runs
 native preflight, rejects strict/format/subtitle failure and returns one native
 MP4. Inspect the response `X-Story-Fingerprint`, `X-Story-Sha256`,
 `X-Story-Preflight-Sha256`, `X-Story-Frames`, `X-Story-Fps`, `X-Story-Width`,

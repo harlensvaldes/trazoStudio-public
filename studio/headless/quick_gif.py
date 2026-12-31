@@ -17,7 +17,7 @@ from studio.animation import (MAX_FRAME_BYTES, MAX_FRAME_SIDE, MAX_TOTAL_BYTES,
                               MAX_TOTAL_PIXELS, encode_gif, verify_gif)
 from .api import _error, _execute
 from .scene_video import preflight_digest
-from .story_video import _verify_frame
+from .story_video import _verify_frame, _story_layout, _validate_story_timing, _interval_at
 
 SOURCE_FPS = 30
 GIF_FPS = 10
@@ -47,7 +47,7 @@ def _total(kind, document):
     rows = document.get('scenes') or []
     if not rows or any(not row['scene'].get('timeline') for row in rows):
         raise _error(422, 'INVALID_INPUT', 'Create a Story with timed Scenes before exporting a GIF.')
-    return sum(row['scene']['timeline']['durationFrames'] for row in rows)
+    return _story_layout(document)[2]
 
 
 def _validate_native_plan(kind, document, checked, plan):
@@ -56,20 +56,7 @@ def _validate_native_plan(kind, document, checked, plan):
             or plan['height'] != checked['output']['height']):
         raise _error(500, 'INVALID_RESULT', 'GIF preparation does not match the native preflight.')
     if kind == 'story':
-        rows = document['scenes']
-        if len(plan['segments']) != len(rows) or len(checked['scenes']) != len(rows):
-            raise _error(500, 'INVALID_RESULT', 'GIF Story preparation has inconsistent Scene segments.')
-        at = 0
-        for i, (row, info, seg) in enumerate(zip(rows, checked['scenes'], plan['segments'])):
-            duration = row['scene']['timeline']['durationFrames']
-            if (seg['sceneId'] != row['id'] or info['sceneId'] != row['id'] or seg['sceneIndex'] != i
-                    or info['sceneIndex'] != i or seg['startFrame'] != at or info['startFrame'] != at
-                    or seg['endFrame'] != at + duration or info['endFrame'] != at + duration
-                    or seg['durationFrames'] != duration or seg['sceneFingerprint'] != info['sceneFingerprint']):
-                raise _error(500, 'INVALID_RESULT', 'GIF Story segment does not match its native identity or timing.')
-            at += duration
-        if at != plan['count']:
-            raise _error(500, 'INVALID_RESULT', 'GIF Story preparation has inconsistent total duration.')
+        _validate_story_timing(document, checked, plan, gif=True)
 
 
 def _scene_png(value, plan, index):
@@ -242,7 +229,7 @@ async def gif_response(kind, document, options, request: Request):
             if not isinstance(value.get('data'), str) or len(value['data']) > 4 * ((MAX_FRAME_BYTES + 2) // 3):
                 raise _error(413, 'GIF_MEMORY_LIMIT', 'Native GIF PNG exceeds the bounded preview size.')
             if kind == 'story':
-                segment = next(seg for seg in plan['segments'] if seg['startFrame'] <= index < seg['endFrame'])
+                segment = _interval_at(plan, index)
                 png = _verify_frame(value, plan, index, segment)
             else:
                 png = _scene_png(value, plan, index)

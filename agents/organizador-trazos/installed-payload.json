@@ -88,7 +88,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/INVENTORY.txt",
       "bytes": 353,
-      "sha256": "1f4f04f8d8e7210901b26272b836ded7199c54f1b33d9607042e09abd02b475e"
+      "sha256": "8bd0f4cc054296705b648e2abb8d16f612a6a059e34f2bcd06007c9aef095d7d"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/LICENSE",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
-      "bytes": 2298,
-      "sha256": "fda6b3c7fcb91bbb96060b70849d1a41e2023156c9ee12a391fba668c5a82cbc"
+      "bytes": 2307,
+      "sha256": "c8321ef0876dae3bf28db6d2d162e48c7f1a8575bf8264bb5ee0d38fbe1389e4"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -113,7 +113,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
       "bytes": 1173,
-      "sha256": "fc2821a78491c60a5e887963f7951b6c5c1f6ac4e2ff6399d0689acbabc5d65a"
+      "sha256": "2a93fa17b60e8b4608ec4c636355caf0fbf45f3a7ab6fdccc52c51caa3a68d7e"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -128,7 +128,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
       "bytes": 2276,
-      "sha256": "72663d41198ca4a6e7e00b162561d627e00b88b5e9994dcbdacf218d26db694f"
+      "sha256": "98fe7dc253602f16a90cfe92da6bee24acaea20fccdf31eb34860ab7ab7ce8d7"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -147,8 +147,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
-      "bytes": 13558,
-      "sha256": "db5332f13f3ffd688755688e512a2bdb5c62e011cc9506f1d18a15c3f1642eed"
+      "bytes": 13567,
+      "sha256": "5266289976c239a1dc6e66067087f91812a80e194884f212bb6dfd982dc3870f"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 31940,
-      "sha256": "195e2e5d00d09626aedb4954b06067651208d9f40a37c6bf7d444ef5a665eda8"
+      "bytes": 33200,
+      "sha256": "32ad8d514467fb6b78a8d8a1e41d15c0ac797f225186c8793e38c8ab5ce30e19"
     }
   ],
   "sharedModuleSource": [
@@ -579,7 +579,7 @@
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
+      "sha256Lf": "b61ca667c3ea9d9deeae49ee6a144d41dbd6242c882c6cf64bf6c8f3048f2596"
     },
     {
       "path": "studio/static/mask-raster.js",
@@ -791,7 +791,7 @@
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
+        "sha256Lf": "b61ca667c3ea9d9deeae49ee6a144d41dbd6242c882c6cf64bf6c8f3048f2596"
       },
       {
         "path": "studio/app.py",

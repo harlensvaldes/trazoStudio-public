@@ -47,17 +47,27 @@
   $('#left-panel-content').hidden=false;$('#right-panel-content').hidden=false;
   $('.workspace').classList.remove('left-collapsed','right-collapsed');
 
-  // Primary file actions remain the original wired buttons.
-  const fileActions=create('div','ts-file-actions');fileActions.setAttribute('role','group');fileActions.setAttribute('aria-label','File actions');
-  fileActions.append($('#open-project'),$('#save-project'));
-  $('.project').after(fileActions);
-  const fileMenu=$('.editor-file-menu');fileActions.after(fileMenu);
-  $('#open-project').innerHTML='<svg aria-hidden="true"><use href="#i-folder-open"/></svg>';
-  $('#save-project').innerHTML='<svg aria-hidden="true"><use href="#i-save-project"/></svg>';
+  // Keep the original route-specific buttons: moving nodes preserves native
+  // picker activation, project guards and all model handlers.
+  const topActions=$('.top-actions'),themeSwitch=$('.theme-switch'),history=$('.editor-history-actions'),focusMode=$('#focus-mode');
+  const fileActions=create('div','ts-file-actions studio-header-actions');
+  fileActions.setAttribute('role','group');fileActions.setAttribute('aria-label','Project file actions');
+  fileActions.append($('#open-project'),$('#save-project'),themeSwitch);
+  topActions.after(fileActions);
+  $('#open-project').innerHTML='<svg aria-hidden="true"><use href="#i-folder-open"/></svg><span>Open</span>';
+  $('#save-project').innerHTML='<svg aria-hidden="true"><use href="#i-save-project"/></svg><span>Save</span>';
+  $('#open-project').dataset.headerFile='open';$('#save-project').dataset.headerFile='save';
+  $('#save-project').setAttribute('aria-keyshortcuts','Control+S Meta+S');
+  themeSwitch.querySelector('button').dataset.headerTheme='';
+  const fileMenu=$('.editor-file-menu');fileMenu.querySelector('summary').textContent='Options';
   const preference=$('.playback-default-preference'),prefGroup=create('details','ts-file-preferences');
   prefGroup.append(create('summary','', 'Preferences'),preference);$('.editor-file-menu .editor-menu-items').append(prefGroup);
   $('.editor-file-menu .editor-menu-items').append($('#editor-versions'));
-  const deliverTop=button('Deliver ↗','ts-deliver-top');$('.top-actions').append(deliverTop);
+  const productVersion=$('.brand .product-version');if(productVersion)fileMenu.lastElementChild.append(productVersion);
+  const deliverTop=button('Deliver','ts-deliver-top');
+  focusMode.innerHTML='<svg aria-hidden="true"><use href="#i-focus"/></svg><span>Focus</span>';
+  topActions.prepend(fileMenu,focusMode,deliverTop,history);
+  const titleMeta=$('.studio-document-meta');titleMeta.insertBefore($('#project-dirty'),$('.studio-clean-state'));
 
   const stageNav=create('nav','ts-stage-nav');stageNav.setAttribute('aria-label','Production stages');
   for(const [id,config] of Object.entries(stages)){
@@ -92,27 +102,6 @@
   mobileLayers.addEventListener('click',()=>setLayers(!document.body.classList.contains('ts-layers-open')));
   layersClose.addEventListener('click',()=>setLayers(false));
   sheetHandle.addEventListener('click',()=>setSheet(!document.body.classList.contains('ts-inspector-open')));
-  const mobileMedia=matchMedia('(max-width:900px)');
-  const compactProjectMedia=matchMedia('(max-width:1000px)');
-  const project=$('.project'),projectLabel=project.querySelector('span');
-  const topActions=$('.top-actions'),themeSwitch=$('.theme-switch'),history=$('.editor-history-actions'),focusMode=$('#focus-mode');
-  const mobileUtilities=create('div','ts-mobile-utilities');
-  const historyHolder=create('div','ts-mobile-utility');
-  historyHolder.append(create('span','', 'History'));
-  mobileUtilities.append(historyHolder);
-  function placeFileMenu(){
-    if(mobileMedia.matches){
-      projectLabel.textContent='Project name';$('#source-card').after(project);project.after(mobileUtilities);left.append(fileMenu);
-      historyHolder.append(history);
-    }else{
-      topActions.prepend(history);topActions.insertBefore(themeSwitch,focusMode);mobileUtilities.remove();
-      if(compactProjectMedia.matches){projectLabel.textContent='Project name';$('#source-card').after(project);}
-      else{projectLabel.textContent='WORKSPACE';fileActions.before(project);}
-      fileActions.after(fileMenu);
-    }
-  }
-  mobileMedia.addEventListener('change',placeFileMenu);compactProjectMedia.addEventListener('change',placeFileMenu);placeFileMenu();
-
   // Existing controls are moved, never cloned. Their event listeners and IDs stay intact.
   const panes=new Map();
   for(const config of Object.values(stages))for(const [id] of config.tasks){const pane=create('section','ts-task-pane');pane.id='ts-pane-'+id;pane.dataset.tsPane=id;pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby','ts-tab-'+id);pane.hidden=true;inspector.append(pane);panes.set(id,pane);}

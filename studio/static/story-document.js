@@ -14,15 +14,20 @@
   const id=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(v);
   const bytes=v=>new TextEncoder().encode(v).length;
   const frames=e=>e.scene.timeline.durationFrames;
-  const transitionFrames=e=>e.transition?.durationFrames??0;
-  const durationFrames=s=>s.scenes.reduce((n,e)=>n+frames(e),0);
+  const BRIDGE_MODES=Object.freeze(['fade-black','fade-white','crossfade','push-left','push-right','push-up','push-down']);
+  const bridgeFrames=e=>e.transition?.placement==='between'?e.transition.durationFrames:0;
+  const legacyFadeFrames=e=>e.transition?.mode==='fade-black'&&!Object.hasOwn(e.transition,'placement')?e.transition.durationFrames:0;
+  const durationFrames=s=>s.scenes.reduce((n,e)=>n+frames(e)+bridgeFrames(e),0);
   function canvas(v){
     keys(v,['width','height']);const {width:w,height:h}=v;
     if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<64||h<64||w>LIMITS.side||h>LIMITS.side||w*h>LIMITS.pixels)fail('Story format is outside supported limits.');
   }
   function transition(v){
-    keys(v,['mode','durationFrames']);
-    if(v.mode!=='fade-black'||!Number.isSafeInteger(v.durationFrames)||v.durationFrames<2||v.durationFrames>LIMITS.transitionFrames)fail('Fade through black requires 2 to 300 frames per side. Omit the transition for a cut.');
+    keys(v,['mode','durationFrames','placement']);
+    if(!Number.isSafeInteger(v.durationFrames)||v.durationFrames<2||v.durationFrames>LIMITS.transitionFrames)fail('Story transitions require 2 to 300 frames. Omit the transition for a cut.');
+    if(Object.hasOwn(v,'placement')){
+      if(v.placement!=='between'||!BRIDGE_MODES.includes(v.mode))fail('Unsupported between-Scene transition mode or placement.');
+    }else if(v.mode!=='fade-black')fail('New transitions require explicit placement between Scenes. Legacy fade-black is the only mode without placement.');
   }
   // Count the exact JSON UTF-8 bytes without materializing copies of embedded
   // Scene payloads during metadata edits. Scene uses the same canonical byte count.
@@ -54,12 +59,12 @@
       const e=s.scenes[i];keys(e,['id','scene','transition']);
       if(!id(e.id)||ids.has(e.id))fail('Invalid or duplicate Story scene ID.');ids.add(e.id);
       if(Object.hasOwn(e,'transition')){if(!i)fail('The first scene must have no incoming transition.');transition(e.transition);}
-      checkScene(e.scene,s.canvas,false);total+=frames(e);
-      if(total>LIMITS.totalFrames)fail('A Story is limited to 9000 frames (300 seconds).','FRAME_LIMIT');
+      checkScene(e.scene,s.canvas,false);total+=frames(e)+bridgeFrames(e);
+      if(total>LIMITS.totalFrames)fail('A Story is limited to 9000 frames (300 seconds), including inserted transitions.','FRAME_LIMIT');
     }
     for(let i=0;i<s.scenes.length;i++){
-      const e=s.scenes[i],incoming=transitionFrames(e),outgoing=i+1<s.scenes.length?transitionFrames(s.scenes[i+1]):0;
-      if(incoming+outgoing>frames(e))fail('Incoming and outgoing fade durations cannot overlap or exceed the Scene timeline.');
+      const e=s.scenes[i],incoming=legacyFadeFrames(e),outgoing=i+1<s.scenes.length?legacyFadeFrames(s.scenes[i+1]):0;
+      if(incoming+outgoing>frames(e))fail('Incoming and outgoing legacy fade durations cannot overlap or exceed the Scene timeline.');
     }
     if(serializedBytes(s)>LIMITS.storyBytes)throw Scene.sizeLimitError('Story',sizeBudget(s));
     if(deep)for(const e of s.scenes)checkScene(e.scene,s.canvas,true);
@@ -97,7 +102,7 @@
         if(c.ids.every((value,i)=>value===s.scenes[i].id))return s;next.scenes=c.ids.map(value=>byId.get(value));break;
       }
       case 'setTransition':{
-        keys(c,['op','id','transition']);const i=index();if(!Object.hasOwn(c,'transition'))fail('Transition operation requires a fade or null for a cut.');
+        keys(c,['op','id','transition']);const i=index();if(!Object.hasOwn(c,'transition'))fail('Transition operation requires a transition or null for a cut.');
         const e={...s.scenes[i]};if(c.transition===null){if(!Object.hasOwn(e,'transition'))return s;delete e.transition;}else{transition(c.transition);e.transition={...c.transition};}
         next.scenes=s.scenes.map((entry,j)=>j===i?e:entry);break;
       }
@@ -112,5 +117,5 @@
     if(typeof text!=='string'||text.length>LIMITS.storyBytes||bytes(text)>LIMITS.storyBytes)fail('Story file is too large (maximum 64 MiB).','PROJECT_TOO_LARGE');
     let s;try{s=JSON.parse(text);}catch{fail('The Story file is not valid JSON.','INVALID_PROJECT');}return validate(s);
   }
-  return Object.freeze({LIMITS,FPS,create,validate,inspect,fingerprint,apply,serialize,open,serializedBytes,sizeBudget,durationFrames});
+  return Object.freeze({LIMITS,FPS,BRIDGE_MODES,create,validate,inspect,fingerprint,apply,serialize,open,serializedBytes,sizeBudget,durationFrames,bridgeFrames,legacyFadeFrames});
 });

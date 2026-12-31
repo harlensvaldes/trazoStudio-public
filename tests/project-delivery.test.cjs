@@ -47,3 +47,12 @@ test('native preflight human feedback explains actual failures without claiming 
  const message=D.preflightMessage(result);assert.match(message,/FFmpeg/);assert.match(message,/format/);assert.match(message,/Scene 2: 1 subtitle/);assert.match(message,/safe-frame/);assert.match(D.preflightMessage({...result,encoderDiagnostic:{code:'PROBE_TIMEOUT',message:'Encoder capability check timed out. Retry after the system is less busy.',retryable:true}}),/Retry after the system is less busy/);
  assert.match(D.preflightMessage({ready:true,output:{width:320,height:180},frameCount:60,fps:30}),/Artistic approval is separate/);assert.match(D.provenanceLabel({mode:'legacy'}),/unavailable/);
 });
+
+test('transition frame PNG binds both immutable endpoints, exact interval/progress and no fabricated local Scene frame',()=>{
+ const transition={kind:'transition',mode:'push-left',frameIndex:10,fps:30,startFrame:8,endFrame:12,transitionDurationFrames:4,offset:2,progress:3/5,fromSceneId:'a',fromSceneIndex:0,fromLocalFrame:7,toSceneId:'b',toSceneIndex:1,toLocalFrame:0,fromSceneFingerprint:'c'.repeat(64),toSceneFingerprint:'d'.repeat(64)};
+ const expected={...expect,kind:'story',transition},evaluation={...result.evaluation,...transition,fromScene:{frameIndex:7},toScene:{frameIndex:0}},frame={...result,evaluation};
+ const verified=D.verifyPng(frame,expected,contract);assert.deepEqual(verified.receipt.transition,transition);assert.ok(Object.isFrozen(verified.receipt.transition));assert.equal(verified.receipt.sceneId,undefined);assert.deepEqual(Buffer.from(verified.bytes),png);
+ for(const edits of [{mode:'push-right'},{offset:1},{progress:.4},{fromSceneId:'z'},{toSceneId:'z'},{startFrame:9},{endFrame:13},{fromLocalFrame:6},{toLocalFrame:1},{fromSceneFingerprint:'a'.repeat(64)},{toSceneFingerprint:'b'.repeat(64)},{fromSceneIndex:2},{toSceneIndex:2},{transitionDurationFrames:3},{fromScene:{frameIndex:6}},{toScene:{frameIndex:1}},{sceneId:'a'},{localFrame:7},{scene:{frameIndex:7}}])assert.throws(()=>D.verifyPng({...frame,evaluation:{...evaluation,...edits}},expected,contract),/transition endpoints/);
+ assert.throws(()=>D.verifyPng(frame,{...expected,transition:{...transition,progress:0}},contract),/transition endpoints/);
+ assert.throws(()=>D.verifyPng(frame,{...expect,kind:'story',sceneId:'a',localFrame:7,sceneFingerprint:transition.fromSceneFingerprint,fadeAlpha:0,transitionPhase:null},contract),/Story-to-Scene/);
+});
