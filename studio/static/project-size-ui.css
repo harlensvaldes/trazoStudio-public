@@ -1,0 +1,6 @@
+.project-size-status{color:var(--ui-muted);font-size:11px;overflow-wrap:anywhere}
+.project-size-status[data-state=near],.project-size-status[data-state=over]{color:var(--ui-warning);font-weight:650}
+.project-size-status[data-state=over]{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+
+#scene-history-status:not([hidden]){display:block;color:var(--ui-muted);margin-top:4px}
+.scene-unused-asset-remove{color:var(--ui-danger,#b83232)}

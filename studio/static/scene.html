@@ -6,7 +6,9 @@
   <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=scene007-subtitles1">
+  <link rel="stylesheet" href="/static/scene.css?v=artist011a">
+<link rel="stylesheet" href="/static/scene-artist-workspace.css?v=artist003a2">
+<link rel="stylesheet" href="/static/project-size-ui.css?v=artist005a">
 </head>
 <body class="scene-app">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
@@ -51,7 +53,7 @@
     <section class="scene-panel-section scene-assets">
       <div class="scene-section-head"><div class="scene-kicker">Library</div><h2>Illustrations <span class="scene-count" id="scene-asset-count">0</span></h2></div>
       <button id="scene-import" class="scene-btn scene-add" type="button"><svg><use href="#sc-plus"/></svg> Add Illustration</button>
-      <p class="scene-help">Projects <code>.trazo</code> with prepared strokes.</p>
+      <p class="scene-help">Prepared <code>.trazo</code> · <output id="scene-size-status" class="project-size-status" aria-live="polite"></output><output id="scene-history-status" class="project-size-status" role="status" hidden></output></p>
       <div id="scene-assets" class="scene-list scene-asset-list" aria-label="Imported illustrations"></div>
       <p id="scene-assets-empty" class="scene-empty-note">Import an existing illustration; the scene retains its editable document.</p>
     </section>
@@ -67,7 +69,7 @@
     <div class="scene-workspace-head">
       <span class="scene-canvas-label"><svg><use href="#sc-image"/></svg> Canvas</span>
       <span class="scene-workspace-meta" id="scene-workspace-meta">1920 × 1080 · 16:9</span>
-      <button id="scene-preview" class="scene-btn" type="button" title="Generate a static PNG with Headless"><svg><use href="#sc-export"/></svg><span>Scene PNG</span></button>
+      <button id="scene-preview" class="scene-btn" type="button" title="Export the settled full-paper composition, without timeline camera, subtitles or exits"><svg><use href="#sc-export"/></svg><span>Composition PNG</span></button>
     </div>
     <div class="scene-stage" id="scene-stage" tabindex="0" aria-label="Scrollable editing viewport. Ctrl and wheel to zoom, Space and drag or middle button to pan.">
       <div class="scene-scroll-space" id="scene-scroll-space">
@@ -116,7 +118,7 @@
           <div><label for="scene-format-height">Height (px)</label><input id="scene-format-height" type="number" min="64" max="4096" step="1" required></div>
         </div>
         <div class="scene-color-field"><label for="scene-background">Background</label><input id="scene-background" type="color" value="#ffffff" title="Background color"><output id="scene-background-value">#FFFFFF</output></div>
-        <button class="scene-btn scene-full" type="submit">Apply format</button>
+        <p id="scene-format-delivery-limit" class="scene-help scene-delivery-limit" role="status" hidden></p><button class="scene-btn scene-full" type="submit">Apply format</button>
       </form>
     </section>
     <section class="scene-panel-section scene-element-panel">
@@ -137,6 +139,20 @@
             <option value="instant">Instant</option>
           </select>
           <p id="scene-entrance-note" class="scene-entrance-note" aria-live="polite"></p>
+        </div>
+        <div class="scene-form scene-entrance-form" id="scene-hand-controls">
+          <label for="scene-element-hand">Drawing hand</label>
+          <select id="scene-element-hand" aria-describedby="scene-hand-note">
+            <option value="none">None (no hand)</option>
+          </select>
+          <div class="scene-field-grid" id="scene-hand-settings" hidden>
+            <div><label for="scene-hand-size">Size (%)</label><input id="scene-hand-size" type="number" min="10" max="400" step="any" aria-describedby="scene-hand-note"></div>
+            <div><label for="scene-hand-motion">Motion</label><select id="scene-hand-motion">
+              <option value="CLASSIC">Classic</option>
+              <option value="NATURAL-LITE">Natural</option>
+            </select></div>
+          </div>
+          <p id="scene-hand-note" class="scene-entrance-note" aria-live="polite"></p>
         </div>
         <form id="scene-exit-form" class="scene-form scene-exit-form">
           <label for="scene-element-exit">Exit animation</label>
@@ -196,7 +212,7 @@
         <input id="scene-timeline-seek" type="range" min="0" max="0" step="1" value="0">
         <button id="scene-timeline-next-frame" class="scene-icon-btn" type="button" aria-label="Next frame" title="Next frame">›</button>
         <output id="scene-timeline-time">0.00 s</output>
-        <button id="scene-timeline-frame" type="button" class="scene-btn">View frame</button><output id="scene-timeline-preview-status" aria-live="polite"></output>
+        <button id="scene-timeline-frame" type="button" class="scene-btn">View frame</button><button id="scene-timeline-export-frame" class="scene-btn" type="button" aria-label="Export current frame PNG" title="Export current frame PNG" disabled>PNG frame</button><output id="scene-timeline-preview-status" aria-live="polite"></output>
       </div>
       <div class="scene-timeline-render-tools">
         <button id="scene-timeline-split" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-timeline-split-form" hidden>Split clip</button>
@@ -205,9 +221,10 @@
         <button id="scene-subtitles-toggle" class="scene-btn" type="button" aria-expanded="false" aria-controls="scene-subtitles-controls">Subtitles</button>
         <button id="scene-timeline-edit" type="button" class="scene-btn" title="Stop preview and return to editing" hidden>Back to editing</button>
         <button id="scene-timeline-play" type="button" class="scene-btn" aria-pressed="false" title="Play an interactive preview">Play</button>
-        <button id="scene-timeline-export" type="button" class="scene-btn scene-primary"><svg><use href="#sc-export"/></svg> MP4</button>
+        <button id="scene-timeline-preflight" type="button" class="scene-btn" aria-describedby="scene-video-delivery-limit" title="Check native MP4 readiness">Check MP4</button><button id="scene-timeline-gif-preview" class="scene-btn" type="button" title="Export a silent looping GIF preview" disabled>GIF preview</button><button id="scene-timeline-export" type="button" class="scene-btn scene-primary" aria-describedby="scene-video-delivery-limit"><svg><use href="#sc-export"/></svg> MP4</button>
       </div>
     </div>
+    <p id="scene-video-delivery-limit" class="scene-delivery-limit" role="status" hidden></p>
     <div id="scene-timeline-reorder-tools" class="scene-timeline-reorder-tools" hidden>
       <strong>Drawing order</strong><button id="scene-timeline-earlier" type="button" class="scene-btn" title="Move the selected part one step earlier">Move earlier</button><button id="scene-timeline-later" type="button" class="scene-btn" title="Move the selected part one step later">Move later</button><span id="scene-timeline-reorder-status" role="status" aria-live="polite">Drag over a neighboring part to reorder, or into free space to move in time.</span>
     </div>
@@ -351,8 +368,10 @@
 <script src="/static/scene-exit.js?v=scene007-subtitles1" defer></script>
 <script src="/static/scene-subtitles.js?v=scene007-subtitles1" defer></script>
 <script src="/static/scene-timeline.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-document.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-composition.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-document.js?v=artist010-hand1" defer></script>
+<script src="/static/project-size-ui.js?v=artist005a" defer></script>
+<script src="/static/scene-history-budget.js?v=artist005a" defer></script>
+<script src="/static/scene-composition.js?v=artist010-hand1" defer></script>
 <script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
 <script src="/static/audiovisual-defaults.js?v=1" defer></script>
 <script src="/static/animation-timeline.js?v=ts094d" defer></script>
@@ -361,12 +380,16 @@
 <script src="/static/color-regions.js?v=1" defer></script>
 <script src="/static/color-editor-core.js?v=1-en1" defer></script>
 <script src="/static/illustration-visual-core.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-visual-core.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-interactive.js?v=scene007-subtitles1" defer></script>
-<script src="/static/headless-contract-client.js?v=contract1" defer></script>
-<script src="/static/scene-audio-ui.js?v=contract1" defer></script>
+<script src="/static/scene-visual-core.js?v=artist010-hand1" defer></script>
+<script src="/static/scene-interactive.js?v=artist010-hand1" defer></script>
+<script src="/static/headless-contract-client.js?v=artist004a" defer></script>
+<script src="/static/project-delivery.js?v=artist011a" defer></script>
+<script src="/static/project-gif-ui.js?v=artist011a" defer></script>
+<script src="/static/scene-audio-ui.js?v=artist005a2" defer></script>
 <script src="/static/scene-subtitles-ui.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-timeline-ui.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-ui.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-timeline-ui.js?v=artist011a" defer></script>
+<script src="/static/project-save.js?v=artist001-save1" defer></script>
+<script src="/static/scene-ui.js?v=artist010-hand1" defer></script>
+<script src="/static/scene-artist-workspace.js?v=artist003a5" defer></script>
 </body>
 </html>

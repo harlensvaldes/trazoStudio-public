@@ -6,8 +6,9 @@
   <script src="/static/studio-theme.js?v=ts075-toggle1"></script>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=scene007-subtitles1">
+  <link rel="stylesheet" href="/static/scene.css?v=artist011a">
   <link rel="stylesheet" href="/static/story.css?v=story001a">
+<link rel="stylesheet" href="/static/project-size-ui.css?v=artist005a">
 </head>
 <body class="scene-app story-app">
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="scene-icons">
@@ -40,7 +41,7 @@
     <section class="scene-panel-section story-sequence-panel">
       <div class="scene-section-head"><div class="scene-kicker">Sequence</div><h2>Scenes <span class="scene-count" id="story-scene-count">0</span></h2></div>
       <button id="story-add" class="scene-btn scene-add" type="button"><svg><use href="#st-plus"/></svg> Add scenes</button>
-      <p class="scene-help">Import editable <code>.scene</code> files. The first Scene sets the Story format; all must match.</p>
+      <p class="scene-help">Import editable <code>.scene</code> files. The first Scene sets the Story format; all must match. <output id="story-size-status" class="project-size-status" aria-live="polite"></output></p>
       <div id="story-scenes" class="scene-list story-scene-list" aria-label="Scene order"></div>
       <p id="story-scenes-empty" class="scene-empty-note">No scenes yet. Build each Scene in the Scene workspace, then add it here.</p>
       <div class="story-order-actions"><button id="story-earlier" class="scene-btn" type="button" title="Move selected Scene earlier"><svg><use href="#st-up"/></svg>Earlier</button><button id="story-later" class="scene-btn" type="button" title="Move selected Scene later"><svg><use href="#st-down"/></svg>Later</button></div>
@@ -73,7 +74,8 @@
   </aside>
 </main>
 <section class="story-transport" aria-label="Global Story timeline">
-  <div class="story-transport-head"><div><strong>Story timeline</strong><span id="story-timeline-summary">0 scenes · 0 s</span></div><div class="story-transport-tools"><button id="story-prev-frame" class="scene-icon-btn" type="button" aria-label="Previous frame">&lt;</button><input id="story-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Global story frame"><button id="story-next-frame" class="scene-icon-btn" type="button" aria-label="Next frame">&gt;</button><output id="story-time">0 s / 0 s</output><button id="story-view-frame" class="scene-btn" type="button">View frame</button><button id="story-play" class="scene-btn" type="button" aria-pressed="false">Play</button><button id="story-export" class="scene-btn scene-primary" type="button"><svg><use href="#st-export"/></svg> MP4</button></div></div>
+  <div class="story-transport-head"><div><strong>Story timeline</strong><span id="story-timeline-summary">0 scenes · 0 s</span></div><div class="story-transport-tools"><button id="story-prev-frame" class="scene-icon-btn" type="button" aria-label="Previous frame">&lt;</button><input id="story-seek" type="range" min="0" max="0" value="0" step="1" aria-label="Global story frame"><button id="story-next-frame" class="scene-icon-btn" type="button" aria-label="Next frame">&gt;</button><output id="story-time">0 s / 0 s</output><button id="story-view-frame" class="scene-btn" type="button">View frame</button><button id="story-export-frame" class="scene-btn" type="button" aria-label="Export current frame PNG" title="Export current frame PNG" disabled>PNG frame</button><button id="story-play" class="scene-btn" type="button" aria-pressed="false">Play</button><button id="story-preflight" class="scene-btn" type="button" aria-describedby="story-video-delivery-limit" title="Check native MP4 readiness">Check MP4</button><button id="story-gif-preview" class="scene-btn" type="button" title="Export a silent looping GIF preview" disabled>GIF preview</button><button id="story-export" class="scene-btn scene-primary" type="button" aria-describedby="story-video-delivery-limit"><svg><use href="#st-export"/></svg> MP4</button></div></div>
+  <p id="story-video-delivery-limit" class="scene-delivery-limit" role="status" hidden></p>
   <div class="story-timeline-scroll" id="story-timeline-scroll"><div class="story-timeline-track" id="story-timeline-track" tabindex="0" aria-label="Global story time; arrow keys seek, Space plays or pauses"><div class="story-ruler" id="story-ruler"></div><div id="story-timeline" class="story-timeline"></div><div id="story-playhead" class="story-playhead" aria-hidden="true"></div><p id="story-timeline-empty">Add Scenes to build the timeline.</p></div></div>
   <p class="story-transport-help">Cuts and fade through black never change the sum of Scene durations. Preview prepares scenes locally and may pause when changing scenes. MP4 uses the native renderer with embedded scene audio.</p>
 </section>
@@ -91,8 +93,9 @@
 <script src="/static/scene-exit.js?v=scene007-subtitles1" defer></script>
 <script src="/static/scene-subtitles.js?v=scene007-subtitles1" defer></script>
 <script src="/static/scene-timeline.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-document.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-composition.js?v=scene007-subtitles1" defer></script>
+<script src="/static/scene-document.js?v=artist010-hand1" defer></script>
+<script src="/static/project-size-ui.js?v=artist005a" defer></script>
+<script src="/static/scene-composition.js?v=artist010-hand1" defer></script>
 <script src="/herramientas/trazos-deterministas/src/geometry.js?v=rc3" defer></script>
 <script src="/static/audiovisual-defaults.js?v=1" defer></script>
 <script src="/static/animation-timeline.js?v=ts094d" defer></script>
@@ -101,13 +104,16 @@
 <script src="/static/color-regions.js?v=1" defer></script>
 <script src="/static/color-editor-core.js?v=1-en1" defer></script>
 <script src="/static/illustration-visual-core.js?v=scene004-loading1" defer></script>
-<script src="/static/scene-visual-core.js?v=scene007-subtitles1" defer></script>
-<script src="/static/scene-interactive.js?v=scene007-subtitles1" defer></script>
-<script src="/static/headless-contract-client.js?v=contract1" defer></script>
-<script src="/static/story-document.js?v=story001a" defer></script>
+<script src="/static/scene-visual-core.js?v=artist010-hand1" defer></script>
+<script src="/static/scene-interactive.js?v=artist010-hand1" defer></script>
+<script src="/static/headless-contract-client.js?v=artist004a" defer></script>
+<script src="/static/project-delivery.js?v=artist011a" defer></script>
+<script src="/static/project-gif-ui.js?v=artist011a" defer></script>
+<script src="/static/story-document.js?v=artist005a" defer></script>
 <script src="/static/story-timeline.js?v=story001a" defer></script>
 <script src="/static/story-interactive.js?v=story001a" defer></script>
 <script src="/static/story-audio-preview.js?v=story001a" defer></script>
-<script src="/static/story-ui.js?v=story001a3" defer></script>
+<script src="/static/project-save.js?v=artist001-save1" defer></script>
+  <script src="/static/story-ui.js?v=artist011a" defer></script>
 </body>
 </html>

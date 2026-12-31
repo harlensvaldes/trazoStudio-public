@@ -39,7 +39,7 @@ def fixture():
 
 def frame(plan,index,bad=False):
     seg=next(s for s in plan['segments'] if s['startFrame']<=index<s['endFrame']);local=index-seg['startFrame'];png=f'fixture bytes {index}'.encode()
-    return {'data':base64.b64encode(png).decode(),'sha256':('x'*64 if bad else sha256(png).hexdigest()),'fingerprint':plan['fingerprint'],'width':plan['width'],'height':plan['height'],
+    return {'pngEncoding':V.VIDEO_FAST_PNG,'data':base64.b64encode(png).decode(),'sha256':('x'*64 if bad else sha256(png).hexdigest()),'fingerprint':plan['fingerprint'],'width':plan['width'],'height':plan['height'],
         'evaluation':{'frameIndex':index,'fps':30,'durationFrames':plan['count'],'sceneId':seg['sceneId'],'sceneIndex':seg['sceneIndex'],
           'sceneFingerprint':seg['sceneFingerprint'],'sceneStartFrame':seg['startFrame'],'sceneDurationFrames':seg['durationFrames'],
           'localFrame':local,'scene':{'frameIndex':local,'fps':30,'durationFrames':seg['durationFrames']}}}
@@ -47,9 +47,9 @@ def frame(plan,index,bad=False):
 
 def test_verification_rejects_mismatched_segment_and_frame():
     story,checked,plan=fixture();assert V._check_plan(story,checked,plan)==(320,240,3)
-    value=frame(plan,2);assert V._verify_frame(value,plan,2,plan['segments'][1])==b'fixture bytes 2'
+    value=frame(plan,2);assert V._verify_frame(value,plan,2,plan['segments'][1],expected_encoding=V.VIDEO_FAST_PNG)==b'fixture bytes 2'
     value['evaluation']['sceneFingerprint']='x'*64
-    with pytest.raises(HTTPException) as error:V._verify_frame(value,plan,2,plan['segments'][1])
+    with pytest.raises(HTTPException) as error:V._verify_frame(value,plan,2,plan['segments'][1],expected_encoding=V.VIDEO_FAST_PNG)
     assert error.value.detail['code']=='INVALID_RESULT';plan['audioPlans'][1]['sceneSamples']=1601
     with pytest.raises(HTTPException) as error:V._check_plan(story,checked,plan)
     assert error.value.detail['code']=='INVALID_RESULT'
@@ -72,7 +72,9 @@ def test_one_encoder_single_mux_and_cleanup_on_native_frame_failure(monkeypatch,
     def execute(payload,**kw):
         action=payload['action'];events.append(action)
         if action=='story_timeline_prepare':return {'_worker_id':0,'result':plan}
-        if action=='story_timeline_prepared_frame':return {'result':frame(plan,payload['frameIndex'],bad_frame and payload['frameIndex']==1)}
+        if action=='story_timeline_prepared_frame':
+            assert payload['frameEncoding']==V.VIDEO_FAST_PNG
+            return {'result':frame(plan,payload['frameIndex'],bad_frame and payload['frameIndex']==1)}
         if action=='story_timeline_release':return {'result':{'released':True}}
         raise AssertionError(action)
     def start(width,height,fps,count,crf,**kw):events.append('encoder');assert (width,height,fps,count)==(320,240,30,3);output.write_bytes(b'complete fixture');return {'output':str(output),'cancel':Event()}
@@ -106,3 +108,30 @@ def test_release_retry_only_shared_worker_saturation(monkeypatch):
     assert asyncio.run(V._release(0,'fixture')) is True
     monkeypatch.setattr(V,'_execute',lambda *a,**k:(_ for _ in ()).throw(V._error(500,'INVALID_RESULT','bad release')))
     assert asyncio.run(V._release(0,'fixture')) is False
+
+
+@pytest.mark.parametrize('bad', ['encoding', 'payload', 'digest', 'missing'])
+def test_private_video_png_receipt_rejects_bad_encoding_payload_or_digest(bad):
+    _, _, plan = fixture()
+    value = frame(plan, 1)
+    if bad == 'encoding': value['pngEncoding'] = 'canonical'
+    elif bad == 'payload': value['data'] = '%%%'
+    elif bad == 'digest': value['sha256'] = '0'*64
+    else: del value['pngEncoding']
+    with pytest.raises(HTTPException) as error:
+        V._verify_frame(value, plan, 1, plan['segments'][0],expected_encoding=V.VIDEO_FAST_PNG)
+    assert error.value.detail['code'] == 'INVALID_RESULT'
+
+
+
+def test_story_shared_verifier_keeps_gif_canonical_and_rejects_mode_crossover():
+    _, _, plan = fixture(); value = frame(plan, 1); segment = plan['segments'][0]
+    with pytest.raises(HTTPException) as error:
+        V._verify_frame(value,plan,1,segment)
+    assert error.value.detail['code']=='INVALID_RESULT'
+    assert V._verify_frame(value,plan,1,segment,expected_encoding=V.VIDEO_FAST_PNG)==b'fixture bytes 1'
+    del value['pngEncoding']
+    assert V._verify_frame(value,plan,1,segment)==b'fixture bytes 1'
+    with pytest.raises(HTTPException) as error:
+        V._verify_frame(value,plan,1,segment,expected_encoding=V.VIDEO_FAST_PNG)
+    assert error.value.detail['code']=='INVALID_RESULT'

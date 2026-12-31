@@ -133,7 +133,14 @@
   $('#stroke-preset option[value="custom"]').hidden=true;
   const generate=into('prepare-ink','.settings-bottom');
   const sequence=into('traces-inspect','.editor-sequence');
-  into('traces-inspect','#editor-selection-properties');
+  const selection=into('traces-inspect','#editor-selection-properties');
+  // Reuse the native controls; concise selected-stroke properties stay visible.
+  const selectionActions=create('div','ts-selection-actions');
+  selectionActions.append(selection.querySelector('label[for="editor-stroke-width"]'),selection.querySelector('.editor-unit-input'),$('#editor-reverse'));
+  selection.append(selectionActions);
+  const selectionDetails=create('details','ts-selection-details');selectionDetails.append(create('summary','','Geometry and selection help'));
+  for(const node of [...selection.querySelectorAll(':scope > p')])selectionDetails.append(node);
+  selection.append(selectionDetails);
   const zones=into('traces-organize','#editor-zones-panel');
   const policies=$('.editor-order-policies');if(policies)zones.querySelector('.editor-zones-body').prepend(policies);
   const repair=into('traces-repair','#editor-stroke-tools');
@@ -161,6 +168,8 @@
   $('#animation-export-title').textContent='Export quick preview GIF';
   $('#animation-export-dialog > p').textContent='GIF ends with edited colors if groups were analyzed; otherwise it uses original color.';
   const previewFormat=$('#animation-format option[value="mp4"]');if(previewFormat)previewFormat.remove();
+  // Quick Preview is GIF-only; the old recorder warning is unrelated to professional FFmpeg MP4.
+  $('#mp4-unavailable').hidden=true;
   $('label[for="animation-format"]').hidden=true;$('#animation-format').hidden=true;
   const moveDownloads=()=>{const downloads=$('#individual-downloads');if(downloads&&downloads.parentElement!==panes.get('deliver-layers'))panes.get('deliver-layers').append(downloads);};
   new MutationObserver(moveDownloads).observe(generate,{childList:true});moveDownloads();

@@ -42,8 +42,17 @@
   topActions.prepend($('.editor-history-actions'));topActions.append($('.editor-export-menu'));
   const title=$('#project-name');title.contentEditable='plaintext-only';title.setAttribute('role','textbox');title.setAttribute('aria-label','Project name');title.setAttribute('spellcheck','false');
   $('.project').append($('#project-dirty'));
-  title.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();title.blur();}});
-  title.addEventListener('blur',()=>{title.textContent=title.textContent.trim().slice(0,120)||'Untitled';markDirty();});
+  title.addEventListener('input',projectTitleInput);
+  title.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key==='Escape'){
+      event.preventDefault();event.stopPropagation();
+      if(event.key==='Escape')cancelProjectTitleDraft();
+      title.blur();
+    }
+  });
+  // Opening a project shows a modal which can blur the field before validation.
+  // Preserve the draft if that open fails or is cancelled.
+  title.addEventListener('blur',()=>{if(!projectLoadJob)commitProjectTitleDraft();});
   const toolbar=$('.canvas-toolbar');
   const modes=element('nav',{class:'editor-modes','aria-label':'Workspaces'});
   insert(modes,'<button type="button" data-editor-mode="mask" aria-pressed="true">Mask</button><button type="button" data-editor-mode="traces" aria-pressed="false" disabled>Strokes</button><button type="button" data-editor-mode="color" aria-pressed="false" disabled>Color</button>');
@@ -71,7 +80,7 @@
   const playbackPasses=()=>Object.fromEntries(doc().strokes.map(stroke=>[stroke.id,stroke.pass]));
   const playbackOptions=()=>({...getPlaybackSettings(),passesById:playbackPasses()});
   const animationPreview=AnimationPreview.attach(zone,{available:()=>Boolean(state.result&&doc().strokes.length&&mode!=='mask'&&activeView()==='result'),source:()=>svg(),duration:()=>animationDuration,playback:playbackOptions,onClose:()=>previewButton.setAttribute('aria-expanded','false')});
-  const animationPlayer=AnimationPlayer.attach({available:()=>Boolean(state.result&&doc().strokes.length),source:()=>svg(),duration:()=>animationDuration,playback:playbackOptions,setPlaybackSettings,
+  const animationPlayer=AnimationPlayer.attach({projectKey:()=>state.file,available:()=>Boolean(state.result&&doc().strokes.length),source:()=>svg(),duration:()=>animationDuration,playback:playbackOptions,setPlaybackSettings,
     layers:()=>({ink:state.enabled.strokes,color:state.enabled.color,shadows:state.enabled.shadows}),color:()=>state.enabled.color?snapshotAnimationColor():{url:null,release(){}},shadows:()=>state.enabled.shadows?state.urls.shadows:null,colorAbove:()=>Boolean(colorGroups&&$('#color-groups-above').checked),hand:()=>({enabled:$('#show-hand').checked,size:Number($('#hand-size').value)}),handHeight:animationHandHeight,
     onError:toast,onProgress:value=>{$('#editor-seek').value=String(Math.round(value*1000));}});
   previewButton.addEventListener('click',()=>{if(animationPreview.isOpen())animationPreview.close();else{animationPreview.show();previewButton.setAttribute('aria-expanded','true');}});
@@ -235,7 +244,7 @@
     }
     renderSequence();renderProperties();syncStatus();syncVisibility();
     const focused=[...selected].at(-1);
-    if(focused&&mode==='traces'&&activeView()==='result')$('#editor-sequence-list').querySelector(`[data-selection-id="${CSS.escape(focused)}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(focused&&mode==='traces'&&activeView()==='result')revealSequenceRow(focused);
     globalThis.StudioCompactionUI?.refresh();
   }
   function select(ids,extend=false){
@@ -244,9 +253,16 @@
     const last=positions.length?Math.max(...positions):-1;if(last>=listLimit)listLimit=last+100;
     render();
     const focused=[...selected].at(-1);
-    if(focused)$('#editor-sequence-list').querySelector(`[data-selection-id="${CSS.escape(focused)}"]`)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(focused)revealSequenceRow(focused);
   }
   const collapsedSequenceZones=new Set();
+  function revealSequenceRow(id){
+    const list=$('#editor-sequence-list'),row=list.querySelector(`[data-selection-id="${CSS.escape(id)}"]`);
+    if(!row||!list.clientHeight)return;
+    const a=list.getBoundingClientRect(),b=row.getBoundingClientRect();
+    if(b.top<a.top)list.scrollTop+=b.top-a.top;
+    else if(b.bottom>a.bottom)list.scrollTop+=b.bottom-a.bottom;
+  }
   function renderSequence(){
     const list=$('#editor-sequence-list'),focusId=list.contains(document.activeElement)?document.activeElement.dataset.selectionId:null;
     list.replaceChildren();const filtered=doc().strokes.filter(s=>!strokeInspector||strokeInspector.matches(s.id)),shown=filtered.slice(0,listLimit),shownIds=new Set(shown.map(s=>s.id));
@@ -427,7 +443,7 @@
     try {
       restoreProjectOptions(version.options);
       showResults(E.clone(version.result));history=E.history(version.document);globalThis.StudioEditor?.compaction?.hydrate(version.compaction||null);compactionArchive=E.clone(version.compactionArchive||[]);sourceStrokes=version.sourceStrokes;appliedMask=E.clone(version.maskApplied);selected.clear();lastSvg='';maskLoaded=false;
-      title.textContent=version.title;restoreColor(version.colorEditor);appliedOptions=version.appliedOptions??optionsKey();setMode('traces');render();rememberProjectOptions(version.options);
+      title.textContent=version.title;resetProjectTitleDraft();restoreColor(version.colorEditor);appliedOptions=version.appliedOptions??optionsKey();setMode('traces');render();rememberProjectOptions(version.options);
     }finally{restoring=false;state.restoring=false;markDirty();}
   }
   function validateEditor(project){
@@ -466,7 +482,7 @@
       if(state.result)setMode(legacyUi?.settingsTab==='color'||legacyUi?.view==='color-groups'?'color':'traces');
       return;
     }
-    history=E.history(data.document);globalThis.StudioEditor?.compaction?.hydrate(data.compaction);compactionArchive=E.clone(data.compactionArchive||[]);globalThis.StudioCompactionUI?.clear();versions=data.versions.map(v=>({...E.clone(v),document:E.upgrade(v.document)}));sourceStrokes=data.sourceStrokes;appliedMask=E.clone(data.maskApplied);appliedOptions=data.appliedOptions??optionsKey();title.textContent=data.title;lastSvg='';selected.clear();setMode(data.mode);render();queueMicrotask(()=>globalThis.StudioCompactionUI?.refresh());
+    history=E.history(data.document);globalThis.StudioEditor?.compaction?.hydrate(data.compaction);compactionArchive=E.clone(data.compactionArchive||[]);globalThis.StudioCompactionUI?.clear();versions=data.versions.map(v=>({...E.clone(v),document:E.upgrade(v.document)}));sourceStrokes=data.sourceStrokes;appliedMask=E.clone(data.maskApplied);appliedOptions=data.appliedOptions??optionsKey();title.textContent=data.title;resetProjectTitleDraft();lastSvg='';selected.clear();setMode(data.mode);render();queueMicrotask(()=>globalThis.StudioCompactionUI?.refresh());
   }
   function changedView(){if(changingMode)return;syncVisibility();syncStatus();globalThis.StudioCompactionUI?.refresh();}
   function serialize(){const result={version:1,document:E.clone(doc()),sourceStrokes,maskApplied:E.clone(appliedMask),appliedOptions,versions:E.clone(versions),title:title.textContent.slice(0,120),mode};const compaction=globalThis.StudioEditor?.compaction?.serialize();if(compaction)result.compaction=compaction;if(compactionArchive.length)result.compactionArchive=E.clone(compactionArchive);return result;}

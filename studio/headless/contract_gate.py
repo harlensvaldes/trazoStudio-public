@@ -32,7 +32,8 @@ _lock = RLock()
 
 REFERENCE_ROOT = Path(__file__).resolve().parents[2]
 SKILLS = ("formatos-boceto", "estilos-ilustracion", "estilos-coloreado", "composicion-prompt-imagen", "validacion-boceto",
-          "calibracion-mascaras", "inspeccion-trazos", "organizador-estudio", "optimizacion-geometrica", "validacion-secuencia")
+          "calibracion-mascaras", "inspeccion-trazos", "organizador-estudio", "optimizacion-geometrica", "validacion-secuencia",
+          "produccion-audiovisual", "validacion-entregables")
 REFERENCES = {name: f".agents/skills/{name}/SKILL.md" for name in SKILLS}
 REFERENCES.update({"production-procedure": "docs/produccion-autonoma.md", "acceptance": "docs/aceptacion-producciones.md",
                    "ink-policy": "docs/politica-modalidades-tinta.md", "multimodal-operation": "docs/operacion-multimodal.md"})

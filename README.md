@@ -14,19 +14,19 @@ This independent public source edition includes the December 2026 Illustration, 
 
 - **Studio:** import PNG/JPEG, inspect and correct the structural ink mask, extract editable strokes and color, inspect and select strokes, organize semantic groups and passes, edit order and direction, compare geometric alternatives, edit regions and colors.
 - **Animation:** configurable drawing sequence, CLASSIC and NATURAL-LITE motion, microstroke reveal, opening and final hold, interactive preview and editable .trazo projects.
-- **Scene:** compose multiple editable Illustrations in a .scene file, direct native stroke clips and zones, reorder and merge them, choose Draw strokes or seven entrance animations, set Hold/Exit, edit camera keyframes, place separate Voice and Music tracks, and import/edit timed subtitles (SRT or estimated TXT). Interactive preview, timeline scrubbing and native MP4 export.
-- **Story:** order complete editable Scenes in a `.story` file, select Cut or fade through black transitions, preview the global timeline and export one native MP4 with embedded Scene audio and subtitles. Download and replace any Scene without losing editability.
+- **Scene:** compose multiple editable Illustrations in a .scene file, direct native stroke clips and zones, reorder and merge them, choose Draw strokes or seven entrance animations, set Hold/Exit, edit camera keyframes, place separate Voice and Music tracks, and import/edit timed subtitles (SRT or estimated TXT). Interactive preview, timeline scrubbing, optional native drawing hand, verified MP4 and silent Quick Preview GIF export.
+- **Story:** order complete editable Scenes in a `.story` file, select Cut or fade through black transitions, preview the global timeline, export a silent Quick Preview GIF or one native MP4 with embedded Scene audio and subtitles. Download and replace any Scene without losing editability.
 - **Headless:** local HTTP API with discoverable operations, guarded edits, document versions, mask/geometry/color operations, timeline, rendering, and artifact download. Acknowledge the installed [engine contract](studio/headless/ENGINE-CONTRACT.md) before productive operations; see [the operator guide](studio/headless/OPERATOR.md).
 - **Exports:** PNG, SVG, GIF and MP4 (FFmpeg installed separately).
-- **AI operators:** eleven project skills in .agents/skills and two agent profiles in agents and .codex/agents. See the [production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md) and [human Studio guide](docs/guia-studio.md).
+- **AI operators:** project skills in .agents/skills and three agent profiles in agents and .codex/agents. See the [production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md) and [human Studio guide](docs/guia-studio.md).
 
 ## Quick start (Windows x64)
 
 TrazoStudio runs locally. Install **CPython 3.12 x64** with the Windows Python launcher, **Node.js 22 x64** with npm, and a modern browser. Download the source ZIP from GitHub and extract the whole folder to a writable local directory, or clone this repository with Git. Do not start the software from inside the ZIP. Git is not needed if you choose the ZIP.
 
-**Recommended with the updated source launcher:** double-click **Iniciar TrazoStudio.cmd**. This path requires the matching first-run launcher containing the locked Python dependency and native Canvas checks. It installs dependencies locally in the checkout (first setup needs Internet), verifies the local native runtime, and opens the actual ready address. Keep the console open and stop this instance with Ctrl+C. If port 8765 is already occupied, the updated launcher chooses another local port and reports it; an existing instance is not stopped.
+**Recommended:** double-click **Iniciar TrazoStudio.cmd**. It installs dependencies locally in the checkout (first setup needs Internet), verifies the local native runtime, and opens the actual ready address. Keep the console open and stop this instance with Ctrl+C. If port 8765 is already occupied, the updated launcher chooses another local port and reports it; an existing instance is not stopped.
 
-The updated launcher also supports a non-installing runtime check and an explicit port:
+The launcher also supports a non-installing runtime check and an explicit port:
 
     py -3.12 -m studio.launcher --check
     py -3.12 -m studio.launcher --no-browser --port 8877
@@ -67,3 +67,7 @@ Illustration, Scene and a bounded first Story implementation are included. Story
 MIT for TrazoStudio source and the original sample/pointer artwork; retain third-party notices. The name and logo identify the project and do not imply trademark rights. Independently installed dependencies retain their own licenses. TrazoStudio is independent of VideoScribe and Sparkol.
 
 See [verification scope and repeatable checks](VERIFICATION.md).
+
+### Current artist workflow and production features
+
+Illustration, Scene and Story now share safer Save / Save As behavior, exact project-size accounting, contextual editing and native delivery controls. Illustration detects broad neutral/magenta ink occupancy as a non-blocking advisory (it is not semantic fill detection). The current audiovisual [production skill](.agents/skills/produccion-audiovisual/SKILL.md), [deliverable validation skill](.agents/skills/validacion-entregables/SKILL.md) and optional [director profile](agents/director-audiovisual/CORE.md) can guide native productions. Scene and Story Quick Preview GIF is silent, 10 fps, at most 640 pixels and 15 seconds. The MP4 transport uses an internal lossless PNG path; public PNG frames and their canonical hashes remain unchanged. See [the engine contract](studio/headless/ENGINE-CONTRACT.md) for precise limits.

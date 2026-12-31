@@ -1,5 +1,6 @@
 """Bounded local PNG-to-MP4 jobs; artwork and scheduling live in the browser."""
 import atexit
+import copy
 import io
 from fractions import Fraction
 import os
@@ -35,17 +36,111 @@ def binary(name):
     return configured or (str(local) if local.is_file() else shutil.which(name))
 
 
-def capabilities():
-    ffmpeg, ffprobe = binary('ffmpeg'), binary('ffprobe')
-    try:
-        version = subprocess.run([ffmpeg, '-version'], capture_output=True, text=True, timeout=10, check=True).stdout.splitlines()[0] if ffmpeg else None
-        enc = subprocess.run([ffmpeg, '-hide_banner', '-encoders'], capture_output=True, text=True, timeout=10, check=True).stdout if ffmpeg else ''
-        probe = subprocess.run([ffprobe, '-version'], capture_output=True, text=True, timeout=10, check=True).stdout.splitlines()[0] if ffprobe else None
-        available = bool(version and 'libx264' in enc and probe)
-        return {'available': available, 'ffmpeg': version, 'ffprobe': probe, 'encoder': 'libx264' if 'libx264' in enc else None, 'fps': [24,25,30,60], 'maxSide': 4096, 'maxPixels': 16777216}
-    except (OSError, subprocess.SubprocessError, IndexError):
-        return {'available': False, 'ffmpeg': None, 'ffprobe': None, 'encoder': None}
+# Discovery is advisory: only the real encoder and decoder verify an export.
+CAPABILITY_TTL = 60.0
+CAPABILITY_PROBE_TIMEOUT = 12.0
+CAPABILITY_RETRY_DELAY = 0.5
+_capability_lock = threading.Lock()
+_capability_cache = None
 
+
+def _binary_identity(name):
+    value = binary(name)
+    if not value:
+        return None
+    # An explicit path is never replaced with an unrelated PATH candidate.
+    candidate = value if os.path.dirname(value) else shutil.which(value)
+    if not candidate:
+        return None
+    try:
+        path = Path(candidate).resolve(strict=True)
+        status = path.stat()
+        if not path.is_file():
+            return None
+        return (str(path), status.st_dev, status.st_ino, status.st_size,
+                status.st_mtime_ns, status.st_ctime_ns)
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def _capability_key():
+    env = tuple(os.environ.get(key) for key in ('TRAZO_FFMPEG', 'TRAZO_FFPROBE', 'PATH', 'PATHEXT', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH'))
+    return (_binary_identity('ffmpeg'), _binary_identity('ffprobe'), env)
+
+
+def _unavailable(code, message, retryable=False, *, version=None, probe=None, encoder=None):
+    return {'available': False, 'ffmpeg': version, 'ffprobe': probe, 'encoder': encoder,
+            'fps': [24, 25, 30, 60], 'maxSide': 4096, 'maxPixels': 16777216,
+            'diagnostic': {'code': code, 'message': message, 'retryable': retryable}}
+
+
+def _probe_capabilities(key, deadline):
+    ffmpeg, ffprobe, _ = key
+
+    def run(identity, arg):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(identity[0], CAPABILITY_PROBE_TIMEOUT)
+        return subprocess.run([identity[0], arg], capture_output=True, text=True,
+                              errors='replace', timeout=remaining, check=True,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+    def version_line(result, name):
+        return next((line for line in (result.stdout + '\n' + result.stderr).splitlines()
+                     if line.startswith(name + ' version ')), None)
+
+    try:
+        # FFmpeg prints its version banner on stderr and the encoder table on stdout.
+        enc = run(ffmpeg, '-encoders')
+        version = version_line(enc, 'ffmpeg')
+        # Match an exact video encoder table token, not a build configuration flag.
+        supported = any(len(parts) >= 2 and len(parts[0]) == 6 and parts[0].startswith('V')
+                        and parts[1] == 'libx264'
+                        for parts in (line.split() for line in enc.stdout.splitlines()))
+        if not version:
+            return _unavailable('PROBE_INVALID', 'Could not verify the FFmpeg version; check the configured executable.', True)
+        if not supported:
+            return _unavailable('ENCODER_MISSING', 'FFmpeg does not list the libx264 video encoder.', version=version)
+        probe = version_line(run(ffprobe, '-version'), 'ffprobe')
+        if not probe:
+            return _unavailable('PROBE_INVALID', 'Could not verify the ffprobe version; check the configured executable.', True, version=version, encoder='libx264')
+        return {'available': True, 'ffmpeg': version, 'ffprobe': probe, 'encoder': 'libx264',
+                'fps': [24, 25, 30, 60], 'maxSide': 4096, 'maxPixels': 16777216}
+    except subprocess.TimeoutExpired:
+        return _unavailable('PROBE_TIMEOUT', 'Encoder capability check timed out. Retry after the system is less busy.', True)
+    except (OSError, subprocess.SubprocessError):
+        return _unavailable('PROBE_FAILED', 'Encoder capability check failed. Check the configured executables and retry.', True)
+
+
+def capabilities():
+    global _capability_cache
+    deadline = time.monotonic() + CAPABILITY_PROBE_TIMEOUT
+    key = _capability_key()
+    if not key[0]:
+        return _unavailable('FFMPEG_MISSING', 'FFmpeg executable was not found. Check the configured path or PATH.')
+    if not key[1]:
+        return _unavailable('FFPROBE_MISSING', 'ffprobe executable was not found. Check the configured path or PATH.')
+    # One cold probe per process; concurrent callers have a bounded wait, too.
+    if not _capability_lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+        return _unavailable('PROBE_BUSY', 'Encoder capability check is still running. Retry shortly.', True)
+    try:
+        if key != _capability_key():
+            return _unavailable('PROBE_CHANGED', 'Encoder configuration changed during the check. Retry.', True)
+        now = time.monotonic()
+        cached = _capability_cache
+        if cached and cached[0] == key and now < cached[1]:
+            return copy.deepcopy(cached[2])
+        result = _probe_capabilities(key, deadline)
+        if key != _capability_key():
+            _capability_cache = None
+            return _unavailable('PROBE_CHANGED', 'Encoder configuration changed during the check. Retry.', True)
+        # Only positive evidence is kept for the TTL; brief negative coalescing
+        # avoids a stampede but never permanently hides a transient failure.
+        ttl = CAPABILITY_TTL if result['available'] else CAPABILITY_RETRY_DELAY
+        _capability_cache = (key, time.monotonic() + ttl, result)
+        return copy.deepcopy(result)
+    finally:
+        _capability_lock.release()
 
 def cleanup(job):
     job['cancel'].set()
@@ -120,7 +215,8 @@ async def create(request: Request):
     w,h,fps,n,crf = (body[k] for k in ('width','height','fps','frames','crf'))
     if any(type(x) is not int for x in (w,h,fps,n,crf)) or min(w,h)<2 or max(w,h)>4096 or w*h>16777216 or w%2 or h%2 or fps not in (24,25,30,60) or not 1<=n<=216000 or not 0<=crf<=51:
         raise HTTPException(422, 'Invalid dimensions, frame rate, frame count or quality.')
-    if not await run_in_threadpool(lambda: capabilities()['available']): raise HTTPException(503, 'FFmpeg, ffprobe or libx264 are not available.')
+    caps = await run_in_threadpool(capabilities)
+    if not caps['available']: raise HTTPException(503, caps.get('diagnostic', {}).get('message', 'FFmpeg, ffprobe or libx264 are not available.'))
     with jobs_lock:
         if jobs: raise HTTPException(409, 'An export is already running or awaiting download.')
         key = uuid.uuid4().hex

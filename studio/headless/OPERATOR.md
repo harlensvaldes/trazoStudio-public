@@ -16,7 +16,7 @@ with no digest. The current advertised challenge lifetime is 120 s
 lifetime up to 1,800 s; each process-local registry holds at most 1,024 entries,
 so eviction may occur before expiry. Invalid/evicted or expired entries and
 service restarts require a fresh bootstrap. Read the manifest's allowlisted
-`references` inventory (10 skills, 4 procedures), follow the relevant
+`references` inventory (12 skills, 4 procedures), follow the relevant
 installed text links under `/api/headless/discovery/contract/references/`,
 and check the returned text digest. Unknown or absent files return 404;
 minimal distributions can advertise `not_installed`. Use the self-contained
@@ -177,6 +177,16 @@ represent the preceding pass; pairwise equivalence is not certified.
 - Use binary PNG or SVG endpoints when needed. Inspection sample JSON can
   include small base64 images; it is not the final MP4 or GIF artifact.
 
+## Audiovisual operator
+
+For a short or long production, discover and use the installed
+`produccion-audiovisual` and `validacion-entregables` references. The first
+connects brief, artistic shot decisions and native execution; the second
+reviews exact editable files and decoded deliverables separately from
+preflight. The optional director profile coordinates complex work, not a
+new engine. Use direct operation discovery for the simple case. No contract
+receipt, result status or third-party client recognition certifies art.
+
 ## Jobs and recovery
 
 - The visual batch limit is **120 inspection frames**. Production MP4/GIF has
@@ -225,7 +235,14 @@ zone/merge/reorder plans and camera keyframes are supported. Drawing clips
 are non-overlapping integer frame intervals at 30 fps, minimum 30 frames;
 camera interpolates or cuts independently. Completed ink persists, while
 color and shadows settle only on an instance's final drawing part.
-Scene hand animation and regional color are not implemented.
+Use setHand with element id and hand {assetId,size,motion} or null to remove.
+Original A–D catalog; size 10–400 percent of paper reference; CLASSIC or
+NATURAL-LITE. Off by absence, no automatic enable from imported Illustration.
+Only Draw allows hand, including B2 parts. Tip follows the native local
+stroke/travel, projected through placement and camera; sprite above artwork,
+below subtitle. No hand during color, final hold, non-Draw, own exit or when
+tip leaves viewport. No inter-clip travel or regional color. Inspect actual
+timed frames and hand resource digests, not just static previews. In Studio, select an element, open Element properties and choose Drawing hand. None disables it; size and motion are editable only while a hand is selected. Use Play or View frame to see the actual native hand; static composition remains hand-free.
 
 Use `setEntrance` with `id` and `entrance`: `slide-left`, `slide-right`,
 `slide-top`, `slide-bottom`, `fade`, `scale`, `instant` or null (Draw strokes).
@@ -251,6 +268,20 @@ The initial timeline seed and a new duplicate may extend only to include the
 new clip and its own exit. Frame/preflight use actual exit pose and effective
 visibility. Strict contain rejects hidden/off-edge frames; explicitly justify
 intentionalCrop for departure, and check visible hold/exit start separately.
+
+### Document size and explicit unused asset cleanup
+
+Inspect sizeBudget for Scene or Story before importing additional resources.
+It reports exact canonical UTF-8 size and resource contributors; 64 MiB is
+independent from duration. Audio payload includes the whole canonical source,
+even if only part plays. Repeated Story occurrences are counted as stored.
+Remove an element instance with remove as before; an unused Illustration
+remains in the library. To reclaim that specific resource, apply
+{op:"removeUnusedAsset",assetId:"a_..."} with the current fingerprint. It
+rejects referenced assets, leaves other content unchanged, and returns a new
+snapshot; retain the old one for Undo. Do not silently drop media or crop
+audio. An asset-only legacy overbudget dictionary remains inspectable for
+recovery: strictly reduce it, then save at or below 64 MiB.
 
 ### Timed subtitles
 
@@ -491,3 +522,12 @@ credentials or defaults. Obtain a fresh identity for your own request.
   ]
 }
 ```
+
+
+### Native Scene and Story Quick Preview GIF
+
+Use `scene_timeline_gif_preflight` / `story_timeline_gif_preflight` for a selected source timeline range and `scene_timeline_gif` / `story_timeline_gif` for the verified GIF. The export operations require the current contract receipt. Input source range is half-open [startFrame, endFrameExclusive) at source 30 fps, length 6–450 frames and divisible by 3. Preview dimensions are at most 640 pixels on the long edge without upscale. Output is silent, opaque, looped, sampled at 10 fps: start+3*k except the final sampled frame is end−1. Every sample lasts 100 ms; identical held frames may coalesce. No FFmpeg dependency, MP4 render, audio mux or external compositor. Preview does not bypass editable size limits or certify all source-frame pixels. Native safe geometry allFrames checks selected source interval, subtitle layout checks cues intersecting it; Story uses global range with local sceneChecks. Inspect exact sampleIndices and decoded GIF duration, dimensions, stored frames, loop, SHA-256, native preflight SHA and source fingerprint. GIF preflight returns canonical JSON bytes and the corresponding X-Scene-Preflight-Sha256 or X-Story-Preflight-Sha256 header. Hash those exact response bytes; never reserialize parsed JSON to reconstruct the digest. The GIF response binds the same preflight SHA. This is a lightweight preview, not a high-resolution or audio-preserving production substitute.
+
+### Broad detected ink advisory
+
+Mask simulation diagnostics include `ink_risk` from the native original detector selection, before preprocessing, pupil handling, texture suppression or edits. Regions are approximate source-pixel bounds from a bounded 640-edge geometry check, not an artistic description of fills. Broad intentional ink can be flagged; clear does not certify quality. Inspect the actual source and native mask before any adjustment. In magenta mode only actual selected magenta-like pixels count, so ordinary dark fills outside that selection do not trigger this advisory. No settings or mask are changed. Studio uses the same diagnostic on imported images, including an optional diagnostics-only call to the existing mask preview service.

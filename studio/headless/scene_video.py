@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -16,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from studio.professional_video import (append_frame, capabilities, cleanup, finish_job,
                                        start_encoder, verify_decoding)
 from .api import _error, _execute
+from .video_frame_png import VIDEO_FAST_PNG, verify_video_png
 
 MAX_B1_FRAMES = 600
 MAX_FULL_PIXELS = 1920 * 1080
@@ -66,7 +66,10 @@ async def preflight(scene: dict, options: dict) -> dict:
     video_constraints(scene, options["profile"])
     answer = await run_in_threadpool(_execute, {"action": "scene_preflight", "scene": scene, "options": options})
     result = answer["result"]
-    result["encoderAvailable"] = (await run_in_threadpool(capabilities))["available"]
+    caps = await run_in_threadpool(capabilities)
+    result['encoderAvailable'] = caps['available']
+    if not caps['available'] and 'diagnostic' in caps:
+        result['encoderDiagnostic'] = caps['diagnostic']
     result["ready"] = result["ready"] and result["encoderAvailable"]
     return result
 
@@ -86,7 +89,7 @@ async def video_response(scene: dict, profile: str, request: Request, *, preflig
     checked = await preflight(scene, options)
     count = checked["frameCount"]
     if not checked["encoderAvailable"]:
-        raise _error(503, "ENCODER_UNAVAILABLE", "FFmpeg, ffprobe or libx264 are not available.")
+        raise _error(503, "ENCODER_UNAVAILABLE", checked.get("encoderDiagnostic", {}).get("message", "FFmpeg, ffprobe or libx264 are not available."))
     if not checked["ready"]:
         if any(not cue.get("valid", False) for cue in checked.get("subtitleChecks", [])):
             raise _error(422, "SCENE_PREFLIGHT_FAILED", "Subtitle text exceeds the native safe layout. Inspect timeline/preflight and edit the cue text or split it into smaller cues; subtitle overflow cannot be waived.")
@@ -122,14 +125,12 @@ async def video_response(scene: dict, profile: str, request: Request, *, preflig
             if monotonic() - started > MAX_B1_SECONDS:
                 raise _error(503,"JOB_TIMEOUT","Scene rendering timed out.")
             answer=await run_in_threadpool(_execute, {"action":"scene_timeline_prepared_frame",
-                "preparation_id":preparation_id,"frameIndex":index},worker_id=worker_id)
+                "preparation_id":preparation_id,"frameIndex":index,"frameEncoding":VIDEO_FAST_PNG},worker_id=worker_id)
             value=answer["result"]
             if (value["fingerprint"] != plan["fingerprint"] or value["width"]!=width or value["height"]!=height
                     or value["evaluation"]["frameIndex"]!=index or value["evaluation"]["fps"]!=30):
                 raise _error(500,"INVALID_RESULT","The frame does not belong to the prepared Scene.")
-            png=base64.b64decode(value["data"],validate=True)
-            if sha256(png).hexdigest()!=value["sha256"]:
-                raise _error(500,"INVALID_RESULT","The Scene frame fingerprint does not match.")
+            png=verify_video_png(value)
             await run_in_threadpool(append_frame,encoder,index,png)
             await asyncio.sleep(0)
         if await request.is_disconnected():

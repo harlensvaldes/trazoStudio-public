@@ -1,7 +1,7 @@
 {
   "name": "optimizacion-geometrica",
   "version": "0.2.1",
-  "release": "PUBLIC-SCENE-HEADLESS-CONTRACT",
+  "release": "PUBLIC-ARTIST-DELIVERY-RUNTIME",
   "status": "stable operational contract; per-assignment validation required",
   "files": [
     {
@@ -17,7 +17,7 @@
     {
       "path": "dependencies.json",
       "bytes": 2276,
-      "sha256": "edf0afe6f5ca09faab260e44f86a811c31011c46eae91fbfd2f80f2c7a2e7f45"
+      "sha256": "72663d41198ca4a6e7e00b162561d627e00b88b5e9994dcbdacf218d26db694f"
     },
     {
       "path": "INSTALLATION.md",
@@ -27,7 +27,7 @@
     {
       "path": "INVENTORY.txt",
       "bytes": 353,
-      "sha256": "5e0e82030a42e5371df5e985160a6a555e114c2428a0c258f7beee811c0483af"
+      "sha256": "1f4f04f8d8e7210901b26272b836ded7199c54f1b33d9607042e09abd02b475e"
     },
     {
       "path": "LICENSE",
@@ -61,8 +61,8 @@
     },
     {
       "path": "runtime-sources.json",
-      "bytes": 13461,
-      "sha256": "3c5f91db5cbe1fc3b8def3328a9237e4c3d566de79daac2824c58d1050f7d761"
+      "bytes": 13558,
+      "sha256": "db5332f13f3ffd688755688e512a2bdb5c62e011cc9506f1d18a15c3f1642eed"
     },
     {
       "path": "SKILL.md",
@@ -71,6 +71,6 @@
     }
   ],
   "reconciliation": {
-    "scope": "Public source edition reconciled to actual public bytes, no private artifacts."
+    "scope": "Public source edition reconciled to exact public bytes; no private artifacts."
   }
 }

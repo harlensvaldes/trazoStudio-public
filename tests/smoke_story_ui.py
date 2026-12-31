@@ -4,10 +4,11 @@ from io import BytesIO
 import base64, hashlib, json, os, subprocess, urllib.request
 from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
+from project_save_browser_fixture import SAVE_DOWNLOAD_DOUBLE
 
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'.work/story-qa/ui';OUT.mkdir(parents=True,exist_ok=True)
 BASE=os.environ['TRAZO_STORY_TEST_URL'];EDGE=os.environ.get('TRAZO_BROWSER_EXECUTABLE',r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
-SOURCE=Path(os.environ.get('TRAZO_PUBLIC_TEST_ILLUSTRATION',ROOT/'.work/public-cactus-generated.trazo'))
+SOURCE=ROOT/'.work/public-cactus-generated.trazo'
 # Real editable source, bounded native Scene operations, original test pulse (not music).
 fixture=r'''
 const fs=require('fs'),p=require('path'),S=require('./studio/static/scene-document.js'),C=require('./studio/herramientas/trazos-deterministas/src/canonical.js');
@@ -46,6 +47,7 @@ with sync_playwright() as pw:
     page=browser.new_page(viewport={'width':1600,'height':1000},accept_downloads=True,locale='en-US')
     page.add_init_script("""window.audioStarts=[];const old=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){window.audioStarts.push({args,rate:this.buffer.sampleRate,samples:this.buffer.length,contextTime:this.context.currentTime});return old.apply(this,args);};""")
     errors=[];requests=[];headers=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.on('request',lambda r:requests.append(r.url));page.on('response',lambda r:headers.append(r.headers) if '/stories/timeline/video' in r.url else None)
+    page.add_init_script(SAVE_DOWNLOAD_DOUBLE)
     page.goto(BASE+'/story',wait_until='networkidle');assert page.locator('#story-preview-empty').is_visible();assert page.locator('nav a[aria-current=page]').inner_text()=='Story'
     page.locator('#story-import-file').set_input_files([str(OUT/(str(i)+'.scene')) for i in range(3)]);page.wait_for_function("document.querySelector('#story-banner-text').textContent.includes('Added 3 scenes')",timeout=60000)
     base=save(page,'base');assert base['canvas']=={'width':320,'height':180};assert [e['scene'] for e in base['scenes']]==original[:3]

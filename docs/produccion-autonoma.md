@@ -31,3 +31,7 @@ Cuando el encargo requiera documentación técnica, crear una instancia de la [p
 ## Dependencias y alcance de validación
 
 El skill de máscara estable está instalado en `.agents/skills/calibracion-mascaras/`; cada máscara requiere inspección individual. Requiere detector y preview oficiales; TS-072 se usa para exportación tipada. Consultar [exportación de máscaras](exportacion-mascaras.md) y [auditoría TS-002](closures/TS-002-INTELLIGENT-INK-MASK-CALIBRATION/AUDIT-CONTROLS.md). La disponibilidad técnica y el reconocimiento en esta sesión se registran en el [preflight de consolidación](closures/TS-OPERATIONAL-SKILLS-CONSOLIDATION-001/RESULTS.md); las producciones posteriores documentan el uso real; cada nueva producción conserva su propia validación.
+
+## Producción audiovisual vigente
+
+Consultar los skills [producción audiovisual](../.agents/skills/produccion-audiovisual/SKILL.md) y [validación de entregables](../.agents/skills/validacion-entregables/SKILL.md), y el perfil opcional [director audiovisual](../agents/director-audiovisual/CORE.md). Usar el contrato vivo, preflight y el archivo editable para cada entrega. El GIF de Scene/Story es una previsualización silenciosa acotada, no un sustituto de MP4.

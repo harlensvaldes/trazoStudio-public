@@ -4,12 +4,13 @@ from io import BytesIO
 import base64, hashlib, json, os
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+from project_save_browser_fixture import SAVE_DOWNLOAD_DOUBLE
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'.work/scene-qa/subtitles-ui';OUT.mkdir(parents=True,exist_ok=True)
 BASE=os.environ['TRAZO_SCENE_TEST_URL']
 EDGE=os.environ.get('TRAZO_BROWSER_EXECUTABLE',r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
-SOURCE=Path(os.environ.get('TRAZO_PUBLIC_TEST_ILLUSTRATION',ROOT/'.work/public-cactus-generated.trazo'))
+SOURCE=ROOT/'.work/public-cactus-generated.trazo'
 SRT=b'1\n00:00:00,500 --> 00:00:01,500\nA quiet sky.\n\n2\n00:00:02,000 --> 00:00:03,500\nA new adventure.\nTwo lines.\n'
 TXT='Un ciel calme.\nUne nouvelle aventure.\nUne histoire en trac\u00e9s.\n'.encode('utf-8')
 
@@ -33,6 +34,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=EDGE,headless=True,args=['--lang=en-US'])
     page=browser.new_page(viewport={'width':1600,'height':1150},accept_downloads=True,locale='en-US')
     errors=[];requests=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.on('request',lambda r:requests.append(r.url))
+    page.add_init_script(SAVE_DOWNLOAD_DOUBLE)
     page.goto(BASE+'/scene',wait_until='networkidle');page.locator('#scene-format-width').fill('640');page.locator('#scene-format-height').fill('360');page.locator('#scene-format-form button[type=submit]').click()
     page.locator('#scene-import-file').set_input_files(str(SOURCE));page.wait_for_function("document.querySelector('#scene-banner').dataset.kind==='success'",timeout=60000);page.locator('#scene-timeline-enable').click()
     sub=lambda suffix:page.locator('#scene-subtitles-'+suffix)
@@ -40,7 +42,7 @@ with sync_playwright() as pw:
     assert lane.is_hidden() and page.locator('#scene-timeline-track').evaluate('el=>el.getBoundingClientRect().height')==184
     base=save(page,'legacy');assert 'subtitles' not in base
     page.locator('#scene-timeline-frame').click();old={n:seek(page,n) for n in (15,45,60,105)};page.locator('#scene-timeline-edit').click()
-    sub('toggle').click();assert lane.is_visible() and sub('controls').is_visible();assert page.locator('#scene-timeline-track').evaluate('el=>el.getBoundingClientRect().height')==220
+    sub('toggle').click();lane.wait_for(state='visible');sub('controls').wait_for(state='visible');assert lane.is_visible() and sub('controls').is_visible();assert page.locator('#scene-timeline-track').evaluate('el=>el.getBoundingClientRect().height')==220
     file.set_input_files({'name':'test.srt','mimeType':'text/plain','buffer':SRT});sub('import-preview').wait_for(state='visible');assert sub('import-list').locator('li').count()==2 and sub('import-range').is_hidden() and not applyImport.is_disabled()
     assert save(page,'srt-draft')==base
     page.screenshot(path=str(OUT/'srt-import-preview.png'));applyImport.click();model=save(page,'srt-applied');raw=model['subtitles']['cues'];assert [(c['startFrame'],c['endFrame']) for c in raw]==[(15,45),(60,105)] and raw[1]['text']=='A new adventure.\nTwo lines.'

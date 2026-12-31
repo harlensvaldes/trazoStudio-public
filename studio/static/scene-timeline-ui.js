@@ -3,7 +3,7 @@
 (function(){
   'use strict';
   function create(h){
-    const $=id=>document.getElementById(id),FPS=globalThis.SceneTimeline.FPS,VIDEO_CAP=600,NATIVE_API='/api/headless/scenes/timeline/';
+    const $=id=>document.getElementById(id),FPS=globalThis.SceneTimeline.FPS,VIDEO_CAP=600,NATIVE_API='/api/headless/scenes/timeline/',Delivery=globalThis.ProjectDelivery;
     const panel=$('scene-timeline'),track=$('scene-timeline-track'),scroll=$('scene-timeline-scroll'),clips=$('scene-timeline-clips'),ruler=$('scene-timeline-ruler'),seek=$('scene-timeline-seek'),media=$('scene-timeline-media'),display=$('scene-timeline-live-canvas'),displayContext=display.getContext('2d');
     let position=0,expanded=true,drag=null,lastFingerprint=null,player=null,playerFingerprint=null,playing=false,rafId=null,anchorTime=0,anchorFrame=0,renderedFrame=-1,selectedClipId=null,splitOpen=false,splitOptions=new Map(),zonePlan=null,zoneFitPlan=null,zonePlanFingerprint=null,mergeOpen=false,mergePlan=null,mergeFingerprint=null,mergeSelectedId=null,mergeCandidates=new Map();
     let generation=0,prepareTask=null,pendingPlay=false,playToken=0,scrubTarget=null,scrubRaf=null,scrubWaiting=false,scrubPointer=null,warmTimer=null,warmIdle=null;
@@ -613,6 +613,8 @@
       const t=timeline();if(!t)return;
       position=Math.max(0,Math.min(t.durationFrames-1,Math.round(position)));
       seek.value=String(position);$('scene-timeline-time').textContent=secs(position)+' s';
+      $('scene-timeline-export-frame').title='Export current frame PNG: frame '+(position+1)+' at '+secs(position)+' s.';
+      $('scene-timeline-export-frame').setAttribute('aria-label',$('scene-timeline-export-frame').title);
       $('scene-timeline-playhead').style.left=(position/t.durationFrames*100)+'%';
       const locked=h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag);
       $('scene-timeline-prev-frame').disabled=locked||position<=0;
@@ -646,9 +648,15 @@
       const available=!!t&&t.clips.length>0;
       if(h.locked()&&playing)pausePlayback();
       $('scene-timeline-play').disabled=locked||!available;
-      const {width,height}=h.scene().canvas,odd=width%2!==0||height%2!==0,tooLarge=Math.max(width,height)>1920||width*height>1920*1080;
-      $('scene-timeline-export').disabled=locked||!available||t.durationFrames>VIDEO_CAP||odd||tooLarge;
-      $('scene-timeline-export').title=odd?'Full-resolution MP4 requires even dimensions.':tooLarge?'Full-resolution MP4 supports a maximum edge of 1920 px and 2,073,600 pixels. Preview remains available.':t?.durationFrames>VIDEO_CAP?'MP4 supports up to 20 seconds in this version.':(h.scene().audio?'Export MP4 with audio at scene resolution.':'Export silent MP4 at scene resolution.');
+      const delivery=Delivery.videoStatus({kind:'scene',canvas:h.scene().canvas,frames:t?.durationFrames}),budget=globalThis.ProjectSizeUI.scene(h.scene()),ready=delivery.ready&&budget.fits;
+      const reason=available&&!ready?[...delivery.reasons,...(!budget.fits?['Scene project is over its embedded size limit. '+globalThis.ProjectSizeUI.summary(budget)]:[])].join(' '):'';
+      $('scene-timeline-export').disabled=locked||!available||!ready;
+      $('scene-timeline-preflight').disabled=locked||!available||!ready;
+      $('scene-timeline-export-frame').disabled=locked||!available;
+      $('scene-timeline-gif-preview').disabled=locked||!available||!budget.fits||t.durationFrames<6;
+      $('scene-timeline-gif-preview').title=!budget.fits?'Reduce the project size before exporting a GIF.':'Export a selected silent looping GIF preview, up to 15 seconds.';
+      $('scene-video-delivery-limit').hidden=!reason;$('scene-video-delivery-limit').textContent=reason;
+      $('scene-timeline-export').title=reason||(h.scene().audio?'Export MP4 with audio at scene resolution.':'Export silent MP4 at scene resolution.');
       $('scene-timeline-edit').disabled=locked;
       // Do not disable the actively captured clip; pointerup must still arrive.
       for(const b of clips.querySelectorAll('button'))b.disabled=(h.locked()||Boolean(cameraDrag||cameraKeyDrag))&&!drag;
@@ -826,28 +834,71 @@
       target.addEventListener('pointercancel',event=>finishScrubPointer(event,false));
       target.addEventListener('lostpointercapture',event=>finishScrubPointer(event,false));
     }
+    function stopForDelivery(){pendingPlay=false;playToken++;cancelScrub();releaseScrubPointer();cancelPrepare();cancelWarm();pausePlayback();}
+    async function nativeJson(name,body,job,{publicRead=false}={}){
+      const response=await globalThis.TrazoHeadless.fetch(NATIVE_API+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:job.controller.signal});
+      let data;try{data=await response.json();}catch{throw new Error('Headless returned an invalid '+name+' response.');}
+      h.assertActive(job);if(!response.ok)throw new Error(typeof data.detail==='string'?data.detail:data.detail?.message||'Native '+name+' failed.');
+      return {data,evidence:globalThis.TrazoHeadless.contractEvidence(response,{publicRead})};
+    }
+    function exportFrame(){
+      const s=h.scene(),expected=h.fingerprint(),frameIndex=position;if($('scene-timeline-export-frame').disabled||!s.timeline)return;
+      stopForDelivery();
+      void h.perform('Exporting full-resolution PNG for frame '+(frameIndex+1)+'.',async job=>{
+        const {data,evidence}=await nativeJson('frame',{scene:s,profile:'full',frameIndex},job);
+        const meta={kind:'scene',mode:'frame',fingerprint:expected,width:s.canvas.width,height:s.canvas.height,frameIndex,durationFrames:s.timeline.durationFrames,fps:FPS};
+        const verified=Delivery.verifyPng(data,meta,evidence);h.assertActive(job);if(h.fingerprint()!==expected)throw new Error('The Scene changed during export.');
+        h.download(new Blob([verified.bytes],{type:'image/png'}),Delivery.outputName({...meta,title:s.title}));
+        h.notice('Frame '+(frameIndex+1)+' PNG generated at '+secs(frameIndex)+' s. '+Delivery.provenanceLabel(evidence)+' Download requested.','success');
+      });
+    }
+    function checkVideo(){
+      const s=h.scene(),expected=h.fingerprint();if($('scene-timeline-preflight').disabled||!s.timeline)return;
+      stopForDelivery();
+      void h.perform('Checking native MP4 readiness.',async job=>{
+        const {data,evidence}=await nativeJson('preflight',{scene:s,profile:'full',targetWidth:s.canvas.width,targetHeight:s.canvas.height},job,{publicRead:true});
+        const checked=Delivery.verifyPreflight(data,{fingerprint:expected,profile:'full',width:s.canvas.width,height:s.canvas.height,frames:s.timeline.durationFrames},evidence);
+        h.assertActive(job);if(h.fingerprint()!==expected)throw new Error('The Scene changed during preflight.');
+        h.notice(Delivery.preflightMessage(data),checked.ready?'success':'error');
+      });
+    }
     async function nativeVideo(profile,job,s,expected){
       const response=await globalThis.TrazoHeadless.fetch(NATIVE_API+'video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:s,profile}),signal:job.controller.signal});
       if(!response.ok){let detail;try{detail=(await response.json()).detail;}catch{}throw new Error((typeof detail==='string'?detail:detail?.message)||'MP4 generation failed ('+response.status+').');}
       if(!response.headers.get('Content-Type')?.includes('video/mp4'))throw new Error('Headless did not return an MP4 video.');
-      const read=name=>response.headers.get('X-Scene-'+name);
+      const evidence=globalThis.TrazoHeadless.contractEvidence(response),read=name=>response.headers.get('X-Scene-'+name);
+      if(!/^[a-f0-9]{64}$/.test(read('Preflight-Sha256')||''))throw new Error('The native MP4 preflight receipt is missing.');
       const width=Number(read('Width')),height=Number(read('Height'));
       if(read('Fingerprint')!==expected||Number(read('Frames'))!==s.timeline.durationFrames||Number(read('Fps'))!==FPS||!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||(profile==='full'&&(width!==s.canvas.width||height!==s.canvas.height)))throw new Error('The MP4 metadata does not match this scene.');
       const audioSamples=read('Audio-Samples'),audioRate=read('Audio-Sample-Rate'),A=globalThis.SceneAudio;
       if(s.audio?(audioSamples!==String(A.mixPlan(s.audio,s.timeline.durationFrames).sceneSamples)||audioRate!==String(A.SAMPLE_RATE)):(audioSamples!==null||audioRate!==null))throw new Error('The MP4 audio metadata does not match this scene.');
       const bytes=new Uint8Array(await response.arrayBuffer());h.assertActive(job);
       if(bytes.length<12||String.fromCharCode(...bytes.slice(4,8))!=='ftyp'||h.canonical.sha256(bytes)!==read('Sha256'))throw new Error('The MP4 does not match its SHA-256.');
-      return new Blob([bytes],{type:'video/mp4'});
+      return {blob:new Blob([bytes],{type:'video/mp4'}),evidence};
     }
     function generateVideo(){
-      const s=h.scene(),expected=h.fingerprint();if(!s.timeline||h.locked()||drag)return;
-      pendingPlay=false;playToken++;cancelScrub();pausePlayback();
+      const s=h.scene(),expected=h.fingerprint();if(!s.timeline||$('scene-timeline-export').disabled)return;
+      stopForDelivery();
       void h.perform('Exporting native MP4 at full resolution.',async job=>{
-        const blob=await nativeVideo('full',job,s,expected);h.assertActive(job);
-        h.download(blob,h.safeName(s.title)+'.mp4');h.notice('Scene MP4 generated by Headless.','success');
+        const {blob,evidence}=await nativeVideo('full',job,s,expected);h.assertActive(job);if(h.fingerprint()!==expected)throw new Error('The Scene changed during export.');
+        h.download(blob,Delivery.outputName({title:s.title,kind:'scene',mode:'video',width:s.canvas.width,height:s.canvas.height,fps:FPS}));h.notice('Scene MP4 generated by Headless. '+Delivery.provenanceLabel(evidence)+' Download requested.','success');
       });
     }
-    $('scene-timeline-frame').onclick=()=>void requestFrame();$('scene-timeline-play').onclick=()=>void playPause();$('scene-timeline-export').onclick=generateVideo;$('scene-timeline-edit').onclick=()=>clearMedia();
+    async function generateGif(){
+      const s=h.scene(),expected=h.fingerprint();if(!s.timeline||$('scene-timeline-gif-preview').disabled)return;
+      stopForDelivery();
+      try{
+        const range=await globalThis.ProjectGifUI.chooseRange({canvas:s.canvas,frames:s.timeline.durationFrames,position});
+        if(!range)return;if(h.fingerprint()!==expected||h.locked())throw new Error('The Scene changed. Open GIF preview again.');
+        void h.perform('Checking native GIF preview.',async job=>{
+          const assertCurrent=()=>{h.assertActive(job);if(h.fingerprint()!==expected)throw new Error('The Scene changed during GIF export.');};
+          const result=await globalThis.ProjectGifUI.exportNative({kind:'scene',snapshot:s,fingerprint:expected,frames:s.timeline.durationFrames,range,signal:job.controller.signal,assertCurrent,phase:message=>h.notice(message,'info',{dismiss:false,cancel:true})});
+          assertCurrent();h.download(result.blob,result.name);h.notice('GIF preview generated: '+(range.durationMs/1000).toFixed(1)+' s. '+Delivery.provenanceLabel(result.receipt.contract)+' Download requested.','success');
+        },{loading:true});
+      }catch(error){h.report(error);}
+    }
+    $('scene-timeline-gif-preview').onclick=()=>void generateGif();
+    $('scene-timeline-frame').onclick=()=>void requestFrame();$('scene-timeline-play').onclick=()=>void playPause();$('scene-timeline-export').onclick=generateVideo;$('scene-timeline-export-frame').onclick=exportFrame;$('scene-timeline-preflight').onclick=checkVideo;$('scene-timeline-edit').onclick=()=>clearMedia();
     track.addEventListener('keydown',event=>{
       if(event.target!==track&&event.target!==ruler&&event.target!==$('scene-timeline-playhead-handle'))return;
       if(event.code==='Space'){event.preventDefault();event.stopPropagation();void playPause();}

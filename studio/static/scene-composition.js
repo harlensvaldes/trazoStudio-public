@@ -1,5 +1,5 @@
 /* Common Scene spatial compositor. Works with Canvas2D in Node and the browser. */
-(function(root,factory){const node=typeof module==='object'&&module.exports,api=factory(node?require('./scene-camera.js'):root.SceneCamera);if(node)module.exports=api;else root.SceneComposition=api;})(globalThis,Camera=>{
+(function(root,factory){const node=typeof module==='object'&&module.exports,api=factory(node?require('./scene-camera.js'):root.SceneCamera,node?require('./hand-assets.js'):root.HandAssets);if(node)module.exports=api;else root.SceneComposition=api;})(globalThis,(Camera,HandAssets)=>{
   'use strict';
   const radians=d=>d*Math.PI/180;
   const CORNERS=[['nw',-1,-1],['ne',1,-1],['se',1,1],['sw',-1,1]];
@@ -102,5 +102,28 @@
     }
     return null;
   }
-  return Object.freeze({draw,hit,corners,hitHandle,resizeCorner,HANDLE_PX});
+  // A single sheet-space hand, driven by the native local stroke sample.
+  function handPose(scene,element,asset,at,sample,camera,width,height){
+    if(!element.hand||at.phase!=='drawing'||!at.hand||!(sample.motion?.visible||sample.active))return null;
+    const hand=element.hand,resource=HandAssets.get(hand.assetId),angle=radians(element.rotation),
+      lx=(at.hand.x-asset.width/2)*element.scale,ly=(at.hand.y-asset.height/2)*element.scale,
+      point={x:element.x+lx*Math.cos(angle)-ly*Math.sin(angle),y:element.y+lx*Math.sin(angle)+ly*Math.cos(angle)},
+      view=camera&&camera.zoom!==1?Camera.rect(camera,scene.canvas.width,scene.canvas.height):{x:0,y:0,width:scene.canvas.width,height:scene.canvas.height};
+    if(point.x<view.x||point.y<view.y||point.x>view.x+view.width||point.y>view.y+view.height)return null;
+    const k=Math.min(width/view.width,height/view.height),offsetX=(width-view.width*k)/2,offsetY=(height-view.height*k)/2,
+      left=offsetX-view.x*k,top=offsetY-view.y*k,
+      handHeight=scene.canvas.height*k*resource.relativeHeight*hand.size/100,
+      handWidth=handHeight*resource.width/resource.height,referenceHeight=scene.canvas.height*k*1.1*hand.size/100,
+      motion=sample.motion,angleHand=motion?.angle??0,lift=motion?.lift??0;
+    const geometry={scale:k,left,top,handWidth,handHeight,handAsset:hand.assetId,referenceHeight};
+    const matrix=hand.motion==='CLASSIC'&&hand.assetId==='D'?{tipX:left+point.x*k,tipY:top+point.y*k,a:1,b:0,c:0,d:1,e:left+point.x*k-handWidth*HandAssets.classic.x,f:top+point.y*k-handHeight*HandAssets.classic.y}:HandAssets.transform(point,angleHand,lift,geometry);
+    return {elementId:element.id,assetId:hand.assetId,assetSha256:resource.sha256,size:hand.size,motion:hand.motion,strokeId:at.active?.id??null,contact:motion?motion.contact:true,point:{x:at.hand.x,y:at.hand.y},worldPoint:point,tipX:matrix.tipX,tipY:matrix.tipY,width:handWidth,height:handHeight,matrix,viewport:{x:offsetX,y:offsetY,width:view.width*k,height:view.height*k}};
+  }
+  function drawHand(ctx,pose,image){
+    if(!pose)return;
+    if(!image||!image.width||!image.height)throw Object.assign(Error('Native hand resource unavailable.'),{code:'INVALID_PROJECT'});
+    const m=pose.matrix,v=pose.viewport;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(v.x,v.y,v.width,v.height);ctx.clip();
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);ctx.drawImage(image,0,0,pose.width,pose.height);ctx.restore();
+  }
+  return Object.freeze({draw,hit,corners,hitHandle,resizeCorner,HANDLE_PX,handPose,drawHand});
 });

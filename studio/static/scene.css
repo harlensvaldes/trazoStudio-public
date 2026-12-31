@@ -385,3 +385,25 @@
 .scene-subtitles-text-label textarea{resize:vertical;min-height:42px;width:100%;padding:5px 7px;box-sizing:border-box;font:inherit;color:var(--ui-text);background:var(--ui-bg);border-radius:5px;border:1px solid var(--ui-border)}
 .scene-subtitles-cue-form output{grid-column:1/-1}
 @media(max-width:850px){.scene-subtitles-label{padding-inline:4px;font-size:11px}.scene-subtitles-controls{padding-inline:8px}.scene-subtitles-cue-actions{grid-column:1/-1}.scene-subtitles-cue-form{grid-template-columns:82px 82px minmax(0,1fr)}}
+
+/* Native delivery limits are visible before a disabled export; hidden when ready. */
+.scene-delivery-limit{font-size:11px;line-height:1.35;color:var(--ui-muted);margin:2px 12px 5px;flex:none;overflow-wrap:anywhere}
+.scene-delivery-limit[hidden]{display:none!important}
+.scene-form .scene-delivery-limit{margin:4px 0}
+.scene-timeline-seek-tools,.scene-timeline-render-tools,.story-transport-tools{flex-wrap:wrap}
+
+/* Shared, temporary modal; it never consumes editor viewport space. */
+.project-gif-dialog{box-sizing:border-box;width:min(430px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--ui-border);border-radius:8px;padding:22px;background:var(--ui-panel);color:var(--ui-text);box-shadow:0 12px 40px rgb(0 0 0 / 20%)}
+.project-gif-dialog::backdrop{background:rgb(0 0 0 / 35%)}
+.project-gif-dialog h2{margin:0 0 8px;font-size:19px;font-weight:650;letter-spacing:-.02em;color:var(--ui-text)}
+.project-gif-description{margin:0 0 12px;color:var(--ui-muted);font-size:13px;line-height:1.45}
+.project-gif-spec{padding:9px 10px;margin-bottom:16px;border:1px solid var(--ui-border);border-radius:5px;color:var(--ui-text);font-size:12px;font-weight:600;line-height:1.4}
+.project-gif-fields{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:12px 10px}
+.project-gif-fields label{font-size:12px;font-weight:600}.project-gif-fields label span{display:block;color:var(--ui-muted);font-size:11px;font-weight:400}
+.project-gif-fields input{min-width:0;width:100%;height:34px;padding:6px 9px;border:1px solid var(--ui-control-border);background:var(--ui-bg);color:var(--ui-text);border-radius:5px;font:inherit;font-size:13px}
+.project-gif-fields input:focus-visible,.project-gif-dialog button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+.project-gif-start{display:flex;align-items:center;gap:6px}.project-gif-start .scene-btn{min-height:34px;font-size:11px!important;padding-inline:8px}
+.project-gif-from-start{margin:12px 0 0}.project-gif-range{display:block;color:var(--ui-muted);margin:12px 0 0;font-size:11px;line-height:1.5;min-height:2em}
+.project-gif-error{margin:6px 0 0;font-size:12px;color:var(--ui-danger,#b83232);line-height:1.4}
+.project-gif-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;padding-top:12px;border-top:1px solid var(--ui-border)}
+@media(max-width:440px){.project-gif-dialog{padding:16px}.project-gif-fields{grid-template-columns:91px minmax(0,1fr)}.project-gif-start{flex-wrap:wrap}.project-gif-start input{flex:1;min-width:70px}.project-gif-spec{font-size:11px}}

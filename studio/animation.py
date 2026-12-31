@@ -42,7 +42,7 @@ def encode_gif(payloads, fps):
             frame.close()
 
 
-def verify_gif(payload, width, height, requested_frames, fps):
+def verify_gif(payload, width, height, requested_frames, fps, *, exact_timing=False):
     """Decode all stored frames; Pillow may coalesce identical source frames."""
     with Image.open(io.BytesIO(payload)) as image:
         if image.format != 'GIF' or image.size != (width, height) or image.info.get('loop') != 0:
@@ -56,6 +56,8 @@ def verify_gif(payload, width, height, requested_frames, fps):
                 raise ValueError('El GIF contiene un fotograma sin duración válida.')
             durations.append(duration)
         expected = requested_frames * round(1000 / fps)
+        if exact_timing and (sum(durations) != expected or any(d % round(1000 / fps) for d in durations) or len(durations) > requested_frames):
+            raise ValueError('The decoded GIF duration does not match the exact sampling grid.')
         if abs(sum(durations) - expected) > max(10, requested_frames * 10):
             raise ValueError('La duración efectiva del GIF no coincide.')
         return {'decoded': True, 'width': width, 'height': height, 'stored_frames': len(durations),

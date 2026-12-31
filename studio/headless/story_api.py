@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import Field, model_validator
 from starlette.concurrency import run_in_threadpool
 
 from .api import HeadlessRoute, ERRORS, _execute
+from .quick_gif import response_schema as gif_schema, preflight_schema as gif_preflight_schema
 from .scene_api import StrictScene, SceneEnvelope, SceneSafeCheck
 
 router = APIRouter(prefix="/api/headless/stories", tags=["Story composition"], route_class=HeadlessRoute)
@@ -173,3 +174,21 @@ async def story_timeline_video(body: StoryVideoRequest, request: Request):
     from .story_video import video_response
     return await video_response(body.story.model_dump(exclude_none=True), body.profile, request,
                                 preflight_options=body.model_dump(exclude={"story"}))
+
+class StoryGifRequest(StoryVideoRequest):
+    profile: Literal['preview'] = 'preview'
+    startFrame: int = Field(ge=0, lt=9000, description='Inclusive global Story source frame, 30 fps.')
+    endFrameExclusive: int = Field(ge=1, le=9000, description='Exclusive global source frame; range length 6–450, divisible by 3.')
+    expected: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$', description='Optional exact snapshot fingerprint.')
+
+
+@router.post('/timeline/gif/preflight', responses={**ERRORS, 200: gif_preflight_schema('story')})
+async def story_timeline_gif_preflight(body: StoryGifRequest) -> dict:
+    from .quick_gif import preflight, preflight_response
+    return preflight_response('story', await preflight('story', body.story.model_dump(exclude_none=True), body.model_dump(exclude={'story'})))
+
+
+@router.post('/timeline/gif', response_class=Response, responses={**ERRORS, 200: gif_schema('story')})
+async def story_timeline_gif(body: StoryGifRequest, request: Request):
+    from .quick_gif import gif_response
+    return await gif_response('story', body.story.model_dump(exclude_none=True), body.model_dump(exclude={'story'}), request)

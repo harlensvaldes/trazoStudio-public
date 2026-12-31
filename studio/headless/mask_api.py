@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 
 from svg_generator.models import TraceOptions
+from svg_generator.ink_risk import broad_ink_risk
 from .transport_contracts import HASH_HEADER, REGION_HEADERS, binary
 
 from .api import ERRORS, Expected, Identity, _error, _run, router
@@ -147,7 +148,7 @@ def _calculate(source: bytes, config: dict[str, Any], edits: list[dict[str, Any]
             "diagnostics": {"ink_pixels": int(tracing.mask.sum()),
                             "ink_fraction": round(float(tracing.mask.mean()), 8),
                             "threshold_used": None if config["ink_mode"] == "magenta" else prepared.threshold,
-                            "artistic_validation": "NOT_VERIFIED"},
+                            "artistic_validation": "NOT_VERIFIED", "ink_risk": broad_ink_risk(prepared)},
             "timings": {"detection_ms": prepared_ms, "total_ms": round((perf_counter() - started) * 1000, 3)}}
 
 

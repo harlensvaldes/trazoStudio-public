@@ -1,20 +1,38 @@
 /* Scene Gate A — presentation and I/O around SceneDocument and SceneComposition. */
 (function(){
   'use strict';
-  const D=globalThis.SceneDocument,C=globalThis.SceneComposition,Canonical=globalThis.TrazosDeterministas.canonical;
+  const D=globalThis.SceneDocument,C=globalThis.SceneComposition,Canonical=globalThis.TrazosDeterministas.canonical,Delivery=globalThis.ProjectDelivery,SizeUI=globalThis.ProjectSizeUI,HistoryBudget=globalThis.SceneHistoryBudget;
   const $=id=>document.getElementById(id),canvas=$('scene-canvas'),ctx=canvas.getContext('2d'),stage=$('scene-stage'),paper=$('scene-paper'),scrollSpace=$('scene-scroll-space');
-  const API='/api/headless/scenes/',MAX_HISTORY=64,MAX_AUDIO_HISTORY_BYTES=96*1024*1024,MIN_ZOOM=.1,MAX_ZOOM=3,ZOOM_STEP=1.25;
-  let scene=D.create(),selection=null,past=[],future=[],cache=new Map(),saved=D.fingerprint(scene),busy=null,drag=null,layout={k:1,dx:0,dy:0};
+  const API='/api/headless/scenes/',MAX_HISTORY=64,MIN_ZOOM=.1,MAX_ZOOM=3,ZOOM_STEP=1.25;
+  let scene=D.create(),selection=null,past=[],future=[],cache=new Map(),saved=D.fingerprint(scene),busy=null,drag=null,savePending=false,layout={k:1,dx:0,dy:0};
   // Viewport state is editor-only: never passed to SceneDocument or persisted.
   let timelineUI=null;
   let viewZoom=1,viewFit=true,viewportFormat='',pan=null,spacePan=false,stageHovered=false,layerDrag=null;
   const fingerprint=()=>D.fingerprint(scene);
-  const dirty=()=>fingerprint()!==saved;
+  let titleRendered=null;
+  const titleField=$('scene-title');
+  const titleDraft=()=>titleRendered!==null&&titleField.value.trim()!==scene.title;
+  const dirty=()=>titleDraft()||fingerprint()!==saved;
+  function updateTitleDirty(){const value=dirty();$('scene-save-state').dataset.dirty=String(value);$('scene-save-state').textContent=value?'Unsaved':'No changes';}
+  function renderTitle(){if(titleRendered!==scene.title){titleField.value=scene.title;titleRendered=scene.title;}}
+  function cancelTitleDraft(){titleField.value=scene.title;titleRendered=scene.title;updateTitleDirty();}
+  function commitTitleDraft(){
+    const title=titleField.value.trim();
+    if(!title||title===scene.title){cancelTitleDraft();return true;}
+    // Rename remains a single canonical/undo transaction, never per keystroke.
+    if(!apply({op:'rename',title})){updateTitleDirty();return false;}
+    cancelTitleDraft();return true;
+  }
   const current=()=>scene.elements.find(e=>e.id===selection)||null;
   const entranceLabel=mode=>Array.from($('scene-element-entrance').options).find(option=>option.value===mode)?.textContent||'Draw strokes';
   const exitLabel=mode=>Array.from($('scene-element-exit').options).find(option=>option.value===mode)?.textContent||'Stay visible';
   const entranceBlocked=e=>Boolean(e&&scene.timeline?.version===2&&scene.timeline.clips.filter(c=>c.elementId===e.id).length>1);
   const resourceFor=e=>scene.assets.find(a=>a.id===e.assetId);
+  // Use the installed catalog; no duplicate hand artwork or names in Scene.
+  for(const asset of globalThis.HandAssets.options.catalog){
+    const option=document.createElement('option');option.value=asset.id;option.textContent=asset.label;
+    $('scene-element-hand').append(option);
+  }
   const makeId=()=> 'e_'+globalThis.TrazoRequestId.create();
   const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;};
   const icon=id=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#'+id);svg.append(u);svg.setAttribute('aria-hidden','true');return svg;};
@@ -74,15 +92,25 @@
     const keep=new Set([scene,...past.map(v=>v.scene),...future.map(v=>v.scene)].flatMap(s=>s.assets.map(a=>a.id)));
     for(const [id,entry] of cache)if(!keep.has(id)){disposeEntry(entry);cache.delete(id);}
   }
-  function pruneAudioHistory(){
-    const usage=()=>{const sources=new Map();for(const s of [scene,...past.map(v=>v.scene),...future.map(v=>v.scene)])for(const clip of Object.values(globalThis.SceneAudio.tracks(s.audio)))sources.set(clip.source.digest,clip.source.payload.length);return [...sources.values()].reduce((a,b)=>a+b,0);};
-    while(usage()>MAX_AUDIO_HISTORY_BYTES){if(past.length>1)past.shift();else if(future.length>1)future.shift();else if(past.length&&future.length)past.shift();else break;}
+  function pruneHistory(){
+    const result=HistoryBudget.prune({current:scene,past,future,cache});past=result.past;future=result.future;
+    if(result.trimmed){const status=$('scene-history-status');status.hidden=false;status.textContent='Older history trimmed: '+result.removedPast+' undo and '+result.removedFuture+' redo entries removed to bound retained resources.';}
+  }
+  function removeUnusedAsset(asset){
+    if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;
+    try{
+      const next=D.apply(scene,{op:'removeUnusedAsset',assetId:asset.id},{expected:fingerprint()});
+      const projected=HistoryBudget.prune({current:next,past:[...past,{scene,selection}].slice(-MAX_HISTORY),future:[],cache});
+      const undoable=projected.past.at(-1)?.scene===scene;
+      if(!undoable&&!window.confirm('This large Illustration cannot be retained in Undo. Remove the unused asset from this Scene?'))return;
+      if(setScene(next,selection))notice('Unused Illustration removed: '+asset.title+'. '+(undoable?'Undo restores it.':'This removal cannot be undone.'),'success');
+    }catch(error){report(error);}
   }
   function setScene(next,nextSelection,{record=true}={}){
     const changed=D.fingerprint(next)!==fingerprint();
     if(changed&&record){past.push({scene,selection});if(past.length>MAX_HISTORY)past.shift();future=[];}
     scene=next;selection=scene.elements.some(e=>e.id===nextSelection)?nextSelection:null;
-    pruneAudioHistory();pruneCache();render();
+    pruneHistory();pruneCache();render();
     return changed;
   }
   function apply(operation,nextSelection=selection){
@@ -94,12 +122,12 @@
     if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;
     const source=direction==='undo'?past:future,target=direction==='undo'?future:past;
     const entry=source.pop();if(!entry)return;
-    target.push({scene,selection});scene=entry.scene;selection=entry.selection;pruneAudioHistory();pruneCache();render();
+    target.push({scene,selection});scene=entry.scene;selection=entry.selection;pruneHistory();pruneCache();render();
   }
   function select(id){if(layerDrag)return;selection=scene.elements.some(e=>e.id===id)?id:null;render();}
   function replaceScene(next,previewCache){
     for(const [id,entry] of cache)if(previewCache.get(id)!==entry)disposeEntry(entry);
-    scene=next;selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewFit=true;viewportFormat='';render();
+    scene=next;selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewFit=true;viewportFormat='';$('scene-history-status').hidden=true;$('scene-history-status').textContent='';titleRendered=null;render();
   }
   function download(blob,name){
     const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);
@@ -107,7 +135,7 @@
   }
   const tryReplace=()=>!dirty()||window.confirm('There are unsaved changes. Discard them and continue?');
   async function utf8(file,limit){
-    if(file.size>limit)throw new Error('The file exceeds the supported size limit.');
+    if(file.size>limit)throw new Error('The file exceeds the supported size limit.'+SizeUI.fileLimit(file.size,limit));
     try{return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());}
     catch{throw new Error('The project is not valid UTF-8 text.');}
   }
@@ -149,31 +177,58 @@
   $('scene-new').onclick=()=>{
     if(busy||!tryReplace())return;replaceScene(D.create(),new Map());notice('New scene. Choose the format and add your illustrations.');
   };
-  $('scene-save').onclick=()=>{
-    if(busy)return;
+  $('scene-save').onclick=async()=>{
+    if(busy||drag||savePending||!commitTitleDraft())return;
+    const snapshot=scene,revision=fingerprint();savePending=true;syncDisabled();
     try{
-      const data=D.serialize(scene);download(new Blob([data],{type:'application/json;charset=utf-8'}),safeName(scene.title)+'.scene');
-      saved=fingerprint();syncDisabled();notice('Download requested. The .scene file contains editable .trazo Illustration assets'+(scene.audio?' and embedded audio.':'.'),'success');
+      const result=await globalThis.ProjectSave.save({name:safeName(snapshot.title)+'.scene',extension:'.scene',isCurrent:()=>fingerprint()===revision&&!titleDraft(),
+        prepare:()=>new Blob([D.serialize(snapshot)],{type:'application/json;charset=utf-8'}),download});
+      if(result.status==='confirmed'){
+        if(fingerprint()===revision){
+          saved=revision; // canonical bytes are confirmed even if a new draft is pending
+          if(!titleDraft())notice('Scene saved: '+result.name,'success');
+          else notice('Earlier Scene revision saved. Current title draft is not saved.');
+        }else notice('Earlier Scene revision saved. Current workspace was not marked as saved.');
+      }else if(result.status==='cancelled')notice('Save cancelled. Your changes are still here.');
+      else notice('Download requested, not confirmed. Check the file, then reopen that .scene to confirm. Unsaved changes remain protected.');
     }catch(error){report(error);}
+    finally{savePending=false;syncDisabled();}
   };
   $('scene-preview').onclick=()=>{
     const snapshot=scene,expected=fingerprint();
     void perform('Generating a static scene PNG with Headless…',async job=>{
-      const result=await post('render',{scene:snapshot},job);
-      if(result.fingerprint!==expected||result.width!==snapshot.canvas.width||result.height!==snapshot.canvas.height)throw new Error('The PNG does not match the current scene.');
-      assertActive(job);download(verifiedPng(result),safeName(snapshot.title)+'.png');notice('Scene PNG preview generated by Headless.','success');
+      const response=await globalThis.TrazoHeadless.fetch(API+'render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:snapshot}),signal:job.controller.signal});
+      let result;try{result=await response.json();}catch{throw new Error('Headless returned an invalid PNG response.');}
+      assertActive(job);if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:result.detail?.message||'Composition PNG failed.');
+      const evidence=globalThis.TrazoHeadless.contractEvidence(response),meta={kind:'scene',mode:'composition',fingerprint:expected,width:snapshot.canvas.width,height:snapshot.canvas.height};
+      const verified=Delivery.verifyPng(result,meta,evidence);assertActive(job);if(fingerprint()!==expected)throw new Error('The Scene changed during export.');
+      download(new Blob([verified.bytes],{type:'image/png'}),Delivery.outputName({...meta,title:snapshot.title}));notice('Composition PNG generated (static full paper). '+Delivery.provenanceLabel(evidence)+' Download requested.','success');
     });
   };
   $('scene-undo').onclick=()=>restoreHistory('undo');
   $('scene-redo').onclick=()=>restoreHistory('redo');
-  $('scene-title').onchange=event=>apply({op:'rename',title:event.target.value.trim()});
+  titleField.oninput=updateTitleDirty;
+  titleField.onchange=titleField.onblur=commitTitleDraft;
+  titleField.onkeydown=event=>{
+    if(event.key==='Enter'||event.key==='Escape'){
+      event.preventDefault();event.stopPropagation();
+      if(event.key==='Escape')cancelTitleDraft();
+      titleField.blur();
+    }
+  };
   $('scene-format').onchange=()=>{
     const preset=D.FORMATS.find(f=>f.id===$('scene-format').value);
     if(preset){$('scene-format-width').value=preset.width;$('scene-format-height').value=preset.height;}
+    formatDeliveryNote();
   };
   function identifyFormat(){
     const w=$('scene-format-width').valueAsNumber,h=$('scene-format-height').valueAsNumber;
     $('scene-format').value=D.FORMATS.find(f=>f.width===w&&f.height===h)?.id||'custom';
+    formatDeliveryNote();
+  }
+  function formatDeliveryNote(){
+    const output=$('scene-format-delivery-limit'),status=Delivery.videoStatus({kind:'scene',canvas:{width:$('scene-format-width').valueAsNumber,height:$('scene-format-height').valueAsNumber},frames:1});
+    output.hidden=status.ready;output.textContent=status.ready?'':status.reasons.join(' ')+' PNG output remains separate.';
   }
   $('scene-format-width').oninput=$('scene-format-height').oninput=identifyFormat;
   $('scene-background').oninput=()=>{$('scene-background-value').textContent=$('scene-background').value.toUpperCase();};
@@ -189,9 +244,29 @@
   $('scene-element-entrance').onchange=()=>{
     const e=current();if(!e)return;const mode=$('scene-element-entrance').value;
     if(entranceBlocked(e)){notice('Merge the drawing parts into a single clip before changing the entrance.','info');renderInspector();return;}
+    if(e.hand&&mode!=='draw'){notice('Choose None for Drawing hand before changing to a non-Draw entrance.','info');renderInspector();return;}
     if(apply({op:'setEntrance',id:e.id,entrance:mode==='draw'?null:mode})){
       notice('Entrance animation: '+entranceLabel(mode)+'. Illustration geometry is unchanged.','success');
     }else renderInspector();
+  };
+  const canEditHand=e=>Boolean(e&&globalThis.SceneEntrance.mode(e)==='draw');
+  function changeHand(next){
+    const e=current();if(!canEditHand(e))return;
+    if(apply({op:'setHand',id:e.id,hand:next}))notice(next?'Drawing hand applied. The timeline is unchanged.':'Drawing hand removed.','success');
+    else renderInspector();
+  }
+  $('scene-element-hand').onchange=()=>{
+    const e=current();if(!canEditHand(e))return;const assetId=$('scene-element-hand').value;
+    changeHand(assetId==='none'?null:{assetId,size:e.hand?.size??90,motion:e.hand?.motion??'NATURAL-LITE'});
+  };
+  $('scene-hand-size').onchange=()=>{
+    const e=current();if(!e?.hand||!canEditHand(e))return;const size=readNumeric('scene-hand-size',e.hand.size);
+    if(!Number.isFinite(size)||size<10||size>400){notice('Enter a drawing hand size from 10 to 400%.','info');renderInspector();return;}
+    changeHand({...e.hand,size});
+  };
+  $('scene-hand-size').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}};
+  $('scene-hand-motion').onchange=()=>{
+    const e=current();if(e?.hand&&canEditHand(e))changeHand({...e.hand,motion:$('scene-hand-motion').value});
   };
   // Exit fields are a draft until Apply: selecting a mode and changing both
   // timing values is one reversible document operation, not three edits.
@@ -246,18 +321,20 @@
   function syncDisabled(){
     const e=current(),index=e?scene.elements.findIndex(x=>x.id===e.id):-1,locked=Boolean(busy||drag||pan||timelineUI?.dragging());
     const fixed=['scene-title','scene-new','scene-open','scene-save','scene-preview','scene-import','scene-empty-import','scene-format','scene-format-width','scene-format-height','scene-background'];
-    for(const id of fixed)$(id).disabled=locked;
+    for(const id of fixed)$(id).disabled=locked;$('scene-save').disabled=locked||savePending;
     $('scene-undo').disabled=locked||!past.length;$('scene-redo').disabled=locked||!future.length;
     for(const control of document.querySelectorAll('#scene-format-form button'))control.disabled=locked;
     for(const control of document.querySelectorAll('#scene-element-controls input,#scene-element-controls button,#scene-element-controls select'))control.disabled=locked||!e;
     $('scene-element-entrance').disabled=locked||!e||entranceBlocked(e);
+    $('scene-element-hand').disabled=locked||!canEditHand(e);
+    $('scene-hand-size').disabled=$('scene-hand-motion').disabled=locked||!canEditHand(e)||!e?.hand;
     updateExitDraft();
     $('scene-forward').disabled=locked||index<0||index>=scene.elements.length-1;
     $('scene-backward').disabled=locked||index<=0;
     for(const button of document.querySelectorAll('#scene-assets button,#scene-layers button'))button.disabled=locked;
     $('scene-import').disabled=locked||scene.elements.length>=D.LIMITS.elements;
     $('scene-empty-import').disabled=$('scene-import').disabled;
-    $('scene-save-state').dataset.dirty=String(dirty());$('scene-save-state').textContent=dirty()?'Unsaved':'No changes';
+    updateTitleDirty();
     $('scene-cancel').hidden=!busy||busy.controller.signal.aborted;syncZoomControls();timelineUI?.lock();
   }
   function thumbnail(a,small=false){
@@ -327,7 +404,9 @@
       name.title=a.title;copy.append(name,meta);
       const add=el('button','scene-icon-btn');add.type='button';add.title='Add another instance of '+a.title;add.setAttribute('aria-label',add.title);add.append(icon('sc-plus'));
       add.onclick=()=>{if(!busy){const id=makeId();apply({op:'addExisting',assetId:a.id,id},id);}};
-      row.append(thumbnail(a),copy,add);assets.append(row);
+      row.append(thumbnail(a),copy,add);
+      if(!scene.elements.some(e=>e.assetId===a.id)){const remove=el('button','scene-icon-btn scene-unused-asset-remove');remove.type='button';remove.dataset.assetId=a.id;remove.title='Remove unused Illustration '+a.title;remove.setAttribute('aria-label',remove.title);remove.append(icon('sc-delete'));remove.onclick=()=>removeUnusedAsset(a);row.append(remove);}
+      assets.append(row);
     }
     for(let i=scene.elements.length-1;i>=0;i--){
       const e=scene.elements[i],a=resourceFor(e),row=el('button','scene-layer-button');
@@ -345,7 +424,7 @@
     }
   }
   function renderInspector(){
-    $('scene-title').value=scene.title;
+    renderTitle();
     $('scene-format-width').value=scene.canvas.width;$('scene-format-height').value=scene.canvas.height;identifyFormat();
     $('scene-background').value=scene.canvas.background;$('scene-background-value').textContent=scene.canvas.background.toUpperCase();
     const e=current();$('scene-inspector-empty').hidden=Boolean(e);$('scene-element-controls').hidden=!e;
@@ -355,6 +434,10 @@
       setNumeric('scene-element-rotation',e.rotation);$('scene-element-visible').checked=e.visible;
       const mode=globalThis.SceneEntrance.mode(e),blocked=entranceBlocked(e),note=$('scene-entrance-note');
       $('scene-element-entrance').value=mode;note.dataset.blocked=String(blocked);
+      $('scene-element-hand').value=e.hand?.assetId||'none';$('scene-hand-settings').hidden=!e.hand;
+      setNumeric('scene-hand-size',e.hand?.size??90);$('scene-hand-motion').value=e.hand?.motion||'NATURAL-LITE';
+      $('scene-hand-note').textContent=mode!=='draw'?'Available only for Draw strokes.':e.hand?
+        'Visible only while drawing. Size follows the paper and camera.' : 'Optional native drawing hand. Choose a hand to enable it.';
       $('scene-element-exit').value=e.exit?.mode||'stay';$('scene-exit-hold').value=exitSeconds(e.exit?.holdFrames??30);$('scene-exit-duration').value=exitSeconds(e.exit?.durationFrames??30);updateExitDraft();
       note.textContent=blocked?'Merge the drawing parts into one continuous clip before choosing another entrance.':!scene.timeline?'Create a timeline to preview this entrance. The final position stays unchanged.':mode==='draw'?'Draws native strokes and color. The timeline controls its timing.':'Uses the whole Illustration and its clip duration. Choose Draw strokes to split into parts.';
     }
@@ -436,6 +519,7 @@
   },{passive:false});
 
   function render(){
+    SizeUI.render($('scene-size-status'),SizeUI.scene(scene));
     const e=current();renderLists();renderInspector();
     $('scene-workspace-meta').textContent=scene.canvas.width+' × '+scene.canvas.height+' · '+ratioText(scene.canvas.width,scene.canvas.height);
     $('scene-selection-meta').textContent=e?e.name+' · X '+displayNumber(e.x,2)+' · Y '+displayNumber(e.y,2):'No element selected';
@@ -559,7 +643,7 @@
     else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();$('scene-save').click();}
     else if(event.key==='Delete'&&current()){event.preventDefault();$('scene-remove').click();}
   });
-  window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag||savePending){event.preventDefault();event.returnValue='';}});
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>fit()).observe(stage);else window.addEventListener('resize',fit);
   timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
   render();

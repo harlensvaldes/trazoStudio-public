@@ -2,9 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
-from hashlib import sha256
 from time import monotonic
 from uuid import uuid4
 
@@ -15,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from studio.professional_video import (append_frame, capabilities, cancel_encoder,
                                        cleanup, finish_job, start_encoder, verify_decoding)
 from .api import _error, _execute
+from .video_frame_png import VIDEO_FAST_PNG, verify_frame_png
 from .scene_video import _digest, preflight_digest, video_constraints as scene_constraints
 from .story_audio import mux_story_audio
 
@@ -43,7 +41,10 @@ async def preflight(story: dict, options: dict) -> dict:
     result = answer['result']
     if result['frameCount'] != count or result['fps'] != 30 or len(result['scenes']) != len(story['scenes']):
         raise _error(500, 'INVALID_RESULT', 'Native Story preflight timing does not match the document.')
-    result['encoderAvailable'] = (await run_in_threadpool(capabilities))['available']
+    caps = await run_in_threadpool(capabilities)
+    result['encoderAvailable'] = caps['available']
+    if not caps['available'] and 'diagnostic' in caps:
+        result['encoderDiagnostic'] = caps['diagnostic']
     result['ready'] = result['ready'] and result['encoderAvailable']
     return result
 
@@ -72,7 +73,7 @@ def _check_plan(story, checked, plan):
     return width, height, count
 
 
-def _verify_frame(value, plan, index, segment):
+def _verify_frame(value, plan, index, segment, *, expected_encoding=None):
     ev = value['evaluation']
     if (value['fingerprint'] != plan['fingerprint'] or value['width'] != plan['width'] or value['height'] != plan['height']
             or ev['frameIndex'] != index or ev['fps'] != 30 or ev['durationFrames'] != plan['count']
@@ -82,13 +83,7 @@ def _verify_frame(value, plan, index, segment):
             or ev['scene']['frameIndex'] != ev['localFrame'] or ev['scene']['fps'] != 30
             or ev['scene']['durationFrames'] != segment['durationFrames']):
         raise _error(500, 'INVALID_RESULT', 'A frame does not belong to its prepared Story segment.')
-    try:
-        png = base64.b64decode(value['data'], validate=True)
-    except (ValueError, binascii.Error) as exc:
-        raise _error(500, 'INVALID_RESULT', 'Invalid native Story frame payload.') from exc
-    if sha256(png).hexdigest() != value['sha256']:
-        raise _error(500, 'INVALID_RESULT', 'Native Story frame SHA-256 does not match.')
-    return png
+    return verify_frame_png(value, expected_encoding=expected_encoding)
 
 
 async def _check_request(request, deadline):
@@ -153,7 +148,7 @@ async def video_response(story: dict, profile: str, request: Request, *, preflig
     checked = await preflight(story, options)
     await _check_request(request,deadline)
     if not checked['encoderAvailable']:
-        raise _error(503,'ENCODER_UNAVAILABLE','FFmpeg, ffprobe or libx264 are not available.')
+        raise _error(503,'ENCODER_UNAVAILABLE',checked.get('encoderDiagnostic', {}).get('message', 'FFmpeg, ffprobe or libx264 are not available.'))
     if not checked['ready']:
         raise _error(422,'STORY_PREFLIGHT_FAILED','The Story target or at least one Scene failed native preflight. Inspect timeline/preflight and fix the failing Scene; subtitle overflow cannot be waived.')
     checked_digest=preflight_digest(checked)
@@ -177,8 +172,8 @@ async def video_response(story: dict, profile: str, request: Request, *, preflig
             if index>=plan['segments'][seg_index]['endFrame']:
                 seg_index+=1
             answer=await run_in_threadpool(_execute,{'action':'story_timeline_prepared_frame','preparation_id':preparation_id,
-                    'frameIndex':index},worker_id=worker_id,timeout=WORKER_FRAME_SECONDS)
-            png=_verify_frame(answer['result'],plan,index,plan['segments'][seg_index])
+                    'frameIndex':index,'frameEncoding':VIDEO_FAST_PNG},worker_id=worker_id,timeout=WORKER_FRAME_SECONDS)
+            png=_verify_frame(answer['result'],plan,index,plan['segments'][seg_index],expected_encoding=VIDEO_FAST_PNG)
             await _encoder_step(request,encoder,deadline,append_frame,index,png)
             await asyncio.sleep(0)
         # Release native raster and snapshot before potentially expensive mux/decode.

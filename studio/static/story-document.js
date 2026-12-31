@@ -26,9 +26,19 @@
   }
   // Count the exact JSON UTF-8 bytes without materializing copies of embedded
   // Scene payloads during metadata edits. Scene uses the same canonical byte count.
-  function serializedBytes(s){
-    const outer=bytes(JSON.stringify({...s,scenes:s.scenes.map(e=>({...e,scene:null}))}));
-    return outer+s.scenes.reduce((n,e)=>n+Scene.serializedBytes(e.scene)-4,0);
+  const outerBytes=s=>bytes(JSON.stringify({...s,scenes:s.scenes.map(e=>({...e,scene:null}))}));
+  function serializedBytes(s){return outerBytes(s)+s.scenes.reduce((n,e)=>n+Scene.serializedBytes(e.scene)-4,0);}
+  function sizeBudget(s){
+    const contributors=[],scenes=[];
+    for(const [sceneIndex,e] of s.scenes.entries()){
+      const budget=Scene.sizeBudget(e.scene);
+      scenes.push({sceneId:e.id,sceneTitle:e.scene.title,bytes:budget.usedBytes});
+      for(const row of budget.contributors)contributors.push({...row,sceneId:e.id,sceneTitle:e.scene.title,sceneIndex});
+    }
+    contributors.sort((a,b)=>b.bytes-a.bytes);
+    const limitBytes=LIMITS.storyBytes,usedBytes=outerBytes(s)+scenes.reduce((n,e)=>n+e.bytes-4,0);
+    return {limitBytes,usedBytes,remainingBytes:Math.max(0,limitBytes-usedBytes),excessBytes:Math.max(0,usedBytes-limitBytes),fits:usedBytes<=limitBytes,
+      metadataBytes:usedBytes-contributors.reduce((n,c)=>n+c.bytes,0),contributors,scenes};
   }
   function checkScene(s,dimensions,deep){
     Scene.validate(s,{deep});
@@ -44,14 +54,15 @@
       const e=s.scenes[i];keys(e,['id','scene','transition']);
       if(!id(e.id)||ids.has(e.id))fail('Invalid or duplicate Story scene ID.');ids.add(e.id);
       if(Object.hasOwn(e,'transition')){if(!i)fail('The first scene must have no incoming transition.');transition(e.transition);}
-      checkScene(e.scene,s.canvas,deep);total+=frames(e);
+      checkScene(e.scene,s.canvas,false);total+=frames(e);
       if(total>LIMITS.totalFrames)fail('A Story is limited to 9000 frames (300 seconds).','FRAME_LIMIT');
     }
     for(let i=0;i<s.scenes.length;i++){
       const e=s.scenes[i],incoming=transitionFrames(e),outgoing=i+1<s.scenes.length?transitionFrames(s.scenes[i+1]):0;
       if(incoming+outgoing>frames(e))fail('Incoming and outgoing fade durations cannot overlap or exceed the Scene timeline.');
     }
-    if(serializedBytes(s)>LIMITS.storyBytes)fail('Story file is too large (maximum 64 MiB).','PROJECT_TOO_LARGE');
+    if(serializedBytes(s)>LIMITS.storyBytes)throw Scene.sizeLimitError('Story',sizeBudget(s));
+    if(deep)for(const e of s.scenes)checkScene(e.scene,s.canvas,true);
     return s;
   }
   function create(configuration={}){
@@ -62,7 +73,7 @@
     return {format:s.format,version:s.version,title:s.title,canvas:s.canvas,scenes:s.scenes.map(e=>({id:e.id,title:e.scene.title,fingerprint:Scene.fingerprint(e.scene),durationFrames:frames(e),...(Object.hasOwn(e,'transition')?{transition:e.transition}:{})})),durationFrames:durationFrames(s),fps:FPS};
   }
   function fingerprint(s){validate(s,{deep:false});return C.fingerprint(metadata(s)).value;}
-  function inspect(s){validate(s,{deep:false});const summary=metadata(s);return {...summary,fingerprint:C.fingerprint(summary).value,serializedBytes:serializedBytes(s)};}
+  function inspect(s){validate(s,{deep:false});const summary=metadata(s),budget=sizeBudget(s);return {...summary,fingerprint:C.fingerprint(summary).value,serializedBytes:budget.usedBytes,sizeBudget:budget};}
   function apply(s,c,{expected}={}){
     validate(s,{deep:false});if(expected!==undefined&&expected!==C.fingerprint(metadata(s)).value)fail('The Story revision has changed.','STALE_REVISION');
     if(!plain(c)||typeof c.op!=='string')fail('Invalid Story operation.');
@@ -73,9 +84,9 @@
         keys(c,['op','canvas']);canvas(c.canvas);if(c.canvas.width===s.canvas.width&&c.canvas.height===s.canvas.height)return s;
         if(s.scenes.length)fail('Change Story format before importing scenes; existing Scenes are not resized.');next.canvas={...c.canvas};break;
       }
-      case 'addScene':keys(c,['op','id','scene']);checkScene(c.scene,s.canvas,true);next.scenes=[...s.scenes,{id:c.id,scene:c.scene}];break;
+      case 'addScene':keys(c,['op','id','scene']);checkScene(c.scene,s.canvas,false);next.scenes=[...s.scenes,{id:c.id,scene:c.scene}];break;
       case 'replaceScene':{
-        keys(c,['op','id','scene']);const i=index();checkScene(c.scene,s.canvas,true);next.scenes=s.scenes.map((e,j)=>j===i?{...e,scene:c.scene}:e);break;
+        keys(c,['op','id','scene']);const i=index();checkScene(c.scene,s.canvas,false);next.scenes=s.scenes.map((e,j)=>j===i?{...e,scene:c.scene}:e);break;
       }
       case 'removeScene':{
         keys(c,['op','id']);const i=index();next.scenes=s.scenes.filter((_,j)=>j!==i);break;
@@ -92,12 +103,14 @@
       }
       default:fail('Unsupported Story operation.');
     }
-    validate(next,{deep:false});return next;
+    validate(next,{deep:false});
+    if(c.op==='addScene'||c.op==='replaceScene')checkScene(c.scene,s.canvas,true);
+    return next;
   }
   function serialize(s){validate(s);const value=JSON.stringify(s);if(bytes(value)>LIMITS.storyBytes)fail('Story file is too large (maximum 64 MiB).','PROJECT_TOO_LARGE');return value;}
   function open(text){
     if(typeof text!=='string'||text.length>LIMITS.storyBytes||bytes(text)>LIMITS.storyBytes)fail('Story file is too large (maximum 64 MiB).','PROJECT_TOO_LARGE');
     let s;try{s=JSON.parse(text);}catch{fail('The Story file is not valid JSON.','INVALID_PROJECT');}return validate(s);
   }
-  return Object.freeze({LIMITS,FPS,create,validate,inspect,fingerprint,apply,serialize,open,serializedBytes,durationFrames});
+  return Object.freeze({LIMITS,FPS,create,validate,inspect,fingerprint,apply,serialize,open,serializedBytes,sizeBudget,durationFrames});
 });

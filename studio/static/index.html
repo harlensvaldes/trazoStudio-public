@@ -6,14 +6,14 @@
   <title>TrazoStudio — your drawing, in motion</title>
   <link rel="icon" type="image/svg+xml" href="/static/brand/logo-symbol.svg">
   <link rel="stylesheet" href="/static/theme.css?v=1">
-  <link rel="stylesheet" href="/static/scene.css?v=scene001a">
+  <link rel="stylesheet" href="/static/scene.css?v=artist004a">
   <link rel="stylesheet" href="/static/style.css?v=20261130-identity"><link rel="stylesheet" href="/static/extras.css?v=20261130-identity">
   <link rel="stylesheet" href="/static/studio-editor.css?v=ts075-consolidated1">
   <link rel="stylesheet" href="/static/compaction-ui.css?v=ts075-consolidated1">
   <link rel="stylesheet" href="/static/stroke-inspector.css?v=tools-card1">
   <link rel="stylesheet" href="/static/flat-color-workspace.css?v=1">
   <link rel="stylesheet" href="/static/professional-png.css?v=1">
-  <link rel="stylesheet" href="/static/studio-workflow.css?v=ts075-sidebar-shadow1">
+  <link rel="stylesheet" href="/static/studio-workflow.css?v=artist013">
   <link rel="stylesheet" href="/static/studio-curtain.css?v=ts075-unified1">
 </head>
 <body>
@@ -73,6 +73,7 @@
   <button class="change-source" id="open-side"><svg><use href="#i-upload"/></svg> Change image</button>
   <div class="project-actions"><button type="button" id="open-project" aria-label="Open project" title="Open project">Open project</button><button type="button" id="save-project" aria-label="Save project" title="Save project" disabled>Save project</button></div>
   <p id="project-dirty" class="project-dirty" aria-live="polite" hidden>Unsaved changes</p>
+  <div id="ink-risk-card" class="ink-risk-card" role="status" aria-live="polite" hidden><strong id="ink-risk-title"></strong><p id="ink-risk-text"></p><button id="ink-risk-review" type="button" aria-pressed="false" hidden>Show areas</button></div>
   <div class="panel-rule"></div>
   <div class="panel-heading layer-heading"><div><span class="eyebrow">COMPOSITION</span><h2>Layers</h2></div><span class="counter" id="layer-count">01</span></div>
   <div class="layer-list" id="layer-list">
@@ -88,7 +89,7 @@
  <section class="canvas-section">
   <button type="button" id="exit-focus" class="exit-focus" hidden>Exit focus mode · Esc</button>
   <div class="canvas-toolbar"><div class="tabs" role="tablist" aria-label="Drawing views"><button type="button" class="tab active" id="view-tab-original" role="tab" aria-selected="true" aria-controls="drop-zone" tabindex="0" data-view="original">Original</button><button type="button" class="tab" id="view-tab-mask" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="mask" disabled>Mask</button><button type="button" class="tab" id="view-tab-result" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="result" disabled>Result</button><button type="button" class="tab" id="view-tab-animation" role="tab" aria-selected="false" aria-controls="drop-zone" tabindex="-1" data-view="animation" disabled>Animation</button></div><div class="toolbar-right"><button type="button" id="toggle-color-editor" class="color-editor-toggle" aria-controls="color-groups-panel" aria-expanded="false" hidden>Color groups</button><span id="canvas-dimensions">—</span><span class="toolbar-separator"></span><span>Background</span><button id="background-toggle" class="checker-button" title="Change background" aria-label="Change background"></button></div></div>
-  <div class="canvas-area" id="drop-zone" role="tabpanel" aria-labelledby="view-tab-original"><button type="button" id="region-selection-toggle" class="region-selection-toggle" aria-label="Select color regions" aria-pressed="false" title="Select color regions" disabled hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5"/><path d="m10 9 7 5-3 .5-1 3z"/></svg></button><div class="artboard" id="artboard"><img id="view-original" class="canvas-layer" alt="Original image"><img id="view-color" class="canvas-layer hidden" alt="Color layer"><img id="view-color-groups" class="canvas-layer hidden" alt="SVG color groups"><img id="view-shadows" class="canvas-layer hidden" alt="Shadow layer"><img id="view-strokes" class="canvas-layer hidden" alt="Stroke layer"><img id="view-mask" class="canvas-layer hidden" alt="Ink mask before vectorization"><img id="animation-color" class="canvas-layer" alt="" aria-hidden="true"><svg id="view-animation" class="canvas-layer hidden" aria-label="Animated stroke view"></svg><img id="drawing-hand" class="drawing-hand hidden" src="/static/drawing-hand.png" alt="" aria-hidden="true" draggable="false"></div><aside id="color-groups-panel" class="color-groups-panel" aria-label="Color group editor" hidden>
+  <div class="canvas-area" id="drop-zone" role="tabpanel" aria-labelledby="view-tab-original"><button type="button" id="region-selection-toggle" class="region-selection-toggle" aria-label="Select color regions" aria-pressed="false" title="Select color regions" disabled hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M4 15v5h5"/><path d="m10 9 7 5-3 .5-1 3z"/></svg></button><div class="artboard" id="artboard"><img id="view-original" class="canvas-layer" alt="Original image"><img id="view-color" class="canvas-layer hidden" alt="Color layer"><img id="view-color-groups" class="canvas-layer hidden" alt="SVG color groups"><img id="view-shadows" class="canvas-layer hidden" alt="Shadow layer"><img id="view-strokes" class="canvas-layer hidden" alt="Stroke layer"><img id="view-mask" class="canvas-layer hidden" alt="Ink mask before vectorization"><img id="animation-color" class="canvas-layer" alt="" aria-hidden="true"><svg id="view-animation" class="canvas-layer hidden" aria-label="Animated stroke view"></svg><svg id="ink-risk-overlay" aria-hidden="true" focusable="false" hidden></svg><img id="drawing-hand" class="drawing-hand hidden" src="/static/drawing-hand.png" alt="" aria-hidden="true" draggable="false"></div><aside id="color-groups-panel" class="color-groups-panel" aria-label="Color group editor" hidden>
   <div class="color-editor-heading"><strong>Color groups</strong><button type="button" id="close-color-editor" aria-label="Close color groups">&times;</button></div><p>Enable selection on the drawing and click a region. Hold Shift to select multiple regions. A swatch changes its entire group.</p>
   <label for="color-groups-inset">Protection margin</label><select id="color-groups-inset" aria-describedby="color-margin-help"><option value="0" selected>No additional margin</option><option value="1">1 px per edge</option><option value="2">2 px per edge</option><option value="3">3 px per edge</option></select>
   <p id="color-margin-help">Separates color from ink to protect strokes. Zoom in or uncheck Show strokes to see the difference. A larger margin may reduce fine details.</p><p id="color-groups-status" role="status" aria-live="polite" tabindex="-1">Click Analyze colors to prepare the editable view.</p>
@@ -214,21 +215,22 @@
 <script src="/static/stroke-workspace.js?v=ts075-audit1-en1" defer></script>
 <script src="/static/mask-raster.js?v=2-en1" defer></script>
 <script src="/static/audiovisual-defaults.js?v=1" defer></script>
-<script src="/static/app.js?v=ts094d-en1-audit1-audit2-loading2" defer></script>
+<script src="/static/project-save.js?v=artist001-save1" defer></script>
+  <script src="/static/app.js?v=artist013" defer></script>
 <script src="/static/animation-timeline.js?v=ts094d" defer></script>
 <script src="/static/hand-assets.js?v=ts094d-en1" defer></script>
 <script src="/static/hand-motion.js?v=ts094d-en1" defer></script>
 <script src="/static/animation-renderer.js?v=ts094d-en1" defer></script>
 <script src="/static/animation-preview.js?v=ts094d-en1" defer></script>
-<script src="/static/animation-player.js?v=ts094d-en1" defer></script>
+<script src="/static/animation-player.js?v=artist012c" defer></script>
 <script src="/static/flat-color-state.js?v=20261201-auto-apply-en1" defer></script>
 <script src="/static/flat-color-workspace.js?v=20261201-auto-apply-en1" defer></script>
-<script src="/static/studio-editor.js?v=ts094d-en1-audit2" defer></script>
+<script src="/static/studio-editor.js?v=artist012a" defer></script>
 <script src="/static/studio-curtain.js?v=ts075-unified1" defer></script>
 <script src="/static/compaction-ui.js?v=ts075-consolidated1-en1" defer></script>
 <script src="/static/animation-export.js?v=ts094d-en1" defer></script>
 <script src="/static/professional-png.js?v=1-en1" defer></script>
 <script src="/static/animation-frames.js?v=ts094d-en1" defer></script>
-<script src="/static/professional-video.js?v=ts094d-en1" defer></script>
-<script src="/static/studio-workflow.js?v=ts075-gif-color1-en1" defer></script>
+<script src="/static/professional-video.js?v=artist012c" defer></script>
+<script src="/static/studio-workflow.js?v=artist012a" defer></script>
 </body></html>

@@ -3,10 +3,8 @@ const {test}=require('node:test');const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),readline=require('node:readline');
 const D=require('../studio/static/scene-document.js'),Story=require('../studio/static/story-document.js'),Timeline=require('../studio/static/story-timeline.js');
 const Native=require('../studio/headless/scene_timeline_runtime.cjs'),R=require('../studio/headless/story_runtime.cjs');
-const {createCanvas,Image}=require('../studio/headless/node_modules/@napi-rs/canvas');
-const fixturePath=process.env.TRAZO_PUBLIC_TEST_ILLUSTRATION || path.join(__dirname,'../.work/public-cactus-generated.trazo');
-if (!fs.existsSync(fixturePath)) { test('Native test requires the generated public cactus fixture', {skip:'Run python tests/public_smoke.py first.'},()=>{}); } else {
-const asset=D.resource(fs.readFileSync(fixturePath,'utf8'));
+const {createCanvas,Image}=require('@napi-rs/canvas');
+const asset=D.resource(fs.readFileSync(path.join(__dirname,'../.work/public-cactus-generated.trazo'),'utf8'));
 const apply=(s,o)=>D.apply(s,o,{expected:D.fingerprint(s)}),applyStory=(s,o)=>Story.apply(s,o,{expected:Story.fingerprint(s)});
 function scene(name,background,version=1){
  let s=D.create({title:name,width:320,height:240,background});s=apply(s,{op:'add',asset,id:'a'});s=apply(s,{op:'update',id:'a',changes:{x:165,y:100,scale:Math.min(130/asset.width,120/asset.height)}});
@@ -72,4 +70,21 @@ test('worker preparation admission is shared across Story and Scene, free/releas
  }finally{worker.stdin.end();worker.kill();}
 });
 
-}
+test('private lossless MP4 PNG has actual digest and exact pixels; canonical public PNG and mixed-mode gap cache stay byte-identical',()=>{
+ const s=fixture(),p=R.prepare(s,{profile:'full'}),mode=require('../studio/headless/video_frame_png.cjs').VIDEO_FAST_PNG,sha=require('node:crypto').createHash;
+ try{
+  assert.throws(()=>p.frame(0,'wrong'),e=>e.code==='INVALID_INPUT');
+  for(const index of [10,85,86,115,169,170,179,180,185,240,269,86]){
+   const before=p.frame(index),fast=p.frame(index,mode),again=p.frame(index);
+   assert.equal(before.pngEncoding,undefined);assert.equal(again.pngEncoding,undefined);assert.equal(fast.pngEncoding,mode);
+   assert.equal(before.sha256,again.sha256);assert.equal(before.data,again.data);
+   assert.equal(fast.sha256,sha('sha256').update(Buffer.from(fast.data,'base64')).digest('hex'));
+   assert.notEqual(fast.sha256,before.sha256);
+   assert.deepEqual(pixels(fast),pixels(before));assert.deepEqual(fast.evaluation,before.evaluation);
+  }
+  // Cross-encoding and same-encoding gap reuse across distinct frame indexes.
+  const base=p.frame(85),f1=p.frame(85,mode),f2=p.frame(86,mode),plain=p.frame(86);
+  assert.equal(f1.sha256,f2.sha256);assert.equal(base.sha256,plain.sha256);assert.notEqual(f1.sha256,plain.sha256);
+  assert.equal(f1.evaluation.frameIndex,85);assert.equal(f2.evaluation.frameIndex,86);
+ }finally{p.dispose();}
+});

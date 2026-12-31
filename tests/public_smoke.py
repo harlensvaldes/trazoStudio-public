@@ -185,6 +185,10 @@ with live() as c:
     if os.environ.get('TRAZO_PUBLIC_STORY_UI')=='1':
         ui_env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_STORY_TEST_URL':c.base,'TRAZO_PUBLIC_TEST_ILLUSTRATION':str(generated_path)}
         for test in ('tests/smoke_scene_exit.py','tests/smoke_scene_subtitles.py','tests/smoke_story_ui.py'):subprocess.run([executable,test],env=ui_env,check=True)
+    if os.environ.get('TRAZO_PUBLIC_ARTIST_UI')=='1':
+        ui_env={**os.environ,'TRAZO_INK_RISK_URL':c.base,'TRAZO_SAVE_TEST_URL':c.base,'TRAZO_SAVE_TEST_DIR':str(root/'.work/public-safe-save'),'TRAZO_ARTIST_URL':c.base,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_HAND_UI_QUICK':'1','PYTHONPATH':str(root)}
+        for test in ('tests/smoke_artist_ink_risk.py','tests/smoke_safe_project_save.py','tests/smoke_project_size_ui.py','tests/smoke_scene_artist_workspace.py','tests/smoke_public_artist_gif.py','tests/smoke_title_draft.py','tests/smoke_scene_hand_inspector.py'):
+            subprocess.run([executable,test],env=ui_env,check=True)
     print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)

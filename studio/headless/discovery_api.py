@@ -286,6 +286,8 @@ async def discover_operation(request: Request, operation_id: str, include_schema
     units.update({name: "pixels (see operation coordinate space)" for name in fields
                   if name in {"x", "y", "width", "height", "tolerance", "brush_width", "region"}})
     units.update({name: "zero-based frame index" for name in fields if name in {"frame_index", "frame_indices"}})
+    if operation_id in {"scene_timeline_gif", "scene_timeline_gif_preflight", "story_timeline_gif", "story_timeline_gif_preflight"}:
+        units.update({"startFrame": "30 fps source frame, inclusive", "endFrameExclusive": "30 fps source frame, exclusive"})
     if operation_id in {"create_export", "export_preflight", "configure_visual"}:
         units.update({"video.duration": "seconds", "video.width": "output pixels", "video.height": "output pixels",
                       "video.hand_size": "percent", "video.intro_duration_ms": "milliseconds",
@@ -317,7 +319,7 @@ async def discover_operation(request: Request, operation_id: str, include_schema
                            responses=replies, schemas=_schema_roots([params, body, replies], schema_source) if include_schema else None,
                            prerequisites=requires, options_links=options, effect=effect, writes_document=effect in {"edit", "replace"},
                            undoable=effect == "edit" and operation_id not in {"undo", "redo"}, asynchronous=effect == "async",
-                           identity_fields=(["fingerprint"] if operation_id in {"scene_apply", "story_apply"} else ["document_id", "revision", "fingerprint"]) if "expected" in props else [],
+                           identity_fields=(["fingerprint"] if operation_id in {"scene_apply", "story_apply", "scene_timeline_gif", "scene_timeline_gif_preflight", "story_timeline_gif", "story_timeline_gif_preflight"} else ["document_id", "revision", "fingerprint"]) if "expected" in props else [],
                            replay=replay, units=units, conditions=RULES.get(operation_id, []), relevant_errors=codes)
 
 

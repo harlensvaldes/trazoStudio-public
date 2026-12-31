@@ -88,7 +88,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/INVENTORY.txt",
       "bytes": 353,
-      "sha256": "5e0e82030a42e5371df5e985160a6a555e114c2428a0c258f7beee811c0483af"
+      "sha256": "1f4f04f8d8e7210901b26272b836ded7199c54f1b33d9607042e09abd02b475e"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/LICENSE",
@@ -102,8 +102,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
-      "bytes": 2299,
-      "sha256": "d5d1e08159ee0bd2af3da3386240d7265a85507992565560644c5eb653753093"
+      "bytes": 2298,
+      "sha256": "fda6b3c7fcb91bbb96060b70849d1a41e2023156c9ee12a391fba668c5a82cbc"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -113,7 +113,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
       "bytes": 1173,
-      "sha256": "5fc40de6d29c0f6b4a15767767bb7716f341c7710033f8c8192ea2d235eb5d0f"
+      "sha256": "fc2821a78491c60a5e887963f7951b6c5c1f6ac4e2ff6399d0689acbabc5d65a"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -128,7 +128,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/dependencies.json",
       "bytes": 2276,
-      "sha256": "edf0afe6f5ca09faab260e44f86a811c31011c46eae91fbfd2f80f2c7a2e7f45"
+      "sha256": "72663d41198ca4a6e7e00b162561d627e00b88b5e9994dcbdacf218d26db694f"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/references/compactacion-adaptativa.md",
@@ -147,8 +147,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
-      "bytes": 13461,
-      "sha256": "3c5f91db5cbe1fc3b8def3328a9237e4c3d566de79daac2824c58d1050f7d761"
+      "bytes": 13558,
+      "sha256": "db5332f13f3ffd688755688e512a2bdb5c62e011cc9506f1d18a15c3f1642eed"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -412,8 +412,8 @@
     },
     {
       "path": "docs/produccion-autonoma.md",
-      "bytes": 13299,
-      "sha256": "f0323ecf070fec8880d3dd6954ecb431d9097e2b999782089ef9c227a08a29e0"
+      "bytes": 13767,
+      "sha256": "e4dba5566a1ac3901c7a847d477a11ac421245269f58c0c42f7c4139f259d507"
     },
     {
       "path": "docs/templates/TRAZOSTUDIO-PRODUCTION-LOG.md",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 27550,
-      "sha256": "a4ef1f220429757902639a9f681120d6ddcb2d1d868b03784af66514dad49e72"
+      "bytes": 31940,
+      "sha256": "195e2e5d00d09626aedb4954b06067651208d9f40a37c6bf7d444ef5a665eda8"
     }
   ],
   "sharedModuleSource": [
@@ -535,7 +535,7 @@
     },
     {
       "path": "studio/static/animation-player.js",
-      "sha256Lf": "f5ea2179e3fd49bf1fd229bc9958f887590745f2a1357f6871fb35b40aab2850"
+      "sha256Lf": "deb024e0a2d20d661ccf53272cd499d1bac853639471ce04324ec9af5414cde6"
     },
     {
       "path": "studio/static/animation-preview.js",
@@ -551,7 +551,7 @@
     },
     {
       "path": "studio/static/app.js",
-      "sha256Lf": "75bd63cb0a0e4d30cb9101e37cde6cbe8b0362a0d3a62f7980fc59021ba00f0f"
+      "sha256Lf": "a22fc3623a9a78ffa7180dd3bec7e019f67865b6d45f8db0f9049badc6552fa1"
     },
     {
       "path": "studio/static/color-regions.js",
@@ -579,7 +579,7 @@
     },
     {
       "path": "studio/static/index.html",
-      "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
+      "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
     },
     {
       "path": "studio/static/mask-raster.js",
@@ -619,7 +619,7 @@
     },
     {
       "path": "studio/static/studio-editor.js",
-      "sha256Lf": "9e1414327ceff705419c047329db00b5f46f322973d4d7d078edaa2871adf052"
+      "sha256Lf": "d202b2baa65d7de967c0e96128f7b4b6a191e6a0f76f2cee0b2dfeb6d1dbfe53"
     },
     {
       "path": "studio/static/studio-theme.js",
@@ -667,7 +667,7 @@
     },
     {
       "path": "studio/static/professional-video.js",
-      "sha256Lf": "8bb6e6bc7e884bc3b9d07e1040a4e5feb4054b096a9b95b910c169ae9f0479dd"
+      "sha256Lf": "47daef23916cc55c50c7b17b1c386f6867d2bdc580e85eb1f066bdd18397ebc2"
     },
     {
       "path": "studio/static/project-format.js",
@@ -683,7 +683,11 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "b54953abf0fea722b5cdc32babe6b8883e4a0642094c82774400938d72041ffe"
+      "sha256Lf": "71b32a7f86284b139da0ead1b58ecc2592c31c7be8e68107f509575ef02cb293"
+    },
+    {
+      "path": "studio/static/project-save.js",
+      "sha256Lf": "913244a348e7b8b211b023d44655e8584abe5cbf1907922e59e1746f124776fd"
     }
   ],
   "dependency": {
@@ -783,15 +787,15 @@
       },
       {
         "path": "studio/static/studio-editor.js",
-        "sha256Lf": "9e1414327ceff705419c047329db00b5f46f322973d4d7d078edaa2871adf052"
+        "sha256Lf": "d202b2baa65d7de967c0e96128f7b4b6a191e6a0f76f2cee0b2dfeb6d1dbfe53"
       },
       {
         "path": "studio/static/index.html",
-        "sha256Lf": "6c2c98e487eb629bf7fbb3b61c7027a8ae06bfb9b1c6282e2778e1e51f8b2ebb"
+        "sha256Lf": "47bfa38e2918cbbfac3bce281135760ea3443c16fcdc7a0e4a665eae14591dd3"
       },
       {
         "path": "studio/app.py",
-        "sha256Lf": "a695e967d187dd7bbba49d6b003507daac1855fbdb41c175dcb2b91068bb5d63"
+        "sha256Lf": "b8ef306d3b11dc910f4d59b53850bf39fbfd7bcb6981633016a2322dd02987a8"
       },
       {
         "path": "svg_generator/compaction.py",
@@ -811,12 +815,11 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "065eee89060432bc1f2b3716303b7964ee509e5e7190d5f2a8c5109b8fce6d8d"
+        "sha256Lf": "20170b00d3ef9717fbde8baacf4fc9ad19c26f3c2dd8ff90ccf8a6472f9d0acc"
       }
     ]
   },
   "reconciliation": {
-    "task": "Public source edition: current Scene and Headless contract",
-    "scope": "Public byte inventory; original public pointer assets retained. Verification is separate from artistic acceptance."
+    "scope": "Public source edition, exact installed public bytes; established public assets preserved. Verification is separate from artistic acceptance."
   }
 }

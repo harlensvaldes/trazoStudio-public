@@ -9,11 +9,12 @@ const {resolve}=require('node:path');
 const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
 const {settings,readiness,planInfo,locate,evaluate,sequencePage,resolution}=Core;
 function image(data,encoding='base64'){if(!data)return null;const item=new Image();item.src=Buffer.from(data,encoding);return item;}
-function handImage(asset){
-  const resource=readFileSync(resolve(__dirname,'../static',asset.file));
+function handBytes(asset){
+  let resource;try{resource=readFileSync(resolve(__dirname,'../static',asset.file));}catch(error){fail('INVALID_PROJECT','Native hand resource unavailable.');}
   if(createHash('sha256').update(resource).digest('hex')!==asset.sha256)fail('INVALID_PROJECT','The hand asset has been modified.');
-  const item=new Image();item.src=resource;return item;
+  return resource;
 }
+function handImage(asset){const item=new Image();item.src=handBytes(asset);if(!item.width||!item.height)fail('INVALID_PROJECT','Native hand resource unavailable.');return item;}
 function compile(project,doc,request={}){
   return Core.compile(project,doc,request,()=>{
   const sources=Core.layerSources(project,{decodeText:v=>Buffer.from(v,'base64').toString('utf8'),encodeText:v=>Buffer.from(v,'utf8').toString('base64')});
@@ -41,4 +42,4 @@ function renderPrepared(prepared,request){
 }
 function render(compiled,request){const prepared=prepareFrames(compiled);try{return renderPrepared(prepared,request);}
   finally{prepared.dispose();}}
-module.exports={settings,readiness,compile,planInfo,locate,evaluate,sequencePage,render,prepareFrames,renderPrepared,resolution};
+module.exports={settings,readiness,compile,planInfo,locate,evaluate,sequencePage,render,prepareFrames,renderPrepared,resolution,handImage,handBytes};

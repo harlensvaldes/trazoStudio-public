@@ -192,8 +192,10 @@ def _preflight(snapshot: dict[str, Any], request: ExportRequest, view: dict[str,
     count = result["plan"]["count"]
     if count > MAX_PRODUCTION_FRAMES or request.format == "gif" and count > GIF_MAX_FRAMES:
         raise _error(422, "FRAME_LIMIT", "La producción supera el límite de fotogramas del formato.")
-    if request.format == "mp4" and not video_capabilities()["available"]:
-        raise _error(503, "ENCODER_UNAVAILABLE", "FFmpeg, FFprobe o libx264 no están disponibles.")
+    if request.format == "mp4":
+        caps = video_capabilities()
+        if not caps['available']:
+            raise _error(503, "ENCODER_UNAVAILABLE", caps.get("diagnostic", {}).get("message", "FFmpeg, FFprobe o libx264 no están disponibles."))
     return {"ready": True, "format": request.format, "plan": result["plan"], "warnings": [],
             "configuration_id": result["evaluation"]["configurationId"]}
 
@@ -511,12 +513,14 @@ async def _run_export(job: dict[str, Any], snapshot: dict[str, Any], request: Ex
 
 @router.get("/exports/options", response_model=None, responses=documented(ExportOptionsResponse))
 def export_options() -> dict[str, Any]:
+    caps = video_capabilities()
     return {"formats": {"mp4": {"encoder": "studio.professional_video", "fps": [24, 25, 30, 60],
                               "crf": [0, 51], "max_side": 4096, "max_pixels": 16777216,
-                              "codec": "libx264", "pixel_format": "yuv420p", "available": video_capabilities()["available"]},
+                              "codec": "libx264", "pixel_format": "yuv420p", "available": caps["available"], **({"diagnostic": caps["diagnostic"]} if "diagnostic" in caps else {})},
                         "gif": {"encoder": "studio.animation.encode_gif", "fps": [10], "seconds": [2, 20],
                                 "resolution_long_edge": [320, 640], "upscales_source": False, "max_frames": GIF_MAX_FRAMES,
                                 "transparent": False, "loop": True},
+                        "quick_preview_gif": {"scopes": ["scene", "story"], "available": True, "source_fps": 30, "fps": 10, "source_frames": [6, 450], "source_frame_step": 3, "max_samples": 150, "resolution_long_edge_max": 640, "upscales_source": False, "audio": False, "transparent": False, "loop": True, "ffmpeg_required": False},
                         "static": sorted(STATIC_FORMATS),
                         "composition_png": {"max_side": 4096, "max_pixels": 16777216,
                             "backgrounds": ["transparent", "white", "#RRGGBB"],

@@ -128,8 +128,8 @@
 .manual-studio.ts-workflow .ts-task-pane .mask-preview-panel label,.manual-studio.ts-workflow .ts-task-pane .color-groups-panel label,.manual-studio.ts-workflow .ts-task-pane .setting-section label{font-size:13px;font-weight:650}
 .manual-studio.ts-workflow .ts-task-pane .mask-preview-panel p,.manual-studio.ts-workflow .ts-task-pane .color-groups-panel p,.manual-studio.ts-workflow .ts-task-pane .setting-section p{font-size:12px;line-height:1.5}
 .manual-studio.ts-workflow .ts-task-pane .editor-sequence{height:auto;max-height:none;min-height:0;border:0;background:transparent;overflow:visible}
-.manual-studio.ts-workflow .ts-task-pane .editor-sequence-list{max-height:300px;overflow:auto}
-.manual-studio.ts-workflow .ts-task-pane .editor-properties,.manual-studio.ts-workflow .ts-task-pane .editor-zones-panel,.manual-studio.ts-workflow .ts-task-pane .editor-stroke-tools,.manual-studio.ts-workflow .ts-task-pane .editor-compaction{position:static!important;left:auto!important;top:auto!important;width:auto!important;max-width:none!important;max-height:none!important;margin:0 0 14px;box-shadow:none!important}
+.manual-studio.ts-workflow .ts-task-pane #editor-sequence-list{max-height:clamp(112px,24vh,300px);overflow:auto;overscroll-behavior:contain}
+.manual-studio.ts-workflow .ts-task-pane .editor-properties,.manual-studio.ts-workflow .ts-task-pane .editor-zones-panel,.manual-studio.ts-workflow .ts-task-pane .editor-stroke-tools-card,.manual-studio.ts-workflow .ts-task-pane .editor-compaction{position:static!important;left:auto!important;top:auto!important;width:auto!important;max-width:none!important;max-height:none!important;margin:0 0 14px;box-shadow:none!important}
 .manual-studio.ts-workflow .ts-task-pane .flat-color-reviewer{position:static!important;width:auto!important;max-width:none!important;max-height:none!important;margin-top:12px;box-shadow:none}
 .manual-studio.ts-workflow .ts-task-pane .flat-color-workspace{font-size:13px}
 .manual-studio.ts-workflow .ts-task-pane .flat-color-workspace p,.manual-studio.ts-workflow .ts-task-pane .flat-color-reviewer p{font-size:12px}
@@ -144,12 +144,12 @@
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true]:not([open]),.manual-studio.ts-workflow #professional-video-dialog[data-inline=true]:not([open]){display:none}
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true] h2,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] h2{display:none}
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form{display:block;font-size:13px}
-.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>label{display:block;margin:12px 0 5px;font-weight:700;line-height:1.35}
-.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label select,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>label select{display:block;width:100%;min-height:38px;margin-top:5px}
-.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p{margin:12px 0;line-height:1.5}
-.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p:has(input),.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p:has(input){display:flex;align-items:end;gap:6px;flex-wrap:wrap}
-.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.4;font-weight:650}
-.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form>p label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:7px;flex-basis:100%}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>label{display:block;margin:12px 0 5px;font-weight:700;line-height:1.35}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>label select,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>label select{display:block;width:100%;min-height:38px;margin-top:5px}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>p{margin:12px 0;line-height:1.5}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p:has(input),.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>p:has(input){display:flex;align-items:end;gap:6px;flex-wrap:wrap}
+.manual-studio.ts-workflow #professional-png-dialog[data-inline=true] form>p label,.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>p label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.4;font-weight:650}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>p label:has(input[type=checkbox]){flex-direction:row;align-items:center;gap:7px;flex-basis:100%}
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true] input[type=number],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] input[type=number]{width:92px;min-height:35px}
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true] input[type=color],.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] input[type=color]{height:35px}
 .manual-studio.ts-workflow #professional-png-dialog[data-inline=true] fieldset{margin:14px 0;padding:8px 10px}
@@ -299,3 +299,36 @@
 }
 @media(max-width:360px){.manual-studio.ts-workflow .ts-deliver-top{display:none}}
 @media(prefers-reduced-motion:reduce){.manual-studio.ts-workflow *{scroll-behavior:auto!important}}
+
+/* ARTIST-012: preserve the artboard and keep the contextual inspector usable. */
+.manual-studio.ts-workflow .ts-lab-button{min-height:44px;padding:8px 10px;border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-muted);box-shadow:none;border-radius:7px}
+.manual-studio.ts-workflow .ts-lab-button:hover{background:var(--ui-surface-hover);color:var(--ui-text);box-shadow:none}
+.manual-studio.ts-workflow .ts-lab-button small,.manual-studio.ts-workflow .ts-lab-arrow{color:inherit}
+.manual-studio.ts-workflow #ts-pane-traces-inspect #editor-selection-properties:not([hidden]){position:sticky!important;top:0!important;z-index:3;background:var(--ui-panel);padding:10px 0;border-bottom:1px solid var(--ui-border);margin-bottom:6px;max-height:none!important}
+.manual-studio.ts-workflow #ts-pane-traces-inspect #editor-selection-properties .ts-selection-actions{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:6px;margin-top:8px}
+.manual-studio.ts-workflow #ts-pane-traces-inspect #editor-selection-properties .ts-selection-actions label{grid-column:1/-1;margin:0;font-size:12px}
+.manual-studio.ts-workflow #ts-pane-traces-inspect #editor-selection-properties .ts-selection-actions .editor-unit-input{margin:0}
+.manual-studio.ts-workflow #ts-pane-traces-inspect #editor-selection-properties .ts-selection-actions button{margin:0;font-size:12px;padding:5px;min-height:32px}
+.manual-studio.ts-workflow #ts-pane-traces-inspect .ts-selection-details{margin-top:7px;font-size:12px;color:var(--ui-muted)}
+.manual-studio.ts-workflow #ts-pane-traces-inspect .ts-selection-details summary{cursor:pointer}
+.manual-studio.ts-workflow #ts-pane-color-palette label:has(#color-smooth:not(:checked)),.manual-studio.ts-workflow #ts-pane-color-palette label:has(#color-smooth:not(:checked))+p{display:none}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>label{margin-top:8px}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields>p{margin:8px 0;line-height:1.35}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-adopt{padding:7px 0;border-bottom:1px solid var(--ui-border);margin:7px 0;font-size:12px;line-height:1.35}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-adopt button{margin:5px 0 0;width:100%;min-height:34px}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-actions{flex:none;background:var(--ui-panel);border-top:1px solid var(--ui-border);padding:6px 0 8px}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-actions #video-summary{margin:4px 0;line-height:1.25;font-size:11px}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-actions #video-status{margin:3px 0;font-size:12px;line-height:1.25}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-actions #video-start{margin-top:6px}
+.manual-studio.ts-workflow[data-ts-task=deliver-video] .settings-content:has(#professional-video-dialog[open]){display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.manual-studio.ts-workflow #ts-pane-deliver-video:has(#professional-video-dialog[open]){display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.manual-studio.ts-workflow #ts-pane-deliver-video:has(#professional-video-dialog[open])>.ts-experiment-note{flex:none}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true][open]{display:flex;flex:1;min-height:0;overflow:hidden}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] form{display:flex;flex-direction:column;width:100%;min-height:0;overflow:hidden}
+.manual-studio.ts-workflow #professional-video-dialog[data-inline=true] .ts-video-fields{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+/* The enclosing Repair task is the dock; its floating-card controls are redundant. */
+.manual-studio.ts-workflow #ts-pane-traces-repair #editor-stroke-tools .stroke-tools-header{display:none}
+/* Native detector advisory. Visual annotations are editor-only. */
+.ink-risk-card{border:1px solid var(--ui-border);border-left:3px solid #d48720;border-radius:6px;padding:8px 10px;margin:9px 0;background:var(--ui-surface);color:var(--ui-text);font-size:11px;line-height:1.45}
+.ink-risk-card strong{display:block;font-weight:650;font-size:12px}.ink-risk-card p{margin:4px 0;color:var(--ui-muted)}.ink-risk-card button{background:var(--ui-panel);color:var(--ui-text);border:1px solid var(--ui-control-border);border-radius:4px;padding:4px 8px;cursor:pointer;font:inherit}.ink-risk-card button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+#ink-risk-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;overflow:visible}#ink-risk-overlay[hidden],.ink-risk-card[hidden]{display:none}#ink-risk-overlay rect{fill:#ffb13b20;stroke:#e88a18;stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:6 3}

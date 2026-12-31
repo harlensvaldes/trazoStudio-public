@@ -40,7 +40,7 @@ function run(request){
   if(request.action==='scene_timeline_prepared_frame'){
     const entry=scenePreparations.get(request.preparation_id);
     if(!entry)throw Object.assign(Error('Preparación Scene no disponible.'),{code:'PREPARATION_NOT_FOUND'});
-    return {result:entry.frame(request.frameIndex)};
+    return {result:entry.frame(request.frameIndex,request.frameEncoding)};
   }
   if(request.action==='scene_timeline_release'){
     const entry=scenePreparations.get(request.preparation_id);
@@ -59,7 +59,7 @@ function run(request){
   if(request.action==='story_timeline_prepared_frame'){
     const entry=storyPreparations.get(request.preparation_id);
     if(!entry)throw Object.assign(Error('Story preparation not available.'),{code:'PREPARATION_NOT_FOUND'});
-    return {result:entry.frame(request.frameIndex)};
+    return {result:entry.frame(request.frameIndex,request.frameEncoding)};
   }
   if(request.action==='story_timeline_release'){
     const entry=storyPreparations.get(request.preparation_id);

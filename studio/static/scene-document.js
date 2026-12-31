@@ -34,6 +34,36 @@
     for(const clip of Object.values(Audio.tracks(s.audio)))total+=payloadBytes(clip.source);
     return total;
   }
+  function budgetFor(s,usedBytes){
+    const contributors=s.assets.map(a=>({kind:'illustration',name:a.title,digest:a.digest,bytes:payloadBytes(a)}));
+    for(const [role,clip] of Object.entries(Audio.tracks(s.audio))){
+      const source=clip.source,sourceStartSample=clip.trimStartFrame*Audio.SAMPLES_PER_FRAME;
+      contributors.push({kind:'audio',role,name:source.name,digest:source.digest,bytes:payloadBytes(source),
+        sourceSampleCount:source.sampleCount,sourceStartSample,usedSampleCount:Math.min(clip.durationFrames*Audio.SAMPLES_PER_FRAME,source.sampleCount-sourceStartSample),sampleRate:source.sampleRate});
+    }
+    contributors.sort((a,b)=>b.bytes-a.bytes);
+    const limitBytes=LIMITS.sceneBytes,metadataBytes=usedBytes-contributors.reduce((n,c)=>n+c.bytes,0);
+    return {limitBytes,usedBytes,remainingBytes:Math.max(0,limitBytes-usedBytes),excessBytes:Math.max(0,usedBytes-limitBytes),fits:usedBytes<=limitBytes,metadataBytes,contributors};
+  }
+  // Accounting, not validation. Also accepts a prospective candidate assembled
+  // from native valid inputs before committing the actual document operation.
+  function sizeBudget(s){return budgetFor(s,serializedBytes(s));}
+  function assertWithinSize(s){
+    const used=serializedBytes(s);
+    if(used>LIMITS.sceneBytes)throw sizeLimitError('Scene',budgetFor(s,used));
+    return s;
+  }
+  const humanMiB=n=> (n/1048576).toFixed(1)+' MiB';
+  function sizeLimitError(scope,budget){
+    const heaviest=budget.contributors[0],lim=budget.limitBytes/1048576+' MiB';
+    const prefix=scope==='Scene'?'Scene file is too large (combined asset limit: maximum '+lim+').':'Story file is too large (maximum '+lim+').';
+    const used=budget.excessBytes<104858?'just over '+lim:humanMiB(budget.usedBytes);
+    const label=heaviest?(heaviest.kind==='audio'?(heaviest.role==='voice'?'Voice':'Music'):'Illustration')+' '+heaviest.name:'';
+    const origin=heaviest?.sceneTitle?' in '+heaviest.sceneTitle:'';
+    const duration=heaviest?.kind==='audio'?' ('+Number((heaviest.sourceSampleCount/heaviest.sampleRate).toFixed(1))+' s source / '+Number((heaviest.usedSampleCount/heaviest.sampleRate).toFixed(1))+' s used)':'';
+    const detail=heaviest?' Largest contributor: '+label+origin+' — '+humanMiB(heaviest.bytes)+duration+'.':'';
+    return Object.assign(new Error(prefix+' Would use '+used+'.'+detail+' Reduce asset or audio source size, or divide the project.'),{code:'PROJECT_TOO_LARGE',sizeBudget:budget});
+  }
   function size(w,h){if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<64||h<64||w>LIMITS.side||h>LIMITS.side||w*h>LIMITS.pixels)fail('Scene format is outside supported limits.');}
   function canvas(v){keys(v,['width','height','background']);size(v.width,v.height);if(typeof v.background!=='string'||!/^#[0-9a-f]{6}$/i.test(v.background))fail('Invalid scene background.');}
   function create(configuration={}){
@@ -65,10 +95,15 @@
       if(C.sha256(a.payload)!==a.digest||p.width!==a.width||p.height!==a.height||p.strokes!==a.strokes)fail('Illustration asset has been altered.','INVALID_PROJECT');
     }
   }
+  function checkHand(h){
+    keys(h,['assetId','size','motion']);
+    if(!['A','B','C','D'].includes(h.assetId)||!finite(h.size,10,400)||!['CLASSIC','NATURAL-LITE'].includes(h.motion))fail('Invalid drawing hand settings.');
+  }
   function checkElement(e,refs){
-    keys(e,['id','assetId','name','x','y','scale','rotation','visible','entrance','exit']);
+    keys(e,['id','assetId','name','x','y','scale','rotation','visible','entrance','exit','hand']);
     if(Object.hasOwn(e,'entrance'))Entrance.validate(e.entrance);
     if(Object.hasOwn(e,'exit'))Exit.validate(e.exit);
+    if(Object.hasOwn(e,'hand')){checkHand(e.hand);if(Entrance.mode(e)!=='draw')fail('Remove the drawing hand before choosing a non-Draw entrance.');}
     if(!id(e.id)||!refs.has(e.assetId)||!label(e.name)||!finite(e.x,-65536,65536)||!finite(e.y,-65536,65536)||
       !finite(e.scale,.001,100)||!finite(e.rotation,-360,360)||typeof e.visible!=='boolean')fail('Invalid element or transform.');
   }
@@ -78,20 +113,27 @@
       s.assets.length>LIMITS.assets||s.elements.length>LIMITS.elements)fail('Invalid Scene format.','INVALID_PROJECT');
     canvas(s.canvas);
     const refs=new Set(),ids=new Set();let total=0;
-    for(const a of s.assets){checkResource(a,deep);if(refs.has(a.id))fail('Duplicate asset.');refs.add(a.id);total+=deep?bytes(a.payload):a.payload.length;}
+    for(const a of s.assets){checkResource(a,false);if(refs.has(a.id))fail('Duplicate asset.');refs.add(a.id);total+=deep?bytes(a.payload):a.payload.length;}
     if(total>LIMITS.sceneBytes)fail('The scene exceeds its asset limit.');
     for(const e of s.elements){checkElement(e,refs);if(ids.has(e.id))fail('Duplicate element.');ids.add(e.id);}
     if(Object.hasOwn(s,'timeline'))T.validate(s.timeline,s.elements,s.assets);
     if(Object.hasOwn(s,'camera'))Camera.validate(s.camera,s.timeline?.durationFrames);
-    if(Object.hasOwn(s,'audio')){Audio.validate(s.audio,s.timeline?.durationFrames,{deep:false});if(total+Object.values(Audio.tracks(s.audio)).reduce((sum,clip)=>sum+clip.source.payload.length,0)>LIMITS.sceneBytes)fail('The scene exceeds its combined asset limit.');if(deep){if(serializedBytes(s)>LIMITS.sceneBytes)fail('Scene file is too large.');Audio.validate(s.audio,s.timeline?.durationFrames);}}
-    if(Object.hasOwn(s,'subtitles')){Subtitles.validate(s.subtitles,s.timeline?.durationFrames);if(deep&&serializedBytes(s)>LIMITS.sceneBytes)fail('Scene file is too large.');}
+    if(Object.hasOwn(s,'audio')){
+      Audio.validate(s.audio,s.timeline?.durationFrames,{deep:false});
+      if(total+Object.values(Audio.tracks(s.audio)).reduce((sum,clip)=>sum+clip.source.payload.length,0)>LIMITS.sceneBytes)throw sizeLimitError('Scene',sizeBudget(s));
+    }
+    if(Object.hasOwn(s,'subtitles'))Subtitles.validate(s.subtitles,s.timeline?.durationFrames);
+    // Legacy asset-only dictionaries could pass validation when the escaped
+    // canonical envelope was oversized. Preserve inspection/recovery, not the
+    // ability to create another unsavable document or a larger revision.
+    if(deep){if(s.audio||s.subtitles)assertWithinSize(s);for(const a of s.assets)checkResource(a,true);if(s.audio)Audio.validate(s.audio,s.timeline?.durationFrames);}
     return s;
   }
   function metadata(s){
     return {format:s.format,version:s.version,title:s.title,canvas:s.canvas,assets:s.assets.map(({payload,...a})=>a),elements:s.elements,...(Object.hasOwn(s,'timeline')?{timeline:s.timeline}:{}),...(Object.hasOwn(s,'camera')?{camera:s.camera}:{}),...(Object.hasOwn(s,'audio')?{audio:Audio.metadata(s.audio)}:{}),...(Object.hasOwn(s,'subtitles')?{subtitles:s.subtitles}:{})};
   }
   function fingerprint(s){validate(s,{deep:false});return C.fingerprint(metadata(s)).value;}
-  function inspect(s){validate(s,{deep:false});return {...metadata(s),fingerprint:fingerprint(s),...(s.audio?.version===2?{audioMix:Audio.mixPlan(s.audio,s.timeline.durationFrames)}:{})};}
+  function inspect(s){validate(s,{deep:false});return {...metadata(s),fingerprint:fingerprint(s),sizeBudget:sizeBudget(s),...(s.audio?.version===2?{audioMix:Audio.mixPlan(s.audio,s.timeline.durationFrames)}:{})};}
   function defaultElement(s,a,instanceId){
     const {width:w,height:h}=s.canvas,scale=Math.max(.001,Math.min(w*.42/a.width,h*.68/a.height,100));
     const x=s.elements.length===0?w*.30:s.elements.length===1?w*.72:w*.5;
@@ -163,6 +205,13 @@
         keys(c,['op','assetId','id']);const a=s.assets.find(a=>a.id===c.assetId);if(!a)fail('Asset not found.');
         next.elements=[...s.elements,defaultElement(s,a,c.id)];break;
       }
+      case 'setHand':{
+        keys(c,['op','id','hand']);find();if(!Object.hasOwn(c,'hand'))fail('Hand operation requires settings or null.');
+        if(c.hand!==null)checkHand(c.hand);
+        if(c.hand===null&&!Object.hasOwn(element,'hand')||c.hand!==null&&element.hand?.assetId===c.hand.assetId&&element.hand.size===c.hand.size&&element.hand.motion===c.hand.motion)return s;
+        const changed={...element};if(c.hand===null)delete changed.hand;else changed.hand={...c.hand};
+        next.elements=s.elements.map((e,i)=>i===index?changed:e);break;
+      }
       case 'setExit':{
         keys(c,['op','id','exit']);find();if(!Object.hasOwn(c,'exit'))fail('Exit operation requires settings or null.');
         if(c.exit!==null)Exit.validate(c.exit);
@@ -182,6 +231,12 @@
         next.elements=s.elements.map((e,i)=>i===index?{...e,...c.changes}:e);break;
       }
       case 'remove':keys(c,['op','id']);find();next.elements=s.elements.filter((_,i)=>i!==index);break;
+      case 'removeUnusedAsset':{
+        keys(c,['op','assetId']);
+        if(!s.assets.some(a=>a.id===c.assetId))fail('Illustration asset not found.');
+        if(s.elements.some(e=>e.assetId===c.assetId))fail('This Illustration is in use. Remove its instances before removing the unused asset.');
+        next.assets=s.assets.filter(a=>a.id!==c.assetId);break;
+      }
       case 'duplicate':keys(c,['op','id','newId']);find();next.elements=[...s.elements,{...element,id:c.newId,x:element.x+24,y:element.y+24}];break;
       case 'reorderLayers':{
         keys(c,['op','ids']);
@@ -201,10 +256,16 @@
     }
     if(Object.hasOwn(s,'timeline')&&['add','addExisting','duplicate','remove'].includes(c.op))next.timeline=T.reconcile(s.timeline,next.elements,next.assets);
     validate(next,{deep:false});
-    if((next.audio||next.subtitles)&&serializedBytes(next)>LIMITS.sceneBytes)fail('Scene file is too large.');
+    const usedAfter=serializedBytes(next);
+    if(usedAfter>LIMITS.sceneBytes){
+      const usedBefore=serializedBytes(s);
+      // Permit only a strictly smaller revision for a legacy overbudget input.
+      // No new/increasing/unchanged oversized revision is admitted.
+      if(s.audio||s.subtitles||next.audio||next.subtitles||usedBefore<=LIMITS.sceneBytes||usedAfter>=usedBefore)throw sizeLimitError('Scene',budgetFor(next,usedAfter));
+    }
     return next;
   }
-  function serialize(s){validate(s);const value=JSON.stringify(s);if(bytes(value)>LIMITS.sceneBytes)fail('Scene file is too large.');return value;}
+  function serialize(s){validate(s);assertWithinSize(s);return JSON.stringify(s);}
   function open(text){if(typeof text!=='string'||text.length>LIMITS.sceneBytes||bytes(text)>LIMITS.sceneBytes)fail('Scene file is too large.');let s;try{s=JSON.parse(text);}catch{fail('The Scene file is not valid JSON.','INVALID_PROJECT');}return validate(s);}
-  return Object.freeze({LIMITS,FORMATS,create,resource,parseIllustration,validate,inspect,fingerprint,apply,serialize,open,serializedBytes});
+  return Object.freeze({LIMITS,FORMATS,create,resource,parseIllustration,validate,inspect,fingerprint,apply,serialize,open,serializedBytes,sizeBudget,sizeLimitError,assertWithinSize});
 });

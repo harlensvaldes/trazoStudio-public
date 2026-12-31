@@ -6,6 +6,7 @@ const Entrance=require('../static/scene-entrance.js');
 const Exit=require('../static/scene-exit.js');
 const Subtitles=require('../static/scene-subtitles.js');
 const Visual=require('./visual_runtime.cjs');
+const Core=require('../static/scene-visual-core.js');
 const {createCanvas,Image,GlobalFonts}=require('@napi-rs/canvas');
 const {createHash}=require('node:crypto');
 function preview(payload,size=null){
@@ -28,11 +29,18 @@ function execute(request){
   Scene.validate(scene);
   if(action==='scene_inspect')return {result:Scene.inspect(scene)};
   if(action==='scene_preflight'){
+    // Legacy asset-only dictionaries may remain inspectable/recoverable, but
+    // a production MP4 must correspond to an admissible editable snapshot.
+    Scene.assertWithinSize(scene);
     const Camera=require('../static/scene-camera.js'),Timeline=require('../static/scene-timeline.js'),Core=require('../static/scene-visual-core.js');
-    const {profile,safeChecks,targetWidth,targetHeight}=request.options,output=Core.dimensions(scene,profile),{width,height}=scene.canvas;
+    const {profile,safeChecks,targetWidth,targetHeight,frameRange}=request.options,output=Core.dimensions(scene,profile),{width,height}=scene.canvas;
     const fail=message=>{throw Object.assign(Error(message),{code:'INVALID_INPUT'});};
+    if(frameRange&&(!scene.timeline||!Number.isInteger(frameRange.startFrame)||!Number.isInteger(frameRange.endFrameExclusive)||frameRange.startFrame<0||frameRange.startFrame>=frameRange.endFrameExclusive||frameRange.endFrameExclusive>scene.timeline.durationFrames||frameRange.endFrameExclusive-frameRange.startFrame>450))fail('Invalid selected GIF source range.');
+    const first=frameRange?.startFrame??0,last=frameRange?.endFrameExclusive??scene.timeline.durationFrames;
     const used=new Set(scene.elements.filter(e=>e.visible).map(e=>e.assetId));
     for(const asset of scene.assets){if(!used.has(asset.id))continue;const {project}=Scene.parseIllustration(asset.payload);Visual.readiness(project,project.editor.document);}
+    const handAssets=require('../static/hand-assets.js'),handIds=[...new Set(scene.elements.filter(e=>e.visible&&e.hand).map(e=>e.hand.assetId))];
+    for(const id of handIds)Visual.handBytes(handAssets.get(id));
     const assets=new Map(scene.assets.map(a=>[a.id,a])),elements=new Map(scene.elements.map(e=>[e.id,e])),checks=[],frameStates=new Map();
     const compiled=safeChecks.length?Timeline.compile(scene):null;
     function frameState(frameIndex){
@@ -44,10 +52,10 @@ function execute(request){
     }
     for(const check of safeChecks){
       const element=elements.get(check.elementId);if(!element)fail('Unknown safe-frame element.');
-      if(check.frameIndices.some(i=>i>=scene.timeline.durationFrames))fail('Safe-frame index is outside the Scene timeline.');
+      if(check.frameIndices.some(i=>i<first||i>=last))fail(frameRange?'Safe-frame index is outside the selected Scene timeline range.':'Safe-frame index is outside the Scene timeline.');
       const points=Composition.corners(element,assets.get(element.assetId)),samples=[],sampleSet=new Set(check.frameIndices);
       const margin=check.marginPercent/100,safeRect=check.safeRect??{left:margin,top:margin,right:1-margin,bottom:1-margin};
-      const indices=check.allFrames?Array.from({length:scene.timeline.durationFrames},(_,i)=>i):check.frameIndices;
+      const indices=check.allFrames?Array.from({length:last-first},(_,i)=>first+i):check.frameIndices;
       let failedFrameCount=0,firstFailure=null;
       for(const frameIndex of indices){
         const {pose,viewport,states,exits}=frameState(frameIndex),item=states.get(element.id),
@@ -69,14 +77,14 @@ function execute(request){
     if(scene.subtitles){
       if(!GlobalFonts.has('Arial'))fail('Arial font is required for native subtitles.');
       const subtitleCanvas=createCanvas(output.width,output.height);
-      try{subtitlePreflight=Subtitles.preflight(subtitleCanvas.getContext('2d'),scene.subtitles);}
+      try{subtitlePreflight=Subtitles.preflight(subtitleCanvas.getContext('2d'),frameRange?{...scene.subtitles,cues:scene.subtitles.cues.filter(c=>c.startFrame<last&&c.endFrame>first)}:scene.subtitles);}
       finally{subtitleCanvas.width=subtitleCanvas.height=1;}
     }
     const formatMatch=targetWidth==null||(targetWidth===output.width&&targetHeight===output.height);
     return {result:{fingerprint:Scene.fingerprint(scene),profile,output,frameCount:scene.timeline.durationFrames,fps:scene.timeline.fps,
-      camera:scene.camera?'validated':'identity',nativeAssets:'ready',validatedVisibleAssets:used.size,formatMatch,checks,...(subtitlePreflight?{subtitleChecks:subtitlePreflight.checks}:{}),ready:formatMatch&&!checks.some(c=>c.verdict==='FAIL')&&(!subtitlePreflight||subtitlePreflight.ready),
+      ...(frameRange?{frameRange}:{}),camera:scene.camera?'validated':'identity',nativeAssets:'ready',validatedVisibleAssets:used.size,...(handIds.length?{nativeHandAssets:handIds.map(id=>({id,sha256:handAssets.get(id).sha256}))}:{}),formatMatch,checks,...(subtitlePreflight?{subtitleChecks:subtitlePreflight.checks}:{}),ready:formatMatch&&!checks.some(c=>c.verdict==='FAIL')&&(!subtitlePreflight||subtitlePreflight.ready),
       scope:'Exact structural and requested-frame conservative asset-rectangle geometry only (all frames when explicitly selected). Not a pixel-content, occlusion, text-legibility or artistic certification.'+(subtitlePreflight?' Subtitle checks use actual Canvas layout at the selected output dimensions; no pixel-content or occlusion certification.':''),
-      visualEvidence:'Request official scene_timeline_frame at specified frames and inspect the PNG, SHA and evaluation; decode the resulting MP4 for final acceptance.'}};
+      visualEvidence:frameRange?'Selected-range native structural, geometry and subtitle check; inspect and decode actual GIF at sampled frames.':'Request official scene_timeline_frame at specified frames and inspect the PNG, SHA and evaluation; decode the resulting MP4 for final acceptance.'}};
   }
   if(action==='scene_timeline_inventory')return {result:require('../static/scene-timeline.js').inventory(scene,request.elementId)};
   if(action==='scene_timeline_zone_plan')return {result:require('../static/scene-timeline.js').planZoneSplit(scene.timeline,scene.elements,scene.assets,{clipId:request.clipId})};
@@ -98,7 +106,8 @@ function execute(request){
     try{
       for(const e of scene.elements){
         if(!e.visible||images.has(e.assetId))continue;
-        const p=preview(assets.get(e.assetId).payload),image=new Image();image.src=Buffer.from(p.data,'base64');images.set(e.assetId,image);
+        const asset=assets.get(e.assetId),size=Core.resourceDimensionsForScene(scene,asset,width,height,{adaptive:true,includeCamera:false});
+        const p=preview(asset.payload,size),image=new Image();image.src=Buffer.from(p.data,'base64');images.set(e.assetId,image);
       }
       Composition.draw(canvas.getContext('2d'),scene,images);
       const png=canvas.toBuffer('image/png');return {result:{data:png.toString('base64'),width,height,sha256:createHash('sha256').update(png).digest('hex'),

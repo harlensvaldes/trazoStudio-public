@@ -21,17 +21,25 @@
       $('scene-audio-source-info').textContent=sourceInfo(a);updatePlan();
     }
     function proposed(){const a=pending||current();if(!a)return null;return {...a,startFrame:readFrame('scene-audio-start',a.startFrame),trimStartFrame:readFrame('scene-audio-trim',a.trimStartFrame),durationFrames:readFrame('scene-audio-duration',a.durationFrames),gainPermille:readGain(a.gainPermille),muted:$('scene-audio-muted').checked};}
+    let sizeProjection=null;
+    function projectedBudget(clip,prospective){const document=h.scene(),key=[selected,clip.startFrame,clip.trimStartFrame,clip.durationFrames,clip.gainPermille,clip.muted].join(':');
+      if(!sizeProjection||sizeProjection.document!==document||sizeProjection.source!==clip.source||sizeProjection.key!==key){const audio=legacy()?{version:1,...clip}:prospective;sizeProjection={document,source:clip.source,key,budget:globalThis.SceneDocument.sizeBudget({...document,audio})};}
+      return sizeProjection.budget;
+    }
     function updatePlan(){
-      const a=proposed(),out=$('scene-audio-plan');if(!a||!timeline())return false;
+      const a=proposed(),out=$('scene-audio-plan');delete out.dataset.projectedBytes;delete out.dataset.projectedFits;if(!a||!timeline())return false;
       try{A.validateClip(a,timeline().durationFrames,{deep:false});out.dataset.invalid='false';
         const end=a.startFrame+a.durationFrames,sourceEnd=a.trimStartFrame+a.durationFrames,unused=srcFrames(a.source)-sourceEnd;
         out.textContent=(pending?'Import will use ':'Audio uses ')+secs(a.durationFrames)+' s at '+secs(a.startFrame)+'–'+secs(end)+' s. '+(a.trimStartFrame?secs(a.trimStartFrame)+' s trimmed from the start. ':'')+(unused>0?secs(unused)+' s of source remains unused. ':'')+'Drawing clips, camera and scene duration stay unchanged.';
         const prospective={version:2,tracks:{...tracks(),[selected]:a}},mix=A.mixPlan(prospective,timeline().durationFrames);if(mix.denominator>1000)out.textContent+=' Headroom: '+roles.filter(r=>mix.tracks[r]).map(r=>roleName(r)+' '+Number((mix.tracks[r].effectiveGain*100).toFixed(1))+'%').join(' / ')+' effective gain across the scene.';
+        const budget=projectedBudget(a,prospective);out.dataset.projectedBytes=String(budget.usedBytes);out.dataset.projectedFits=String(budget.fits);
+        if(pending||globalThis.ProjectSizeUI.state(budget)!=='ok')out.textContent+=' Project after '+(pending?'import':'edit')+': '+globalThis.ProjectSizeUI.summary(budget)+'. The complete audio source stays embedded; trimming changes playback only.';
+        if(!budget.fits){out.dataset.invalid='true';$('scene-audio-apply').disabled=true;return false;}
         $('scene-audio-apply').disabled=blocked()||Boolean(drag);return true;
       }catch(error){out.dataset.invalid='true';out.textContent=error.message+' Adjust start, trim or duration to fit the source and scene.';$('scene-audio-apply').disabled=true;return false;}
     }
     function show(a,role=selected){selected=role;open=true;form.hidden=false;for(const r of roles)roleEl(r,'clip').setAttribute('aria-pressed',String(r===selected));$('scene-audio-edit').setAttribute('aria-expanded','true');fill(a);h.fit();renderRole();lock();}
-    function close(){const was=open;pending=null;open=false;form.hidden=true;for(const r of roles)roleEl(r,'clip').setAttribute('aria-pressed','false');$('scene-audio-edit').setAttribute('aria-expanded','false');if(was)h.fit();}
+    function close(){const was=open;pending=null;sizeProjection=null;open=false;form.hidden=true;for(const r of roles)roleEl(r,'clip').setAttribute('aria-pressed','false');$('scene-audio-edit').setAttribute('aria-expanded','false');if(was)h.fit();}
     function waveform(a,role){
       const range=A.sampleRange(a,timeline().durationFrames),start=range.sourceStartSample,end=start+range.availableSamples,wave=roleEl(role,'waveform');
       const key=a.source.digest+':'+start+':'+end+':'+range.durationSamples;

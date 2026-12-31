@@ -57,7 +57,7 @@
     microstrokes.addEventListener('change',()=>{options.setPlaybackSettings?.({microstrokes:microstrokes.value});refreshSettings();});
     let handEdited=false;
     let playbackRate=1;
-    let ticket=0,snapshot=null,ready=false,baseDuration=20000,durationEdited=false;
+    let ticket=0,snapshot=null,ready=false,baseDuration=20000,durationEdited=false,lastDelivery=null,activeDeliveryKey=null;
     const minZoom=.2,maxZoom=3;
     let zoom=1,offsetX=0,offsetY=0,panning=null;
     let sourceWidth=1,sourceHeight=1,frameFormat='original',customWidth=1,customHeight=1;
@@ -150,7 +150,13 @@
     const renderer=AnimationRenderer.create({drawing,color,hand,stage,handHeight:options.handHeight});
     const timeline=AnimationTimeline.create({onUpdate:paint});
     function release(){snapshot?.release();snapshot=null;color.removeAttribute('src');shadows.removeAttribute('src');}
-    function cleanup(){ticket++;timeline.dispose();ready=false;hand.hidden=true;release();}
+    function deliverySettings(){
+      if(!ready)return null;
+      const s=timeline.state(),format=getPreviewFormat(),settings=options.playback?.()||StudioAudiovisualDefaults.newProject;
+      return {format:format.format,aspectRatio:{...format.aspectRatio},drawingDuration:s.drawingDuration,colorDuration:s.colorDuration,finalHold:s.finalHold,introEnabled:s.introEnabled,introDuration:settings.introDuration??StudioAudiovisualDefaults.newProject.introDuration,totalDuration:s.totalDuration};
+    }
+    function getDeliverySettings(){const key=options.projectKey?.();if(lastDelivery&&lastDelivery.key!==key)lastDelivery=null;const current=activeDeliveryKey===key?deliverySettings():null;return current??lastDelivery?.value??null;}
+    function cleanup(){if(ready)lastDelivery={key:activeDeliveryKey,value:deliverySettings()};ticket++;timeline.dispose();ready=false;hand.hidden=true;release();}
     function close(){cleanup();if(dialog.open)dialog.close();}
     function paint(state){
       if(!ready)return;
@@ -170,7 +176,7 @@
     function timing(){const settings=options.playback?.()||StudioAudiovisualDefaults.newProject;renderer.configure({...settings,drawingDurationMs:baseDuration/playbackRate});timeline.configure({drawingDuration:baseDuration,rate:playbackRate,colorDuration:settings.colorDuration??StudioAudiovisualDefaults.newProject.colorDuration,finalHold:settings.finalHold??StudioAudiovisualDefaults.newProject.finalHold,hasColor:Boolean(snapshot?.url),introEnabled:Boolean(settings.introEnabled),introDuration:settings.introDuration??StudioAudiovisualDefaults.newProject.introDuration});}
     async function show({progress=null,autoplay=true}={}){
       if(!options.available())return;
-      close();resetZoom();strokeCount.textContent='';const request=++ticket;
+      close();activeDeliveryKey=options.projectKey?.();resetZoom();strokeCount.textContent='';const request=++ticket;
       renderer.clear();seek.value='0';
       play.disabled=restart.disabled=seek.disabled=seconds.disabled=colorSeconds.disabled=finalSeconds.disabled=introEnabled.disabled=introDuration.disabled=true;for(const button of speeds)button.disabled=true;
       status.textContent='Preparing playback…';if(inline)dialog.show();else dialog.showModal();
@@ -220,7 +226,7 @@
     $('.player-close').addEventListener('click',close);
     dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
     dialog.addEventListener('close',()=>{if(!dialog.open)cleanup();});
-    return {show,close,dock,refreshSettings,isOpen:()=>dialog.open,previewFrame:Object.freeze({getCapabilities:()=>({name:'playback-preview-frame',version:1,formats:frameFormats.map(({id,label,width,height})=>({id,label,aspectRatio:width&&height?{width,height}:null})),previewOnly:true,methods:['get','set']}),get:getPreviewFormat,set:setPreviewFormat})};
+    return {show,close,dock,refreshSettings,getDeliverySettings,isOpen:()=>dialog.open,previewFrame:Object.freeze({getCapabilities:()=>({name:'playback-preview-frame',version:1,formats:frameFormats.map(({id,label,width,height})=>({id,label,aspectRatio:width&&height?{width,height}:null})),previewOnly:true,methods:['get','set']}),get:getPreviewFormat,set:setPreviewFormat})};
   }
   root.AnimationPlayer={attach};
 })(globalThis);

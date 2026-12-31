@@ -1,20 +1,21 @@
 """Native Entrance inspector / timeline / local interactive preview smoke.
 
 Run against an explicitly selected local Scene005 service. Uses an existing
-Illustration generated from the public cactus example by public_smoke.py.
+Illustration newly generated from the public cactus example by public_smoke.py.
 """
 from pathlib import Path
 import hashlib
 import json
 import os
 from playwright.sync_api import sync_playwright
+from project_save_browser_fixture import SAVE_DOWNLOAD_DOUBLE
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / ".work" / "scene-qa" / "entrance-ui"
 OUT.mkdir(parents=True, exist_ok=True)
 BASE = os.environ["TRAZO_SCENE_TEST_URL"]
 EDGE = os.environ.get("TRAZO_BROWSER_EXECUTABLE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-SOURCE = Path(os.environ.get("TRAZO_PUBLIC_TEST_ILLUSTRATION", ROOT / ".work/public-cactus-generated.trazo"))
+SOURCE = ROOT / ".work/public-cactus-generated.trazo"
 MODES = ["slide-left", "slide-right", "slide-top", "slide-bottom", "fade", "scale", "instant", "draw"]
 
 
@@ -46,6 +47,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.on("request", lambda r: requests.append(r.url))
+    page.add_init_script(SAVE_DOWNLOAD_DOUBLE)
     page.goto(BASE + "/scene", wait_until="networkidle")
     page.locator("#scene-format-width").fill("640")
     page.locator("#scene-format-height").fill("360")
@@ -71,6 +73,7 @@ with sync_playwright() as pw:
     assert "Choose Draw strokes" in page.locator("#scene-timeline-split").get_attribute("title")
     clip = page.locator("#scene-timeline-clips button").first
     assert clip.get_attribute("data-entrance") == "fade"
+    page.locator("#scene-context-element").click()
     baseline = save(page, "enabled.scene")
     c = baseline["timeline"]["clips"][0]
     start, middle, end = c["startFrame"], c["startFrame"] + c["durationFrames"]//2, c["startFrame"] + c["durationFrames"]-1
@@ -100,19 +103,21 @@ with sync_playwright() as pw:
     page.locator("#scene-open-file").set_input_files(str(OUT / "reopen-slide-left.scene"))
     page.wait_for_function("document.querySelector('#scene-banner').dataset.kind==='success'", timeout=60000)
     page.locator("#scene-timeline-clips button").first.click()
+    page.locator("#scene-context-element").click()
     assert select.input_value() == "slide-left"
     assert save(page, "reopened.scene") == saved
     # Return to Draw, then split. Non-draw choices must not silently merge/retime.
     select.select_option("draw")
     assert not page.locator("#scene-timeline-split").is_disabled()
     page.locator("#scene-timeline-split").click()
-    page.locator("#scene-timeline-split-count").fill("1")
+    page.locator("#scene-timeline-split-count").fill("7")
     page.locator("#scene-timeline-split-duration").fill("1.5")
     page.locator("#scene-timeline-split-apply").click()
     assert page.locator("#scene-timeline-clips button").count() == 2
     assert select.is_disabled()
     assert "Merge the drawing parts" in page.locator("#scene-entrance-note").inner_text()
     assert not page.locator("#scene-timeline-merge").is_disabled()
+    page.locator("#scene-context-element").click()
     select.scroll_into_view_if_needed()
     page.screenshot(path=str(OUT / "multipart-block.png"))
     page.locator("#scene-undo").click()

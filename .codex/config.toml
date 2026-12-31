@@ -5,3 +5,7 @@ config_file = "agents/dibujante-bocetos.toml"
 [agents.organizador-trazos]
 description = "Especialista en organizar y verificar secuencias de trazos existentes en TrazoStudio."
 config_file = "agents/organizador-trazos.toml"
+
+[agents.director-audiovisual]
+description = "Dirección artística y producción audiovisual nativa de TrazoStudio."
+config_file = "agents/director-audiovisual.toml"

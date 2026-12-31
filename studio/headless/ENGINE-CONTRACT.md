@@ -16,7 +16,7 @@ name, historical build or an earlier receipt.
 1. `GET /api/headless/discovery/contract` returns the current manifest and a
    fresh challenge. The manifest embeds the current guide and advertises the
    installed revision, operation access classifications and lifetimes. Its
-   `references` inventory lists 10 allowlisted skills and 4 procedures,
+   `references` inventory lists 12 allowlisted skills and 4 procedures,
    with ID, kind, repository_path, effective version (when present in skill
    frontmatter), availability, SHA-256 and a readable link when installed.
    Read the relevant installed references before acknowledging. Retrieve
@@ -88,6 +88,16 @@ snapshots for undo and save/reopen. Scene resource payloads are **exact UTF-8
 Illustration JSON text**, not paths, URLs, flattened SVGs or reconstructed
 stroke arrays. Retain the payload and resource digest; edit instances and
 schedules, not embedded Illustration geometry. A .scene is self-contained.
+Scene/Story inspection includes sizeBudget: exact serialized UTF-8 used/limit/
+remaining/excess bytes, contributors (embedded Illustration and audio role/
+source, stored payload bytes, source/used sample counts) and metadata residual.
+Story counts repeated embedded assets per Scene; no implicit deduplication.
+The 64 MiB document cap is separate from frame duration. A Scene's remove
+operation only removes the element instance. To explicitly reclaim an unused
+embedded Illustration, use removeUnusedAsset with its assetId; any reference
+from an element rejects. Keep the prior snapshot for undo. Legacy asset-only
+overbudget dictionaries may still be inspected and admit strictly reducing
+recovery edits, but cannot serialize above the cap. No silent media trimming.
 Do not confuse it with Illustration .trazo (earlier pilot Scene envelopes
 can be recognized by content).
 
@@ -241,8 +251,12 @@ for undo. Operations are discoverable; do not silently resize or retime scenes.
   exact canvas dimensions. Both preview and full MP4 currently cap at
   **600 frames (20 s)**, not the longer editable timeline limit. Full MP4
   requires even dimensions, longest side ≤1920 px, area ≤2,073,600 px; the
-  preview has a 640-pixel long-edge cap. Native drawing hand is disabled in
-  Scene; do not present invented hand overlays, regional color, simultaneous
+  preview has a 640-pixel long-edge cap. A native drawing hand is optional per
+  Draw element via setHand; omission preserves hand-free legacy scenes. Select
+  original catalog A–D, size 10–400 percent of paper reference, CLASSIC or
+  NATURAL-LITE. B1/B2 local contact drives the sheet-space sprite, above art
+  and below caption. No inter-clip travel, hand-assisted entrances or exits.
+  Do not present invented hand overlays, regional color, simultaneous
   drawing or arbitrary audio tracks as native Scene features. Scene MP4 remains
   capped at 600 frames per export. Discover the live version before asserting
   a changed limit.
@@ -278,6 +292,10 @@ for undo. Operations are discoverable; do not silently resize or retime scenes.
 
 ## 5. Evidence, preflight and delivery
 
+- For audiovisual briefs, use the installed `produccion-audiovisual` skill to
+  resolve artistic decisions and native document scope, and `validacion-entregables`
+  before final human approval. A director/producer profile and independent
+  reviewer are optional; simple tasks do not require delegation.
 - Follow exact destination format, ratio, dimensions and safe zones. For new
   Illustration video the accepted preferences are 0.5 s finished art at
   opening, 30 fps and 2 s final hold, hand hidden in opening/hold; preserve
@@ -386,3 +404,8 @@ for undo. Operations are discoverable; do not silently resize or retime scenes.
   composition, perceptual continuity and safe-zone usability. Do not present
   missing proof as success. Acknowledge and report any relevant limitation,
   rather than silently switching engines or changing the deliverable.
+
+
+### Native Scene and Story Quick Preview GIF
+
+Use `scene_timeline_gif_preflight` / `story_timeline_gif_preflight` for a selected source timeline range and `scene_timeline_gif` / `story_timeline_gif` for the verified GIF. The export operations require the current contract receipt. Input source range is half-open [startFrame, endFrameExclusive) at source 30 fps, length 6–450 frames and divisible by 3. Preview dimensions are at most 640 pixels on the long edge without upscale. Output is silent, opaque, looped, sampled at 10 fps: start+3*k except the final sampled frame is end−1. Every sample lasts 100 ms; identical held frames may coalesce. No FFmpeg dependency, MP4 render, audio mux or external compositor. Preview does not bypass editable size limits or certify all source-frame pixels. Native safe geometry allFrames checks selected source interval, subtitle layout checks cues intersecting it; Story uses global range with local sceneChecks. Inspect exact sampleIndices and decoded GIF duration, dimensions, stored frames, loop, SHA-256, native preflight SHA and source fingerprint. GIF preflight returns canonical JSON bytes and the corresponding X-Scene-Preflight-Sha256 or X-Story-Preflight-Sha256 header. Hash those exact response bytes; never reserialize parsed JSON to reconstruct the digest. The GIF response binds the same preflight SHA. This is a lightweight preview, not a high-resolution or audio-preserving production substitute.

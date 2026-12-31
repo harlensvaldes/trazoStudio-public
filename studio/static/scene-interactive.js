@@ -35,10 +35,10 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
   checkSignal(signal);Scene.validate(scene);const evaluator=Timeline.compile(scene),fingerprint=Scene.fingerprint(scene),{width,height}=interactiveDimensions(scene,profile,previewEdge),count=scene.timeline.durationFrames,fps=Core.FPS,version=scene.timeline.version;
   const assets=new Map(scene.assets.map(a=>[a.id,a])),elements=new Map(scene.elements.map(e=>[e.id,e])),
     clips=new Map(scene.timeline.clips.map(c=>[version===1?c.elementId:c.clipId,c])),last=new Map(scene.timeline.clips.map(c=>[c.elementId,c.clipId]));
-  const loaded=new Map(),settled=new Map(),partial=new Map(),compiledPlans=new Map(),canvas=canvasFactory(width,height),ctx=canvas.getContext('2d');
+  const loaded=new Map(),settled=new Map(),partial=new Map(),compiledPlans=new Map(),hands=new Map(),canvas=canvasFactory(width,height),ctx=canvas.getContext('2d');
   let active=null,disposed=false,gapKey=null,cachedStrokeCount=0;
   function release(){if(active){const p=active.prepared;active=null;p.dispose();}}
-  function dispose(){if(disposed)return;disposed=true;release();for(const img of settled.values()){img.width=img.height=1;}for(const {image} of partial.values()){image.width=image.height=1;}settled.clear();partial.clear();loaded.clear();compiledPlans.clear();cachedStrokeCount=0;canvas.width=canvas.height=1;}
+  function dispose(){if(disposed)return;disposed=true;release();for(const img of settled.values()){img.width=img.height=1;}for(const {image} of partial.values()){image.width=image.height=1;}settled.clear();partial.clear();loaded.clear();hands.clear();compiledPlans.clear();cachedStrokeCount=0;canvas.width=canvas.height=1;}
   try{
     // Decode source layer images once per visible unique asset; no clip raster
     // or MP4 is precomputed. Sequential loads bound transient decode pressure.
@@ -47,8 +47,18 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
       const sources=VisualCore.layerSources(project,{decodeText,encodeText});const layers={color:await decodeLayer(sources.color,signal),shadows:await decodeLayer(sources.shadows,signal),colorAbove:sources.colorAbove};
       // Shared native footprint policy raises asset resolution only when the
       // actual preview scale or maximum camera zoom warrants it.
-      const size=Core.resourceDimensionsForScene(scene,asset,width,height,{adaptive:profile==='preview'&&(previewEdge??DEFAULT_PREVIEW_EDGE)>DEFAULT_PREVIEW_EDGE});
+      const size=Core.resourceDimensionsForScene(scene,asset,width,height,{adaptive:profile==='full'||profile==='preview'&&(previewEdge??DEFAULT_PREVIEW_EDGE)>DEFAULT_PREVIEW_EDGE});
       loaded.set(id,{id,project,layers,size});
+    }
+    // Fetch only explicitly selected local catalog images and verify source bytes.
+    for(const e of scene.elements){if(!e.visible||!e.hand||hands.has(e.hand.assetId))continue;
+      const asset=root.HandAssets.get(e.hand.assetId),response=await fetch('/static/'+asset.file,{signal,cache:'no-store'});
+      if(!response.ok)fail('Native hand resource unavailable.');
+      const bytes=await response.arrayBuffer(),digest=root.crypto?.subtle?Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join(''):root.TrazosDeterministas.canonical.sha256(new Uint8Array(bytes));
+      checkSignal(signal);
+      if(digest!==asset.sha256)fail('The hand asset has been modified.');
+      const url=URL.createObjectURL(new Blob([bytes],{type:'image/png'})),image=new Image();
+      try{image.src=url;await image.decode();checkSignal(signal);if(!image.width||!image.height)fail('Native hand resource unavailable.');hands.set(e.hand.assetId,image);}finally{URL.revokeObjectURL(url);}
     }
     checkSignal(signal);
   }catch(error){dispose();throw error;}
@@ -83,12 +93,12 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
     try{const sample={},at=Visual.evaluate(c,{frameIndex:29},sample);p.renderer.draw(at.drawingProgress,0,at.phase,sample.value);const image=copyCanvas(p.renderer.canvas);if(cached)cached.image.width=cached.image.height=1;partial.set(e.id,{key,image});return image;}finally{p.dispose();}}
   function ensureActive(e,clip,complete){const id=version===1?e.id:clip.clipId;if(active?.clipId===id)return active;release();
     const {project,size}=loaded.get(e.assetId);
-    active=version===1?{clipId:id,prepared:Visual.prepareFrames(Core.compileNative(Visual,project,project.editor.document,size,clip.durationFrames,true))}:Core.prepareBlock(Visual,project,size,clip,completionIds(complete),last.get(e.id)===id);return active;
+    active=version===1?{clipId:id,prepared:Visual.prepareFrames(Core.compileNative(Visual,project,project.editor.document,size,clip.durationFrames,true,e.hand))}:Core.prepareBlock(Visual,project,size,clip,completionIds(complete),last.get(e.id)===id,e.hand);return active;
   }
   function frame(index){
     if(disposed)fail('The Scene preparation has been closed.');checkSignal(signal);
     const timed=evaluator.evaluate(index),camera=scene.camera?Camera.evaluate(scene.camera,index):null,visible=elements.get(timed.activeElementId)?.visible?(version===1?timed.activeElementId:timed.activeClipId):null;
-    if(active&&active.clipId!==visible)release();let native=null,entrance=null;
+    if(active&&active.clipId!==visible)release();let native=null,entrance=null,hand=null;
     const exit=Exit.resolve(timed,elements,assets,scene.canvas,index),subtitle=scene.subtitles?Subtitles.evaluate(scene.subtitles,index):null;
     const resolved=timed.items.filter(i=>elements.get(i.elementId)?.visible&&i.state!=='pending'&&!exit.hiddenIds.has(i.elementId)).map(item=>{
       const e=elements.get(item.elementId),isActive=item.state==='active',atEnd=isActive&&item.localFrame===item.clipDurationFrames-1,
@@ -97,7 +107,7 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
       return {e,item,isActive,atEnd,done,cueIds};
     });
     const key=visible===null&&!exit.animating?JSON.stringify([...(camera?[camera]:[]),...(scene.subtitles?[{subtitle:subtitle?.id??null}]:[]),...resolved.map(r=>[r.e.id,r.done?'complete':r.cueIds])]):null;
-    if(key!==null&&key===gapKey)return {canvas,evaluation:{...timed,native,...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
+    if(key!==null&&key===gapKey)return {canvas,evaluation:{...timed,native,...(scene.elements.some(e=>e.hand)?{hand}:{}),...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
     // A failed caption layout can occur after painting the mutable canvas.
     // Invalidate its cached gap key before touching it so reverse seeks recover.
     if(scene.subtitles)gapKey=null;
@@ -109,12 +119,13 @@ async function prepare(scene,{profile='preview',previewEdge,signal}={}){
       if(Entrance.mode(e)!=='draw'){release();entrance=Entrance.evaluate(e,assets.get(e.assetId),scene.canvas,item);instanceTransforms.set(e.id,entrance);continue;}
       const clip=clips.get(version===1?e.id:item.activeClipId),p=ensureActive(e,clip,item.completedClipIds||[]);
       const result=version===1?Core.nativeDiagnostic(Visual,p.prepared,item):Core.evaluateBlock(Visual,p,item,clip),at=result.at;native=result.diagnostic;
+      if(e.hand&&!r.atEnd)hand=Composition.handPose(scene,e,assets.get(e.assetId),at,result.sample,camera,width,height);
       if(r.atEnd){const total=version===1?p.prepared.compiled.art.paths.length:p.c.art.paths.length;if(at.drawingProgress!==1||at.completed.length!==total)fail('The block did not complete its strokes.');release();continue;}
       if(version===1)p.prepared.renderer.draw(at.drawingProgress,at.colorProgress,at.phase,result.sample);else p.prepared.renderer.draw(result.drawing,result.color,at.phase,result.mapped);
       images.set(e.id,p.prepared.renderer.canvas);
     }
-    Composition.draw(ctx,scene,new Map(),{instanceImages:images,camera,...(instanceTransforms.size?{instanceTransforms}:{})});ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();if(subtitle)Subtitles.render(ctx,scene.subtitles,index);gapKey=key;
-    return {canvas,evaluation:{...timed,native,...(entrance?{entrance}:{}),...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
+    Composition.draw(ctx,scene,new Map(),{instanceImages:images,camera,...(instanceTransforms.size?{instanceTransforms}:{})});ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=scene.canvas.background;ctx.fillRect(0,0,width,height);ctx.restore();if(hand)Composition.drawHand(ctx,hand,hands.get(hand.assetId));if(subtitle)Subtitles.render(ctx,scene.subtitles,index);gapKey=key;
+    return {canvas,evaluation:{...timed,native,...(scene.elements.some(e=>e.hand)?{hand}:{}),...(entrance?{entrance}:{}),...(exit.poses.length?{exits:exit.poses}:{}),...(camera?{camera}:{}),...(scene.subtitles?{subtitle}:{}),...(scene.audio?{audio:Audio.evaluate(scene.audio,index)}:{})}};
   }
   // Avoid retaining decoded assets through the reverse index after disposal.
   const close=()=>{dispose();projectAssets.clear();};

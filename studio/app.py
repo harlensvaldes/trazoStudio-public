@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 
 from svg_generator import ConversionError, TraceOptions, convert_image
 from svg_generator.image import decode_rgba, prepare_image
+from svg_generator.ink_risk import broad_ink_risk
 from svg_generator.engine import _prepare_tracing_image
 from svg_generator.color_regions import _color_selection, color_layer
 from svg_generator.mask_color import edited_color_selection
@@ -499,16 +500,20 @@ async def _ink_source_bytes(upload):
     return raw
 
 
-def _preview_mask(data, threshold, ink_mode, preprocessing, suppress_dark_texture, pupils, mask_edits=None, ink_source=None, magenta_sensitivity=50, neutral_sensitivity=50, magenta_detector="classic", magenta_amplitude=15.0, magenta_minimum=20.0, magenta_luminance=None):
+def _preview_mask(data, threshold, ink_mode, preprocessing, suppress_dark_texture, pupils, mask_edits=None, ink_source=None, magenta_sensitivity=50, neutral_sensitivity=50, magenta_detector="classic", magenta_amplitude=15.0, magenta_minimum=20.0, magenta_luminance=None, diagnostics_only=False):
     options = TraceOptions(threshold=threshold, ink_mode=ink_mode, magenta_sensitivity=magenta_sensitivity, neutral_sensitivity=neutral_sensitivity, magenta_detector=magenta_detector, magenta_amplitude=magenta_amplitude, magenta_minimum=magenta_minimum, magenta_luminance=magenta_luminance, preprocessing=preprocessing,
                            suppress_dark_texture=suppress_dark_texture, pupils=pupils)
     prepared = _processing_image(data, options, ink_source, allow_empty=True)
+    advisory = broad_ink_risk(prepared)
+    if diagnostics_only:
+        return {"width": prepared.width, "height": prepared.height,
+                "threshold_used": advisory["threshold_used"], "ink_risk": advisory}
     tracing, _, _, _ = _prepare_tracing_image(prepared, options, mask_edits, allow_empty=True)
     output = io.BytesIO()
     Image.fromarray(255 - tracing.mask.astype("uint8") * 255).save(output, format="PNG", optimize=True)
     return {"mask_preview_png": base64.b64encode(output.getvalue()).decode("ascii"),
             "width": prepared.width, "height": prepared.height, "ink_pixels": int(tracing.mask.sum()),
-            "threshold_used": None if ink_mode == "magenta" else prepared.threshold}
+            "threshold_used": None if ink_mode == "magenta" else prepared.threshold, "ink_risk": advisory}
 
 
 def _mask_png(mask):
@@ -571,7 +576,8 @@ async def export_masks(file: UploadFile = File(...), threshold: int | None = For
         prepared = _processing_image(data, options, source, allow_empty=True)
         tracing, _, _, _ = _prepare_tracing_image(prepared, options, edits, allow_empty=True)
         return {"width": prepared.width, "height": prepared.height,
-                "masks": _available_masks(prepared, tracing, options, None if ink_mode == "magenta" else prepared.threshold, edits)}
+                "masks": _available_masks(prepared, tracing, options, None if ink_mode == "magenta" else prepared.threshold, edits),
+                "ink_risk": broad_ink_risk(prepared)}
     except (ConversionError, ValueError, OSError) as error:
         raise HTTPException(422, _studio_error(error)) from error
     finally:
@@ -585,14 +591,14 @@ async def preview_mask(file: UploadFile = File(...), threshold: int | None = For
                        ink_mode: str = Form("all"), magenta_sensitivity: int = Form(50), neutral_sensitivity: int = Form(50), preprocessing: str = Form("none"),
                        suppress_dark_texture: bool = Form(False), pupils: str = Form("trace"),
                        magenta_detector: Annotated[str, Form()] = "classic", magenta_amplitude: Annotated[float, Form()] = 15.0, magenta_minimum: Annotated[float, Form()] = 20.0, magenta_luminance: Annotated[float | None, Form()] = None,
-                       mask_edits: Annotated[str, Form()] = "[]", ink_source: Annotated[UploadFile | None, File()] = None):
+                       mask_edits: Annotated[str, Form()] = "[]", ink_source: Annotated[UploadFile | None, File()] = None, diagnostics_only: bool = Form(False)):
     try:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(413, "The image exceeds the permitted size.")
         try:
             return await run_in_threadpool(_preview_mask, data, threshold, ink_mode, preprocessing,
-                                           suppress_dark_texture, pupils, _parse_mask_edits(mask_edits), await _ink_source_bytes(ink_source), magenta_sensitivity, neutral_sensitivity, magenta_detector, magenta_amplitude, magenta_minimum, magenta_luminance)
+                                           suppress_dark_texture, pupils, _parse_mask_edits(mask_edits), await _ink_source_bytes(ink_source), magenta_sensitivity, neutral_sensitivity, magenta_detector, magenta_amplitude, magenta_minimum, magenta_luminance, diagnostics_only)
         except (ConversionError, ValueError, OSError) as error:
             raise HTTPException(422, _studio_error(error)) from error
     finally:

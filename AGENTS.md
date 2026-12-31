@@ -15,3 +15,5 @@ This public snapshot uses the same editable document and evaluation logic for St
 - For Advanced Doodles, use the owner-approved robust line hierarchy decision in docs/closures/ADVANCED-DOODLE-STROKE-HIERARCHY-001/DECISION.md, and preserve expressive local exceptions when the actual mask and extraction support them.
 - Use studio/headless/OPERATOR.md and the live Discovery API to learn the current HTTP operations. Keep services local and handle only trusted inputs; do not expose credentials or public ports.
 - Historical reports, videos and private examples referenced by some source contracts are intentionally not bundled. Do not treat inaccessible evidence as a pass. The original source policies and pins are maintained for operational compatibility; public edition differences are documented in PUBLIC-EDITION.md.
+
+For audiovisual briefs, use `.agents/skills/produccion-audiovisual/SKILL.md` and `.agents/skills/validacion-entregables/SKILL.md`. When appropriate, use the installed optional `agents/director-audiovisual/CORE.md` profile. The public contract includes these references; do not infer automatic client loading or artistic correctness.

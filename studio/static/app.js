@@ -16,9 +16,33 @@ let colorPackageBusy=false;
 let paintPackageBusy=false;
 let paintExportBlocked=false;
 let maskLiveRequest=0, maskLiveTimer=null, maskLiveAbort=null, maskLiveUrl=null;
+let inkRiskReport=null, inkRiskKey=null, inkRiskFile=null, inkRiskVisible=false, inkRiskEnabled=false, inkRiskPending=null;
 let maskZoomOffset={x:0,y:0};
 function toast(message) { const e=$('#toast'); e.textContent=message; e.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>e.classList.remove('show'),6000); }
-function setDirty(value) {state.dirty=value;$('#project-dirty').hidden=!value;}
+// The contentEditable title has a visible draft before any blur/commit.
+let titleCanonical=null,titleDraftEpoch=0;
+const normalizedProjectTitle=value=>String(value??'').trim().slice(0,120)||'Untitled';
+function committedProjectTitle(){return titleCanonical?.file===state.file?titleCanonical.value:normalizedProjectTitle($('#project-name')?.textContent);}
+function projectTitleDraftPending(){return Boolean(state.file&&$('#project-name').textContent.trim()!==committedProjectTitle());}
+function projectIsDirty(){return state.dirty||projectTitleDraftPending();}
+function refreshProjectDirty(){$('#project-dirty').hidden=!projectIsDirty();}
+function setDirty(value){state.dirty=value;refreshProjectDirty();}
+function resetProjectTitleDraft(){titleCanonical={file:state.file,value:normalizedProjectTitle($('#project-name').textContent)};titleDraftEpoch++;refreshProjectDirty();}
+function projectTitleInput(){if(state.file){titleDraftEpoch++;refreshProjectDirty();}}
+function commitProjectTitleDraft(){
+  if(!state.file)return;
+  const title=$('#project-name'),before=committedProjectTitle(),raw=title.textContent,next=normalizedProjectTitle(raw);
+  if(raw!==next)title.textContent=next;
+  titleCanonical={file:state.file,value:next};
+  if(next!==before){titleDraftEpoch++;markDirty();}
+  else refreshProjectDirty();
+}
+function cancelProjectTitleDraft(){
+  if(!state.file)return;
+  const title=$('#project-name'),base=committedProjectTitle();
+  if(title.textContent!==base){title.textContent=base;titleDraftEpoch++;}
+  refreshProjectDirty();
+}
 function maskSnapshotChanged() {
   const c=state.result?.mask_configuration;if(!c)return false;
   const mode=$('#ink-mode').value,threshold=$('#auto-threshold').checked?null:Number($('#threshold').value);
@@ -38,8 +62,8 @@ function markMaskSnapshotsStale() {
   if(note)note.textContent='Outdated snapshots: generated before pending changes.';
 }
 function markDirty() {if(state.file&&!state.restoring){state.revision++;setDirty(true);if(maskSnapshotChanged())markMaskSnapshotsStale();}}
-function confirmReplace() {return !state.dirty||window.confirm('There are unsaved changes. Replace the current project?');}
-window.addEventListener('beforeunload',event=>{if(state.dirty){event.preventDefault();event.returnValue='';}});
+function confirmReplace() {return !projectIsDirty()||window.confirm('There are unsaved changes. Replace the current project?');}
+window.addEventListener('beforeunload',event=>{if(projectIsDirty()||projectSaving){event.preventDefault();event.returnValue='';}});
 function revokeResults() {
   $$('.mask-export-options').forEach(element=>element.remove());
   cancelLiveMask(); if(maskLiveUrl) URL.revokeObjectURL(maskLiveUrl); maskLiveUrl=null;
@@ -111,8 +135,7 @@ function setView(view,onPlaybackComplete) {
   $('#hand-option').classList.toggle('hidden',!animated);
   $$('.tab').forEach(t=>{const selected=t.dataset.view===view;t.classList.toggle('active',selected);t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1;});
   $('#drop-zone').setAttribute('aria-labelledby',`view-tab-${view}`); syncLayers();
-  if(view==='mask' && typeof scheduleLiveMask==='function') {syncLiveMaskControls();scheduleLiveMask();}
-  else if(typeof cancelLiveMask==='function') cancelLiveMask();
+  if(typeof scheduleLiveMask==='function') {syncLiveMaskControls();scheduleLiveMask();syncInkRiskOverlay();}
   fitCanvas();
   setZoom(state.zoom,manualZoom);
   if(animated) playAnimation(onPlaybackComplete);
@@ -122,26 +145,26 @@ function loadFile(file,demo=false,onLoaded=null,onSettled=null) {
   const settle=error=>{if(onSettled)onSettled(error);else if(error)toast(error.message||String(error));};
   if(!file||!['image/png','image/jpeg'].includes(file.type)) return settle(new Error('Select a PNG or JPEG image.'));
   if(file.size>12*1024*1024) return settle(new Error('Image must be 12 MB or smaller.'));
-  cancelJob(); closeProcessing(); const request=++state.sequence, revision=state.revision, url=URL.createObjectURL(file), probe=new Image();
+  cancelJob(); closeProcessing(); const request=++state.sequence, revision=state.revision, draftEpoch=titleDraftEpoch, url=URL.createObjectURL(file), probe=new Image();
   probe.onload=()=>{
     if(request!==state.sequence){URL.revokeObjectURL(url);if(onSettled)settle(new Error('Session changed while opening the image.'));return;}
-    if(revision!==state.revision){URL.revokeObjectURL(url);$('#generate').disabled=!state.file;$('#generate span').textContent='Generate layers';settle(new Error('Session changed while opening the image.'));return;}
+    if(revision!==state.revision||draftEpoch!==titleDraftEpoch){URL.revokeObjectURL(url);$('#generate').disabled=!state.file;$('#generate span').textContent='Generate layers';settle(new Error('Session changed while opening the image.'));return;}
     try{
-    if(state.sourceUrl) URL.revokeObjectURL(state.sourceUrl); state.sourceUrl=url; state.file=file; resetProjectPersistence(); revokeResults(); $('[data-view="mask"]').disabled=false;
+    if(state.sourceUrl) URL.revokeObjectURL(state.sourceUrl); state.sourceUrl=url; state.file=file; clearInkRisk(); inkRiskEnabled=false; resetProjectPersistence(); revokeResults(); $('[data-view="mask"]').disabled=false;
     $('#source-thumb').src=url; $('#view-original').src=url;
     $('#source-name').textContent=demo?'Julio César':file.name;
     $('#source-meta').textContent=demo?'Sample image':`${(file.size/1024/1024).toFixed(2)} MB · ${file.type==='image/png'?'PNG':'JPEG'}`;
-    $('#project-name').textContent=demo?'Julio César':file.name.replace(/\.[^.]+$/,'');
+    $('#project-name').textContent=demo?'Julio César':file.name.replace(/\.[^.]+$/,'');resetProjectTitleDraft();
     $('#canvas-dimensions').textContent=`${probe.naturalWidth} × ${probe.naturalHeight} px`;
     state.width=probe.naturalWidth; state.height=probe.naturalHeight; fitCanvas();
     $('#footer-text').textContent=`${demo?'Sample image':'Image loaded'} · ready to generate`;
     $('#status-label').textContent='Ready to create'; $('#generate').disabled=false; $('#save-project').disabled=false; $('#generate span').textContent='Generate layers'; setView('original');
     globalThis.StudioEditor?.loaded();
     if(!onLoaded) globalThis.StudioWorkflow?.navigate('prepare','prepare-ink');
-    if(onLoaded)Promise.resolve().then(onLoaded).then(()=>settle()).catch(error=>settle(error)); else {if(demo)setDirty(false);else markDirty();settle();}
+    if(onLoaded)Promise.resolve().then(onLoaded).then(()=>{if(request===state.sequence){inkRiskEnabled=!demo;scheduleLiveMask();}settle();}).catch(error=>settle(error)); else {if(demo)setDirty(false);else markDirty();inkRiskEnabled=!demo;scheduleLiveMask();settle();}
     }catch(error){settle(error);}
   };
-  probe.onerror=()=>{URL.revokeObjectURL(url);if(request===state.sequence){$('#generate').disabled=!state.file;$('#generate span').textContent='Generate layers';$('#status-label').textContent=state.file?'Ready to create':'Open an image';}settle(new Error('Could not open image.'));}; probe.src=url;
+  probe.onerror=()=>{URL.revokeObjectURL(url);if(request===state.sequence){$('#generate').disabled=!state.file;$('#generate span').textContent='Generate layers';$('#status-label').textContent=state.file?'Ready to create':'Open an image';scheduleLiveMask();}settle(new Error('Could not open image.'));}; probe.src=url;
 }
 function blobUrl(data,mime) {return URL.createObjectURL(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:mime}));}
 function download(url,name) {const a=document.createElement('a'); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove();}
@@ -599,7 +622,7 @@ async function generate() {
   if(!state.file) return toast('Open an image to begin.');
   if(colorGroups&&(Object.keys(colorGroups.colors).length||(colorGroups.regions||[]).length||colorGroups.inset!==0||Number($('#color-groups-inset').value)!==colorGroups.inset)&&
      !window.confirm('Generating layers again will replace edited colors and protection margin. Continue?')) return;
-  const sequence=++state.sequence,form=new FormData(),processingFile=globalThis.StudioEditor?.processingSourceFile?.()||state.file;form.append('file',processingFile);if(processingFile!==state.file)form.append('ink_source',state.file);
+  cancelLiveMask(); const sequence=++state.sequence,form=new FormData(),processingFile=globalThis.StudioEditor?.processingSourceFile?.()||state.file;form.append('file',processingFile);if(processingFile!==state.file)form.append('ink_source',state.file);
   if(globalThis.StudioEditor) form.append('mask_edits',JSON.stringify(StudioEditor.maskEdits()));
   clearTimeout(outerTimer); outerRevision++;
   if(outerSource && exportedOuterWidth!==null) {$('#live-outer-width').value=exportedOuterWidth;$('#live-outer-value').textContent=`${Number(exportedOuterWidth).toFixed(1).replace('.',',')} px`;renderOuterPreview();setOuterExportReady(true);}
@@ -635,7 +658,7 @@ async function generate() {
     globalThis.StudioEditor?.beginGeneration();
     showResults(data); markDirty();
   } catch(error) {if(sequence===state.sequence) {$('#status-label').textContent='Could not generate'; $('#footer-text').textContent='Review the image and try again'; toast(error.message||'Could not connect to the engine.');}}
-  finally {if(sequence===state.sequence) {cancelJob(); $('#generate').disabled=false; $('#save-project').disabled=!state.file; $('#generate span').textContent='Generate layers'; closeProcessing();}}
+  finally {if(sequence===state.sequence) {cancelJob(); $('#generate').disabled=false; $('#save-project').disabled=!state.file; $('#generate span').textContent='Generate layers'; closeProcessing();scheduleLiveMask();}}
 }
 function showResults(data) {
     globalThis.StudioEditor?.validateResult(data);
@@ -798,34 +821,77 @@ function syncLiveMaskControls() {
     'A higher value detects lighter shades and may include noise.';
 }
 function cancelLiveMask() {
-  maskLiveRequest++; clearTimeout(maskLiveTimer); maskLiveTimer=null;
+  maskLiveRequest++; clearTimeout(maskLiveTimer); maskLiveTimer=null;inkRiskPending=null;
   if(maskLiveAbort) maskLiveAbort.abort(); maskLiveAbort=null;
   $('#mask-analysis-overlay').hidden=true;
 }
+// A source detector advisory, not a document change or semantic fill classifier.
+function clearInkRisk() {
+  inkRiskReport=null;inkRiskKey=null;inkRiskFile=null;inkRiskVisible=false;
+  $('#ink-risk-card').hidden=true;$('#ink-risk-review').hidden=true;syncInkRiskOverlay();
+}
+function showInkRiskStatus(title,message) {
+  $('#ink-risk-card').hidden=false;$('#ink-risk-title').textContent=title;$('#ink-risk-text').textContent=message;
+  $('#ink-risk-review').hidden=!inkRiskReport||inkRiskReport.status!=='review';
+}
+function syncInkRiskOverlay() {
+  const overlay=$('#ink-risk-overlay'),button=$('#ink-risk-review'),view=$('.tab.active')?.dataset.view;
+  overlay.replaceChildren();overlay.setAttribute('hidden','');button.setAttribute('aria-pressed',String(inkRiskVisible));button.textContent=inkRiskVisible?'Hide areas':'Show areas';
+  if(!inkRiskVisible||!inkRiskReport||!['original','mask'].includes(view))return;
+  overlay.setAttribute('viewBox',`0 0 ${inkRiskReport.width} ${inkRiskReport.height}`);
+  for(const region of inkRiskReport.regions){const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');for(const key of ['x','y','width','height'])rect.setAttribute(key,String(region[key]));overlay.append(rect);}
+  overlay.removeAttribute('hidden');
+}
+function applyInkRisk(report,file,key) {
+  if(!report||report.scope!=='detector_original'||report.width!==state.width||report.height!==state.height||!Array.isArray(report.regions))throw new Error('Ink area review does not match the image.');
+  const keepVisible=inkRiskFile===file&&inkRiskKey===key&&inkRiskVisible;
+  inkRiskReport=report;inkRiskFile=file;inkRiskKey=key;inkRiskVisible=keepVisible&&report.status==='review';
+  if(report.status==='review') {
+    const mode=report.ink_mode==='magenta'?'Magenta selection':`Threshold ${report.threshold_used}`;
+    const count=report.region_count,shown=report.regions.length;
+    showInkRiskStatus(`${count} broad ink ${count===1?'area':'areas'} detected`,`${mode}. Raw detector: filled areas may become strokes. Thick ink can be intentional. ${count>shown?`Showing ${shown}. `:''}Review in Ink preview. Generate is still available.`);
+  } else if(report.status==='insufficient_scale')showInkRiskStatus('Ink area review unavailable','The source is too narrow for this check. Inspect Mask if needed.');
+  else $('#ink-risk-card').hidden=true;
+  syncInkRiskOverlay();
+}
+$('#ink-risk-review').addEventListener('click',()=>{
+  if(!inkRiskReport||inkRiskReport.status!=='review')return;
+  inkRiskVisible=!inkRiskVisible;if(inkRiskVisible&&!['original','mask'].includes($('.tab.active')?.dataset.view)){if(globalThis.StudioWorkflow)StudioWorkflow.navigate('prepare','prepare-ink');else setView('original');}
+  syncInkRiskOverlay();
+});
 function scheduleLiveMask() {
-  if(!state.file||$('.tab.active')?.dataset.view!=='mask') return;
-  if(globalThis.StudioEditor?.refreshMaskPreview?.()) {
-    cancelLiveMask();return;
-  }
-  cancelLiveMask(); const request=maskLiveRequest, sequence=state.sequence, file=state.file,workingFile=globalThis.StudioEditor?.processingSourceFile?.()||state.file;
-  $('#mask-analysis-overlay').hidden=false;
-  $('#mask-live-status').textContent='Updating mask…';
+  if(!state.file||$('#processing-dialog').open)return;
+  const view=$('.tab.active')?.dataset.view,maskView=view==='mask';
+  const file=state.file,workingFile=globalThis.StudioEditor?.processingSourceFile?.()||file;
+  const options=StrokePresets.strokeRequestValues(strokeControlValues());
+  const riskKey=JSON.stringify(['threshold','ink_mode','magenta_sensitivity','neutral_sensitivity','magenta_detector','magenta_amplitude','magenta_minimum','magenta_luminance'].map(k=>options[k]??null));
+  const riskCurrent=inkRiskFile===file&&inkRiskKey===riskKey&&Boolean(inkRiskReport);
+  const localPreview=maskView&&globalThis.StudioEditor?.refreshMaskPreview?.();
+  const fullMask=maskView&&!localPreview;
+  if(!fullMask&&(!inkRiskEnabled||riskCurrent)){cancelLiveMask();return;}
+  if(!fullMask&&inkRiskPending?.file===file&&inkRiskPending?.key===riskKey&&!inkRiskPending.full)return;
+  if(!riskCurrent){clearInkRisk();showInkRiskStatus('Checking ink areas…','Checking the current detector settings. You can continue working.');}
+  cancelLiveMask(); const request=maskLiveRequest, sequence=state.sequence;inkRiskPending={file,key:riskKey,full:fullMask};
+  if(fullMask){$('#mask-analysis-overlay').hidden=false;$('#mask-live-status').textContent='Updating mask.';}
   maskLiveTimer=setTimeout(async()=>{
     const controller=new AbortController(); maskLiveAbort=controller;
     const form=new FormData(); form.append('file',workingFile); if(workingFile!==file) form.append('ink_source',file);
-    const options=StrokePresets.strokeRequestValues(strokeControlValues());
     for(const key of ['threshold','ink_mode','magenta_sensitivity','neutral_sensitivity','magenta_detector','magenta_amplitude','magenta_minimum','magenta_luminance','preprocessing','suppress_dark_texture','pupils'])
       if(options[key]!==undefined) form.append(key,options[key]);
+    if(!fullMask)form.append('diagnostics_only','true');
     if(globalThis.StudioEditor) {
-      if(!StudioEditor.localMaskPreview)form.append('mask_edits',JSON.stringify(StudioEditor.maskEdits()));
+      if(fullMask&&!StudioEditor.localMaskPreview)form.append('mask_edits',JSON.stringify(StudioEditor.maskEdits()));
       form.set('pupils','trace');
     }
     try {
       const response=await fetch('/api/mask-preview',{method:'POST',body:form,signal:controller.signal});
       const data=await response.json();
       if(!response.ok) throw new Error(typeof data.detail==='string'?data.detail:'Could not calculate mask.');
-      if(request!==maskLiveRequest||sequence!==state.sequence||file!==state.file||workingFile!==(globalThis.StudioEditor?.processingSourceFile?.()||state.file)||$('.tab.active')?.dataset.view!=='mask') return;
-      if(data.width!==state.width||data.height!==state.height||!data.mask_preview_png) throw new Error('Mask does not match the image.');
+      if(request!==maskLiveRequest||sequence!==state.sequence||file!==state.file||workingFile!==(globalThis.StudioEditor?.processingSourceFile?.()||state.file)) return;
+      if(data.width!==state.width||data.height!==state.height) throw new Error('Mask does not match the image.');
+      try{applyInkRisk(data.ink_risk,file,riskKey);}catch(error){if(!riskCurrent)showInkRiskStatus('Ink area review unavailable','Could not check these settings. Inspect Mask if needed.');}
+      if(!fullMask||$('.tab.active')?.dataset.view!=='mask')return;
+      if(!data.mask_preview_png)throw new Error('Mask does not match the image.');
       const url=blobUrl(data.mask_preview_png,'image/png'); $('#view-mask').src=url;
       globalThis.StudioEditor?.maskPreview(data.mask_preview_png);
       if(maskLiveUrl) URL.revokeObjectURL(maskLiveUrl); maskLiveUrl=url;
@@ -833,11 +899,13 @@ function scheduleLiveMask() {
       if(auto && Number.isInteger(data.threshold_used)) $('#threshold-value').textContent=`Auto · ${data.threshold_used}`;
       $('#mask-live-status').textContent=data.ink_pixels===0?'No ink selected with these settings.': 'View updated. Click Generate layers to apply settings.';
     } catch(error) {
-      if(error.name!=='AbortError'&&request===maskLiveRequest&&sequence===state.sequence)
-        $('#mask-live-status').textContent=error.message||'Could not update mask.';
+      if(error.name!=='AbortError'&&request===maskLiveRequest&&sequence===state.sequence) {
+        if(!riskCurrent)showInkRiskStatus('Ink area review unavailable','Could not check these settings. Inspect Mask or change the settings to retry.');
+        if(fullMask)$('#mask-live-status').textContent=error.message||'Could not update mask.';
+      }
     } finally {
       if(maskLiveAbort===controller) maskLiveAbort=null;
-      if(request===maskLiveRequest) $('#mask-analysis-overlay').hidden=true;
+      if(request===maskLiveRequest) {inkRiskPending=null;$('#mask-analysis-overlay').hidden=true;}
     }
   },300);
 }
@@ -954,7 +1022,7 @@ window.addEventListener('resize',()=>{if(!manualZoom||$('#drop-zone').classList.
 document.addEventListener('input',event=>{if(event.target.matches('input, select') && !event.target.closest('.editor-inspection,.editor-stroke-tools-card,#animation-export-dialog,.editor-comparison,.editor-seek,.editor-brush-controls,.editor-grouping-controls,.editor-lasso-controls,.editor-zone-properties,#editor-brush-properties,.editor-compaction,.compaction-comparison,.editor-dialog') && event.target.id!=='file-input' && event.target.id!=='project-input' && event.target.id!=='animation-microstrokes-default') markDirty();});
 document.addEventListener('change',event=>{if(event.target.matches('input, select') && !event.target.closest('.editor-inspection,.editor-stroke-tools-card,#animation-export-dialog,.editor-comparison,.editor-seek,.editor-brush-controls,.editor-grouping-controls,.editor-lasso-controls,.editor-zone-properties,#editor-brush-properties,.editor-compaction,.compaction-comparison,.editor-dialog') && event.target.id!=='file-input' && event.target.id!=='project-input' && event.target.id!=='animation-microstrokes-default') markDirty();});
 document.addEventListener('click',event=>{
-  if(state.file&&!state.restoring&&event.target.closest('.tab, .settings-tab, [data-toggle], #background-toggle, #zoom-out, #zoom-in, #zoom-fit')) setDirty(true);
+  if(state.file&&!state.restoring&&event.target.closest('.tab, .settings-tab, [data-toggle], #background-toggle, #zoom-out, #zoom-in, #zoom-fit')) {state.revision++;setDirty(true);}
 });
 function updateTextureSuggestion() {$('#texture-suggestion').hidden=$('#ink-mode').value==='magenta'||!state.result?.suggest_texture_reduction||$('#suppress-dark-texture').checked;}
 $('#suppress-dark-texture').addEventListener('change',updateTextureSuggestion);
@@ -1145,12 +1213,21 @@ function projectDownloadName(title) {
   if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name))name='_'+name;
   return `${name}.trazo`;
 }
+let projectSaving=false;
 async function saveProject() {
-  if(!state.file||$('#save-project').disabled) return;
-  if(globalThis.StudioEditor?.flatColorBusy?.())return toast('Espera a que termine la transferencia de color.');
+  if(!state.file||$('#save-project').disabled||projectSaving||projectLoadJob) return;
+  if(globalThis.StudioEditor?.flatColorBusy?.())return toast('Wait for the color transfer to finish.');
   if(colorGroupsBusy||(colorGroups&&Number($('#color-groups-inset').value)!==colorGroups.inset)) return toast('Wait for color analysis to finish before saving.');
+  commitProjectTitleDraft();
   const file=state.file, sequence=state.sequence, revision=state.revision;
+  const uiState=()=>JSON.stringify([$('.tab.active').dataset.view,$('.settings-tab[aria-selected="true"]').id,state.enabled,state.zoom,$('#artboard').classList.contains('checker'),$('#highlight-outer').checked,$('#stroke-preset').value,$('#stroke-advanced-toggle').getAttribute('aria-expanded'),committedProjectTitle()]);
+  const uiRevision=uiState();
+  const isDocumentCurrent=()=>sequence===state.sequence&&revision===state.revision&&file===state.file&&uiState()===uiRevision;
+  const isCurrent=()=>isDocumentCurrent()&&!projectTitleDraftPending();
+  const name=projectDownloadName($('#project-name')?.textContent);
+  projectSaving=true;
   try {
+    const outcome=await globalThis.ProjectSave.save({name,extension:'.trazo',isCurrent,prepare:async()=>{
     const source=await readBase64(file);
     if(sequence!==state.sequence||revision!==state.revision||file!==state.file||$('#save-project').disabled||colorGroupsBusy) throw new Error('Session changed; save the project again.');
     const base=state.projectBase;
@@ -1175,14 +1252,22 @@ async function saveProject() {
     const videoExport=globalThis.StudioEditor?.professionalVideo?.getSettings();if(videoExport)project.videoExport=videoExport;else if(globalThis.StudioEditor?.professionalVideo)delete project.videoExport;
     const blob=new Blob([JSON.stringify(project)],{type:'application/json'});
     if(blob.size>projectLimit) throw new Error('Project exceeds the 128 MB limit.');
-    const name=projectDownloadName(project.editor?.title??$('#project-name')?.textContent);
-    const url=URL.createObjectURL(blob); download(url,name); setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setDirty(false); toast('Project saved in Downloads.');
+    return blob;
+    },download:(blob,filename)=>{const url=URL.createObjectURL(blob);try{download(url,filename);}finally{setTimeout(()=>URL.revokeObjectURL(url),2000);}}});
+    if(outcome.status==='confirmed'){
+      if(isDocumentCurrent()){
+        setDirty(false); // canonical snapshot is confirmed; a visible draft stays dirty
+        if(!projectTitleDraftPending())toast('Project saved: '+outcome.name);
+        else toast('Earlier project revision saved. Current title draft is not saved.');
+      }else toast('Earlier project revision saved. Current workspace was not marked as saved.');
+    }else if(outcome.status==='cancelled')toast('Save cancelled. Your changes are still here.');
+    else toast('Download requested, not confirmed. Check the file, then reopen that .trazo to confirm. Unsaved changes remain protected.');
   } catch(error) {toast(error.message||'Could not save project.');}
+  finally{projectSaving=false;}
 }
 async function openProject(file) {
   if(!file||projectLoadJob||$('#processing-dialog').open) return;
-  const sequence=state.sequence, revision=state.revision,job={committing:false},dialog=$('#project-load-dialog');
+  const sequence=state.sequence, revision=state.revision,draftEpoch=titleDraftEpoch,job={committing:false},dialog=$('#project-load-dialog');
   projectLoadJob=job;$('#project-load-cancel').disabled=false;$('#project-load-status').textContent='Reading project file';
   const active=()=>{if(projectLoadJob!==job)throw new DOMException('Opening cancelled','AbortError');};
   const stage=async text=>{active();$('#project-load-status').textContent=text;await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));active();};
@@ -1194,15 +1279,15 @@ async function openProject(file) {
     // Verify image decoding and dimensions before replacing the current session.
     const url=URL.createObjectURL(image), probe=new Image();
     await new Promise((resolve,reject)=>{probe.onload=resolve;probe.onerror=()=>reject(new Error('The project image could not be opened.'));probe.src=url;}).finally(()=>URL.revokeObjectURL(url));
-    if(sequence!==state.sequence||revision!==state.revision) throw new Error('Session changed while opening the project.');
+    if(sequence!==state.sequence||revision!==state.revision||draftEpoch!==titleDraftEpoch) throw new Error('Session changed while opening the project.');
     if(project.result&&(project.result.width!==probe.naturalWidth||project.result.height!==probe.naturalHeight)) throw new Error('Project dimensions do not match.');
     if(project.editor&&(project.editor.document.width!==probe.naturalWidth||project.editor.document.height!==probe.naturalHeight)) throw new Error('Edits do not match project image.');
     await stage('Validating Illustration editing data');
     if(globalThis.StudioEditor?.validateFlatColorProject)await StudioEditor.validateFlatColorProject(project,image,{width:probe.naturalWidth,height:probe.naturalHeight});
-    active();if(sequence!==state.sequence||revision!==state.revision)throw new Error('Session changed while opening the project.');
+    active();if(sequence!==state.sequence||revision!==state.revision||draftEpoch!==titleDraftEpoch)throw new Error('Session changed while opening the project.');
     // From here the validated session is being installed; do not allow a partial cancellation.
     job.committing=true;$('#project-load-cancel').disabled=true;await stage('Restoring Illustration and editing data');
-    if(sequence!==state.sequence||revision!==state.revision)throw new Error('Session changed while opening the project.');
+    if(sequence!==state.sequence||revision!==state.revision||draftEpoch!==titleDraftEpoch)throw new Error('Session changed while opening the project.');
     await new Promise((resolve,reject)=>loadFile(image,false,async()=>{
       const restoreSequence=state.sequence;
       if(globalThis.StudioEditor?.restoreFlatColor&&await StudioEditor.restoreFlatColor(project.flatColor,image)===false)throw new Error('Could not restore the project colors.');

@@ -36,8 +36,8 @@ INVALID_RECEIPT = "a" * 43
 # operations must be deliberately classified rather than accidentally public.
 PROTECTED = frozenset("""
 create_session open_project create_source_project create_blank_project undo redo
-scene_create scene_apply scene_asset_preview scene_render scene_timeline_frame scene_timeline_video scene_audio_import
-story_create story_apply story_timeline_frame story_timeline_video
+scene_create scene_apply scene_asset_preview scene_render scene_timeline_frame scene_timeline_video scene_timeline_gif scene_audio_import
+story_create story_apply story_timeline_frame story_timeline_video story_timeline_gif
 simulate_mask mask_visual apply_mask generate_from_mask
 set_stroke_width select_organization simulate_organization apply_organization
 diagnose_organization diagnostic_organization_evidence compare_organization_geometry
@@ -49,8 +49,8 @@ export_project create_export create_job
 """.split())
 PUBLIC = frozenset("""
 close_session session_state document_readiness scene_inspect scene_timeline_inventory
-story_inspect story_timeline_preflight
-scene_timeline_zone_plan scene_timeline_zone_fit_plan scene_timeline_merge_plan scene_timeline_reorder_plan scene_audio_waveform scene_timeline_preflight
+story_inspect story_timeline_preflight story_timeline_gif_preflight
+scene_timeline_zone_plan scene_timeline_zone_fit_plan scene_timeline_merge_plan scene_timeline_reorder_plan scene_audio_waveform scene_timeline_preflight scene_timeline_gif_preflight
 mask_options mask_status list_mask_simulations discard_mask_simulation
 inspect_organization query_organization organization_request_status diagnostic_organization_results
 reconcile_organization find_merge_candidates compaction_status list_compaction_states get_compaction_state
@@ -440,6 +440,7 @@ def test_exact_installed_reference_versions_hashes_fixed_links_and_no_cache(http
         "formatos-boceto", "estilos-ilustracion", "estilos-coloreado", "composicion-prompt-imagen",
         "validacion-boceto", "calibracion-mascaras", "inspeccion-trazos", "organizador-estudio",
         "optimizacion-geometrica", "validacion-secuencia",
+        "produccion-audiovisual", "validacion-entregables",
     }
     expected_paths = {name: f".agents/skills/{name}/SKILL.md" for name in skills}
     expected_paths.update({"production-procedure": "docs/produccion-autonoma.md", "acceptance": "docs/aceptacion-producciones.md",
@@ -472,6 +473,8 @@ def test_exact_installed_reference_versions_hashes_fixed_links_and_no_cache(http
             assert entry["version"] is None
     assert references["optimizacion-geometrica"]["version"] == "0.2.1"
     assert references["organizador-estudio"]["version"] == "2.1.0"
+    assert references["produccion-audiovisual"]["version"] == "0.1.0"
+    assert references["validacion-entregables"]["version"] == "0.1.0"
     unknown = CONTRACT + "/references/README.md"
     reject(http("GET", unknown), "CONTRACT_REFERENCE_UNAVAILABLE", 404)
     for attempt in ("..%2FREADME.md", "%2e%2e%5cREADME.md", "%2Fetc%2Fpasswd", "C%3A%5CWindows%5Cwin.ini", "unknown-id"):

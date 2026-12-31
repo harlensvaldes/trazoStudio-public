@@ -1,0 +1,78 @@
+/* Only Scene opts into this workspace layout. Story and Illustration remain unchanged. */
+.scene-artist-workspace .scene-context-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px;position:sticky;top:0;z-index:6;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);flex:none}
+.scene-artist-workspace .scene-context-tab{min-width:0;padding:7px 3px;background:var(--ui-panel);border:1px solid transparent;border-radius:4px;color:var(--ui-muted);font-size:11px;font-weight:650;white-space:nowrap}
+.scene-artist-workspace .scene-context-tab[aria-selected=true]{color:var(--ui-selected-text);background:var(--ui-selected-bg);border-color:var(--ui-selection-border)}
+.scene-artist-workspace .scene-context-tab:hover{border-color:var(--ui-control-border)}
+.scene-artist-workspace .scene-context-panel{flex:none;min-width:0;padding-bottom:8px}
+.scene-artist-workspace .scene-context-heading{padding:14px 14px 8px}
+.scene-artist-workspace .scene-context-heading h2{margin:4px 0;font-size:16px}
+.scene-artist-workspace .scene-context-panel .scene-camera-controls,.scene-artist-workspace .scene-context-panel .scene-audio-controls,.scene-artist-workspace .scene-context-panel .scene-subtitles-controls,.scene-artist-workspace .scene-context-panel .scene-timeline-split-form,.scene-artist-workspace .scene-context-panel .scene-timeline-zones-panel{padding:8px 14px;border:0;background:transparent}
+.scene-artist-workspace .scene-context-panel .scene-timeline-form{grid-template-columns:67px minmax(0,1fr);gap:8px;padding:8px 14px}
+.scene-artist-workspace .scene-context-panel .scene-timeline-form button{grid-column:1/-1;grid-row:auto;height:auto}
+.scene-artist-workspace .scene-context-panel .scene-camera-actions{flex-wrap:wrap;flex:1 1 100%}
+.scene-artist-workspace #scene-camera-status{flex-basis:100%}
+.scene-artist-workspace .scene-context-panel .scene-camera-form label{flex:1 1 42%;min-width:0}
+.scene-artist-workspace .scene-context-panel .scene-camera-form input,.scene-artist-workspace .scene-context-panel .scene-camera-form select{width:100%}
+.scene-artist-workspace .scene-context-panel .scene-camera-form>div,.scene-artist-workspace .scene-context-panel .scene-audio-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.scene-artist-workspace .scene-context-panel .scene-audio-actions span{flex-basis:100%}
+.scene-artist-workspace .scene-context-panel .scene-audio-form label{flex:1 1 42%}
+.scene-artist-workspace .scene-context-panel .scene-audio-form input[type=number]{width:100%}
+.scene-artist-workspace .scene-context-panel .scene-subtitles-cue-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.scene-artist-workspace .scene-context-panel .scene-subtitles-cue-form .scene-subtitles-text-label,.scene-artist-workspace .scene-context-panel .scene-subtitles-cue-actions{grid-column:1/-1}
+.scene-artist-workspace .scene-context-panel .scene-subtitles-cue-form textarea{width:100%;min-width:0}
+.scene-artist-workspace .scene-context-panel .scene-subtitles-controls input[type=number]{width:100%}
+.scene-artist-workspace .scene-context-panel .scene-subtitles-import-range label{flex:1 1 40%}
+.scene-artist-workspace .scene-context-panel .scene-timeline-split-form label{flex:1 1 40%;min-width:0}
+.scene-artist-workspace .scene-context-panel .scene-timeline-split-form input,.scene-artist-workspace .scene-context-panel .scene-timeline-split-form select{width:100%;max-width:100%}
+.scene-artist-workspace .scene-context-panel .scene-timeline-split-intro,.scene-artist-workspace .scene-context-panel .scene-timeline-zones-head>div:first-child{max-width:none;flex-basis:100%}
+.scene-artist-workspace .scene-context-panel .scene-timeline-zones-head{flex-wrap:wrap;gap:6px;align-items:start}
+.scene-artist-workspace .scene-context-panel .scene-timeline-zones-list{display:grid;gap:4px;max-height:210px;overflow:auto}
+.scene-artist-workspace .scene-context-panel .scene-timeline-zone-part{min-width:0;max-width:none}
+.scene-artist-workspace .scene-context-panel .scene-timeline-merge-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.scene-artist-workspace .scene-context-panel .scene-timeline-merge-fields input,.scene-artist-workspace .scene-context-panel .scene-timeline-merge-fields select{width:100%;min-width:0;max-width:100%}
+.scene-artist-workspace .scene-context-panel .scene-timeline-merge-parts{flex-wrap:wrap}
+.scene-artist-workspace .scene-context-panel .scene-timeline-split-actions{margin-left:0;flex-wrap:wrap}
+.scene-artist-workspace .scene-track-rack{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--ui-scrollbar) transparent;scrollbar-width:thin}
+.scene-artist-workspace .scene-track-rack:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+.scene-artist-workspace .scene-timeline-grid{grid-template-columns:88px minmax(0,1fr)}
+.scene-artist-workspace .scene-timeline-label [role=button]{cursor:pointer}
+.scene-artist-workspace .scene-timeline-label [role=button]:hover{background:var(--ui-selected-bg)}
+.scene-artist-workspace .scene-timeline-info{color:var(--ui-muted);font-size:11px;padding:6px 12px}
+.scene-artist-workspace .scene-timeline-info summary{cursor:pointer}
+.scene-artist-workspace .scene-timeline-help{margin:5px 0}
+.scene-artist-workspace .scene-timeline-resizer{height:8px;position:relative;cursor:ns-resize;touch-action:none;flex:none;background:var(--ui-panel);display:grid;place-items:center}
+.scene-artist-workspace .scene-timeline-resizer::before{content:'';width:48px;height:3px;border-radius:3px;background:var(--ui-control-border)}
+.scene-artist-workspace .scene-timeline-resizer:hover::before,.scene-artist-workspace .scene-timeline-resizer[data-dragging=true]::before,.scene-artist-workspace .scene-timeline-resizer:focus-visible::before{background:var(--ui-accent)}
+.scene-artist-workspace .scene-timeline-resizer:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+@media(min-width:701px) and (min-height:640px){
+ .scene-artist-workspace .scene-layout{flex:1 0 392px;min-height:392px}
+ .scene-artist-workspace .scene-workspace-head{height:42px}
+ .scene-artist-workspace .scene-workspace-foot{min-height:36px;padding:4px 14px}
+ .scene-artist-workspace .scene-stage{--scene-stage-pad:16px}
+ .scene-artist-workspace .scene-timeline[data-enabled=true]:has(#scene-timeline-body:not([hidden])){display:flex;flex-direction:column;flex:0 1 var(--artist-timeline-size,316px);min-height:130px;overflow:hidden}
+ .scene-artist-workspace #scene-timeline-body{display:flex;flex-direction:column;min-height:0;flex:1}
+ .scene-artist-workspace .scene-timeline-head{min-height:36px;padding-block:3px;flex:none}
+ .scene-artist-workspace .scene-timeline-tools{padding-block:3px 5px;flex:none}
+ .scene-artist-workspace .scene-timeline-reorder-tools{padding-block:2px;flex:none}
+ .scene-artist-workspace .scene-track-rack{flex:1}
+}
+@media (max-width:700px),(max-height:639px){
+ .scene-artist-workspace .scene-timeline-resizer{display:none!important}
+ .scene-artist-workspace.scene-app{height:auto;overflow:auto;min-height:100dvh}
+ .scene-artist-workspace .scene-layout{min-height:400px}
+ .scene-artist-workspace .scene-track-rack{max-height:380px}
+}
+.scene-artist-workspace .scene-context-tabs:has(#scene-context-clip[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.scene-artist-workspace .scene-context-panel .scene-timeline-reorder-tools{padding:8px 14px;gap:6px;border:0}
+.scene-artist-workspace .scene-context-panel .scene-timeline-reorder-tools strong,.scene-artist-workspace #scene-timeline-reorder-status{flex-basis:100%}
+.scene-artist-workspace .scene-banner[data-kind=success]{min-height:30px;padding:3px 14px}
+.scene-artist-workspace .scene-banner[data-kind=success] #scene-dismiss{min-height:24px;min-width:28px;padding-block:2px}
+.scene-artist-workspace .scene-track-rack{scrollbar-gutter:stable}
+
+.scene-artist-workspace #scene-context-panel-clip:has(#scene-timeline-split-form:not([hidden]),#scene-timeline-zones-panel:not([hidden]),#scene-timeline-merge-panel:not([hidden])) :is(#scene-timeline-form,#scene-timeline-reorder-tools){display:none}
+.scene-artist-workspace .scene-track-rack{border-bottom:1px solid var(--ui-border)}
+
+.scene-artist-workspace .scene-track-rack .scene-timeline-ruler{transform:translateY(var(--artist-track-scroll,0px));z-index:3;background:var(--ui-surface)}
+.scene-artist-workspace .scene-track-rack .scene-timeline-playhead::before,.scene-artist-workspace .scene-track-rack #scene-timeline-playhead-handle{top:var(--artist-track-scroll,0px)}
+.scene-artist-workspace .scene-track-rack .scene-timeline-label::before{content:'Time';grid-row:1;transform:translateY(var(--artist-track-scroll,0px));z-index:2;background:var(--ui-surface);font-size:10px;color:var(--ui-muted);padding:4px 10px;border-bottom:1px solid var(--ui-border)}
+.scene-artist-workspace .scene-context-panel{overflow-wrap:anywhere}

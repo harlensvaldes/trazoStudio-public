@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 from .api import HeadlessRoute, ERRORS, _execute
+from .quick_gif import response_schema as gif_schema, preflight_schema as gif_preflight_schema
 
 router = APIRouter(prefix="/api/headless/scenes", tags=["Scene composition"], route_class=HeadlessRoute)
 
@@ -40,6 +41,11 @@ class SceneExitConfiguration(StrictScene):
             raise ValueError("Instant requires one frame and animated exits at least two.")
         return self
 
+class SceneHandConfiguration(StrictScene):
+    assetId: Literal["A","B","C","D"]
+    size: float = Field(ge=10, le=400)
+    motion: Literal["CLASSIC","NATURAL-LITE"]
+
 class SceneElement(StrictScene):
     id: str
     assetId: str
@@ -53,12 +59,18 @@ class SceneElement(StrictScene):
 
     exit: SceneExitConfiguration | None = Field(default=None, description="Optional exit after the final complete Illustration clip. Omit to stay until the Scene ends.")
 
+    hand: SceneHandConfiguration | None = Field(default=None, description="Optional original native hand for Draw; omit for no hand. Size is relative to paper height.")
+
     @model_validator(mode="after")
     def explicit_entrance_not_null(self):
         if "entrance" in self.model_fields_set and self.entrance is None:
             raise ValueError("A supplied entrance cannot be null; omit it for Draw strokes.")
         if "exit" in self.model_fields_set and self.exit is None:
             raise ValueError("A supplied exit cannot be null; omit it to stay until the Scene ends.")
+        if "hand" in self.model_fields_set and self.hand is None:
+            raise ValueError("A supplied hand cannot be null; omit it for no hand.")
+        if self.hand and self.entrance:
+            raise ValueError("Remove the drawing hand before choosing a non-Draw entrance.")
         return self
 
 class SceneClip(StrictScene):
@@ -287,6 +299,11 @@ class SceneSetEntrance(StrictScene):
     id: str
     entrance: SceneEntranceMode | None = Field(description="Whole settled Illustration entrance mode; null restores Draw strokes. B2 requires one complete clip; no timing changes.")
 
+class SceneSetHand(StrictScene):
+    op: Literal["setHand"]
+    id: str
+    hand: SceneHandConfiguration | None = Field(description="Drawing hand settings, or null to remove. Does not move timeline clips.")
+
 class SceneSetExit(StrictScene):
     op: Literal["setExit"]
     id: str
@@ -295,6 +312,10 @@ class SceneSetExit(StrictScene):
 class SceneRemove(StrictScene):
     op: Literal["remove"]
     id: str
+
+class SceneRemoveUnusedAsset(StrictScene):
+    op: Literal["removeUnusedAsset"]
+    assetId: str = Field(description="Exact Illustration asset ID; rejects if any element references it. Explicitly reclaim only an unused embedded resource.")
 
 class SceneDuplicate(StrictScene):
     op: Literal["duplicate"]
@@ -346,7 +367,7 @@ class SceneFitAndSplitTimelineZones(StrictScene):
     op: Literal["fitAndSplitTimelineZones"]
     clipId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,80}$")
 
-SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneSetSubtitles | SceneImportSubtitles | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneSetEntrance | SceneSetExit | SceneRemove | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
+SceneOperation = Annotated[SceneSetCanvas | SceneSetCamera | SceneSetAudio | SceneUpdateAudio | SceneMigrateAudioToTrack | SceneSetAudioTrack | SceneUpdateAudioTrack | SceneSetSubtitles | SceneImportSubtitles | SceneRename | SceneAdd | SceneAddExisting | SceneUpdate | SceneSetEntrance | SceneSetHand | SceneSetExit | SceneRemove | SceneRemoveUnusedAsset | SceneDuplicate | SceneLayer | SceneReorderLayers | SceneEnableTimeline | SceneSetTimeline | SceneEnableStrokeTimeline | SceneSplitTimelineClip | SceneSplitTimelineZones | SceneMergeTimelineClips | SceneReorderTimelineParts | SceneFitAndSplitTimelineZones, Field(discriminator="op")]
 
 class SceneEdit(SceneInput):
     expected: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -488,6 +509,25 @@ async def scene_timeline_frame(body: SceneFrameRequest) -> dict:
 async def scene_timeline_video(body: SceneVideoRequest, request: Request):
     from .scene_video import video_response
     return await video_response(body.scene.model_dump(exclude_none=True), body.profile, request, preflight_options=body.model_dump(exclude={"scene"}))
+
+class SceneGifRequest(SceneVideoRequest):
+    profile: Literal['preview'] = 'preview'
+    startFrame: int = Field(ge=0, lt=18000, description='Inclusive source frame, 30 fps.')
+    endFrameExclusive: int = Field(ge=1, le=18000, description='Exclusive source frame; range length 6–450, divisible by 3.')
+    expected: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$', description='Optional exact snapshot fingerprint.')
+
+
+@router.post('/timeline/gif/preflight', responses={**ERRORS, 200: gif_preflight_schema('scene')})
+async def scene_timeline_gif_preflight(body: SceneGifRequest) -> dict:
+    from .quick_gif import preflight, preflight_response
+    return preflight_response('scene', await preflight('scene', body.scene.model_dump(exclude_none=True), body.model_dump(exclude={'scene'})))
+
+
+@router.post('/timeline/gif', response_class=Response, responses={**ERRORS, 200: gif_schema('scene')})
+async def scene_timeline_gif(body: SceneGifRequest, request: Request):
+    from .quick_gif import gif_response
+    return await gif_response('scene', body.scene.model_dump(exclude_none=True), body.model_dump(exclude={'scene'}), request)
+
 class SceneTimelineInventory(SceneInput):
     elementId: str
 
