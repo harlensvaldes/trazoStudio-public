@@ -249,6 +249,24 @@ follow those edits. Do not invent automatic operations or rewrite
 Studio-owned key IDs. A valid populated legacy Scene without automatic
 ownership is opened in Manual mode. Existing native schema and renderer
 are unchanged.
+
+Studio selects the viewer frame by drawing-clip identity. Set camera captures
+the current bounded output-aspect view in a normalized fixed canvas pose,
+using standard native auto_fixed_* key IDs (Studio owns them). Such fixed
+shots stay on the canvas when the illustration moves or is scaled; Auto fit
+tracks illustration placement. Legacy Custom retains its relative behavior.
+Adjust shot on Fixed retains that policy; Auto fit restores tracking.
+Earlier Studio builds render valid keyframes unchanged, but may open Fixed
+ownership as Manual if they do not recognize its IDs. Basic/Advanced and
+timeline time zoom are view state only, not saved camera or timing changes.
+Headless authors must not manufacture Studio-owned identifiers.
+The Scene format picker changes only paper dimensions and reconciles
+automatic framing; it does not transform artwork or change drawing/audio
+timings. Use ordinary native document operations and explicit camera
+keyframes when authoring from Headless; do not infer Studio view gestures as
+new API operations. For fixed canvas framing and safe layout, inspect the
+actual native rendered frame and preflight checks.
+
 Use setHand with element id and hand {assetId,size,motion} or null to remove.
 Original A–D catalog; size 10–400 percent of paper reference; CLASSIC or
 NATURAL-LITE. Off by absence, no automatic enable from imported Illustration.

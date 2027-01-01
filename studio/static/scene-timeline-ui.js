@@ -8,6 +8,8 @@
     let position=0,expanded=true,drag=null,lastFingerprint=null,player=null,playerFingerprint=null,playing=false,rafId=null,anchorTime=0,anchorFrame=0,renderedFrame=-1,selectedClipId=null,splitOpen=false,splitOptions=new Map(),zonePlan=null,zoneFitPlan=null,zonePlanFingerprint=null,mergeOpen=false,mergePlan=null,mergeFingerprint=null,mergeSelectedId=null,mergeCandidates=new Map();
     let generation=0,prepareTask=null,pendingPlay=false,playToken=0,scrubTarget=null,scrubRaf=null,scrubWaiting=false,scrubPointer=null,warmTimer=null,warmIdle=null;
     let playerRequestedEdge=0,qualityTimer=null,qualityPending=false,lastScrubAt=-Infinity,rangeScrubbing=false;
+    const TimeScale=globalThis.TimelineViewScale,timeZoom=$('scene-timeline-zoom'),zoomIn=$('scene-time-zoom-in'),zoomOut=$('scene-time-zoom-out'),zoomFit=$('scene-time-zoom-fit'),zoomReadout=$('scene-time-zoom-readout');
+    let timeView=null,timeScaleRequested=null,timeViewSession=null,timeMeasureRaf=null,timeTicksRaf=null,timeMeasurePending=false,timeTickKey=null;
     const timeline=()=>h.scene().timeline,secs=n=>Number((n/FPS).toFixed(4)).toString(),frames=n=>Math.round(n*FPS);
     const audioUI=globalThis.SceneAudioUI.create(h,{track,scroll,pause:()=>{pendingPlay=false;playToken++;cancelScrub();pausePlayback();},seekAt:scrubFromPointer,blocked:()=>h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag),changed:()=>{h.syncDisabled();lock();}});
     const subtitleUI=globalThis.SceneSubtitlesUI.create(h,{position:()=>position,seekFrame:requestFrame,blocked:()=>h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag||audioUI.dragging())});
@@ -80,7 +82,11 @@
     const el=(tag,cls,text)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text!==undefined)a.textContent=text;return a;};
     // v2 clips identify a particular ordered subset, not just its element.
     // Selection is UI-only; composition selection still targets the illustration.
-    function chooseClip(c){selectedClipId=clipKey(c);closeSplit();closeZonePlan();closeMerge();h.select(c.elementId);}
+    function chooseClip(c){
+      // A regular clip selection is composition navigation, not a timeline seek.
+      leaveCameraEdit();if(!media.hidden||shotPreview||pendingPlay||scrubWaiting)clearMedia();
+      selectedClipId=clipKey(c);closeSplit();closeZonePlan();closeMerge();h.select(c.elementId);
+    }
     function selectedStrokeIds(){
       const c=currentClip();if(!c?.strokeIds)return [];
       const method=$('scene-timeline-split-method').value;
@@ -219,7 +225,9 @@
     }
 
     const Camera=globalThis.SceneCamera,cameraTrack=$('scene-camera-track'),cameraKeys=$('scene-camera-keyframes'),cameraOverlay=$('scene-camera-overlay'),cameraViewport=$('scene-camera-viewport'),paper=$('scene-paper');
-    let cameraEdit=false,cameraKeyId=null,cameraDrag=null,cameraKeyDrag=null,shotDraft=null,lastCameraMode=null;
+    let cameraEdit=false,cameraKeyId=null,cameraDrag=null,cameraKeyDrag=null,shotDraft=null,lastCameraMode=null,shotPreview=null,captureFeedbackTimer=null,captureRaf=null,advancedView=null,lastViewSession=null,lastViewMode=null;
+    const viewSwitch=$('scene-timeline-advanced'),viewLabel=$('scene-timeline-view'),cameraLabel=document.querySelector('.scene-camera-label'),trackGrid=track.closest('.scene-timeline-grid');
+    const captureGuide=$('scene-camera-capture-guide'),captureButton=$('scene-shot-from-view');
     const Shots=globalThis.SceneCameraShots;
     const cameraFrames=()=>h.scene().camera?.keyframes||[];
     const cameraKey=()=>cameraFrames().find(k=>k.id===cameraKeyId)||null;
@@ -227,15 +235,65 @@
     function setCameraNumber(id,value,factor=1){const input=$(id);input.value=String(Number((value*factor).toFixed(4)));input.dataset.original=input.value;}
     function readCameraNumber(id,original,factor=1){const input=$(id);return input.value===input.dataset.original?original:input.valueAsNumber/factor;}
     function renderCameraPose(draft=null){
-      cameraOverlay.hidden=!cameraEdit||!timeline();
-      if(cameraOverlay.hidden)return;
-      const key=cameraKey(),editable=Boolean(shotDraft)||!!key&&key.frameIndex===position;
-      const pose=draft||shotDraft?.pose||Camera.evaluate(h.scene().camera,position),{width,height}=h.scene().canvas,rect=Camera.rect(pose,width,height);
-      cameraOverlay.dataset.editable=String(editable);cameraOverlay.dataset.dragging=String(Boolean(cameraDrag));
+      const clip=h.autoCamera()&&currentClip(),passive=!cameraEdit&&!!clip&&expanded&&media.hidden&&!shotPreview;
+      cameraOverlay.hidden=!timeline()||(!cameraEdit&&!passive);
+      if(cameraOverlay.hidden){captureGuide.hidden=true;return;}
+      const key=cameraKey(),editable=cameraEdit&&(Boolean(shotDraft)||!!key&&key.frameIndex===position);
+      const pose=draft||shotDraft?.pose||Camera.evaluate(h.scene().camera,passive?clip.startFrame:position),{width,height}=h.scene().canvas,rect=Camera.rect(pose,width,height);
+      cameraOverlay.dataset.editable=String(editable);cameraOverlay.dataset.passive=String(passive);cameraOverlay.dataset.dragging=String(Boolean(cameraDrag));
       cameraViewport.style.left=(rect.x/width*100)+'%';cameraViewport.style.top=(rect.y/height*100)+'%';
       cameraViewport.style.width=(rect.width/width*100)+'%';cameraViewport.style.height=(rect.height/height*100)+'%';
-      cameraViewport.querySelector('.scene-camera-overlay-label').textContent='Camera framing · '+Number(pose.zoom.toFixed(2))+'×';
+      cameraViewport.querySelector('.scene-camera-overlay-label').textContent=passive?'Viewer frame · '+(Shots.modeFor(h.scene(),clip)==='fixed'?'Fixed':Shots.modeFor(h.scene(),clip)==='fit'?'Auto':'Custom'):(shotDraft?'Adjust viewer frame':'Camera framing')+' · '+Number(pose.zoom.toFixed(2))+'×';
+      renderCaptureGuide();
     }
+    function samePose(a,b){return !!a&&!!b&&['centerX','centerY','zoom'].every(key=>Math.abs(a[key]-b[key])<=1e-8);}
+    const captureTitle='Set camera to current view. Use Workspace zoom and pan to compose it first.';
+    function renderCaptureGuide(){
+      const clip=h.autoCamera()&&currentClip(),view=clip&&h.currentWorkspacePose();
+      const available=!!view&&expanded&&!cameraEdit&&!shotPreview&&media.hidden&&!cameraOverlay.hidden;
+      if(!available){captureGuide.hidden=true;return;}
+      const savedPose=Camera.evaluate(h.scene().camera,clip.startFrame);
+      // The blue frame is persistent; a dashed crop appears only when actual
+      // workspace navigation proposes a new view. Fitting shows the full paper.
+      const show=!view.fit&&!samePose(view.pose,savedPose);
+      captureGuide.hidden=!show;
+      if(!captureFeedbackTimer)captureButton.title=view.limited?captureTitle+' Paper or camera zoom limits constrain this view.':captureTitle;
+      if(!show)return;
+      const {width,height}=h.scene().canvas,rect=Camera.rect(view.pose,width,height);
+      captureGuide.style.left=(rect.x/width*100)+'%';captureGuide.style.top=(rect.y/height*100)+'%';
+      captureGuide.style.width=(rect.width/width*100)+'%';captureGuide.style.height=(rect.height/height*100)+'%';
+      captureGuide.querySelector('span').textContent=view.limited?'Current view · limited':'Current view';
+    }
+    function workspaceChanged(){
+      if(captureRaf!==null)return;
+      captureRaf=requestAnimationFrame(()=>{captureRaf=null;renderCaptureGuide();});
+    }
+    function captureFeedback(label,message){
+      if(captureFeedbackTimer!==null)clearTimeout(captureFeedbackTimer);
+      captureButton.textContent=label;captureButton.title=message;$('scene-shot-feedback').textContent=message;
+      captureFeedbackTimer=setTimeout(()=>{captureFeedbackTimer=null;captureButton.textContent='Set camera';renderCaptureGuide();},1800);
+    }
+    function setCameraToView(){
+      const clip=currentClip(),view=h.currentWorkspacePose();
+      if(!clip||!view||!h.autoCamera()||h.locked()||cameraEdit||shotPreview||!media.hidden||drag||cameraDrag||cameraKeyDrag||audioUI.dragging())return;
+      try{
+        const s=h.scene();
+        if(Shots.modeFor(s,clip)==='fixed'&&samePose(Camera.evaluate(s.camera,clip.startFrame),view.pose)){
+          captureFeedback('Already set',view.limited?'The camera already matches the bounded current view. No changes.':'The camera already matches your workspace view. No changes.');return;
+        }
+        const camera=Shots.build(s,s,{clip,mode:'fixed',pose:view.pose});
+        if(h.apply({op:'setCamera',camera},clip.elementId))captureFeedback(view.limited?'Set (limited)':'Camera set',view.limited?'Camera set to the current view within paper and zoom limits. Undo reverses it; Save keeps it.':'Camera set to your current view. Undo reverses it; Save keeps it.');
+      }catch(error){h.report(error);}
+    }
+    captureButton.onclick=setCameraToView;
+    function syncTimelineView(){
+      const session=h.workspaceSession(),auto=h.autoCamera();
+      if(lastViewSession!==session||lastViewMode!==auto){advancedView=!auto;lastViewSession=session;lastViewMode=auto;}
+      const visible=!!timeline()&&!!advancedView;
+      if(trackGrid.dataset.cameraVisible!==String(visible)){trackGrid.dataset.cameraVisible=String(visible);panel.dataset.cameraVisible=String(visible);h.fit();}
+      cameraTrack.hidden=cameraLabel.hidden=!visible;viewLabel.hidden=!timeline();viewSwitch.checked=!!advancedView;
+    }
+    viewSwitch.onchange=()=>{advancedView=viewSwitch.checked;syncTimelineView();renderCamera();};
     function syncCameraControls({fields=false}={}){
       const t=timeline(),keys=cameraFrames(),key=cameraKey(),exact=keyAtPosition(),editable=cameraEdit&&key?.frameIndex===position,locked=h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag);
       $('scene-camera-edit').setAttribute('aria-pressed',String(cameraEdit));
@@ -249,26 +307,33 @@
       $('scene-camera-form').hidden=!editable;
       const status=$('scene-camera-status');
       const auto=h.autoCamera();
-      $('scene-shot-frame').disabled=locked||!currentClip()||!auto;
-      $('scene-shot-frame').hidden=!auto;
-      $('scene-shot-hint').textContent=auto?'Automatic framing follows the selected drawing.':'Manual camera is preserved. Use Camera to enable automatic framing.';
+      const shot=currentClip(),showShot=auto&&!!shot&&expanded;
+      $('scene-shot-tools').hidden=!showShot;
+      captureButton.disabled=locked||audioUI.dragging()||!showShot||cameraEdit||!!shotPreview||!media.hidden;
+      $('scene-shot-frame').disabled=locked||audioUI.dragging()||!showShot;
+      $('scene-shot-frame').setAttribute('aria-pressed',String(!!shotDraft));
+      $('scene-shot-frame').textContent=shotDraft?'Done adjusting':'Adjust shot';
+      $('scene-shot-preview').disabled=locked||audioUI.dragging()||!showShot;
+      $('scene-shot-preview').textContent=shotPreview?'Back to canvas':'Preview shot';
+      $('scene-shot-preview').setAttribute('aria-pressed',String(!!shotPreview));
+      $('scene-shot-hint').textContent=auto?'The blue viewer frame shows what viewers see. Set camera fixes your current workspace view to the canvas; Auto follows illustration placement.':'Manual camera is preserved. Use Camera to enable automatic framing.';
       $('scene-shot-mode').textContent=auto?'Use manual camera':'Enable automatic framing';
-      $('scene-shot-mode').disabled=locked;
+      $('scene-shot-mode').disabled=locked;$('scene-shot-mode').hidden=auto&&!advancedView;viewSwitch.disabled=locked||!t;
       const overview=Shots.hasOverview(h.scene()),overviewPlan=auto?Shots.overviewPlan(h.scene()):null;
       $('scene-overview-controls').hidden=!auto;
       $('scene-overview-toggle').checked=overview;
-      $('scene-overview-toggle').disabled=locked||(!overview&&!overviewPlan?.ready);
+      $('scene-overview-toggle').disabled=locked||(!overview&&!overviewPlan?.ready);$('scene-overview-preview').hidden=!auto||!overview||advancedView;$('scene-overview-preview').disabled=locked||!overview;
       $('scene-overview-status').textContent=auto?(overviewPlan.ready?(overview?'Enabled · ':'')+'0.8 s smooth move; '+secs(overviewPlan.holdFrames)+' s final hold. '+(overviewPlan.outside.length?overviewPlan.outside.length+' illustration(s) extend beyond the paper; existing crop remains. ':'')+(overviewPlan.excluded.length?overviewPlan.excluded.length+' illustration(s) not visible at the end remain excluded.':''):overviewPlan.reason):'';
 
       $('scene-shot-draft').hidden=!shotDraft;$('scene-shot-guide').hidden=!!shotDraft;
-      $('scene-shot-guide').textContent=auto?'Automatic framing is saved with each drawing. Choose Frame selection to adjust it visually.':'Manual camera framing is preserved. Enable automatic framing only if you want to replace it.';
+      $('scene-shot-guide').textContent=auto?'Choose a drawing clip. Blue is the saved viewer frame. Zoom and pan, then Set camera to fix that view on the canvas. Adjust shot can resize it or restore Auto fit.':'Manual camera framing is preserved. Enable automatic framing only if you want to replace it.';
       $('scene-camera-advanced').hidden=auto;
       if(lastCameraMode!==auto){$('scene-camera-advanced').open=!auto;lastCameraMode=auto;}
       if(shotDraft){
         $('scene-shot-name').textContent=shotDraft.name+' · '+secs(shotDraft.clip.startFrame)+'–'+secs(shotDraft.clip.startFrame+shotDraft.clip.durationFrames)+' s';
-        $('scene-shot-status').textContent='Drag or resize the framing. Changes save automatically when you release. No clip timing changes.';
+        $('scene-shot-status').textContent='Drag the blue frame to move it, or drag a corner to make it tighter or wider. Changes apply on release; use Undo to reverse or Save to keep the project. Drawing timing stays unchanged.';
       }
-      for(const id of ['scene-shot-fit','scene-shot-full','scene-shot-cancel','scene-shot-match'])$(id).disabled=locked;
+      for(const id of ['scene-shot-fit','scene-shot-full','scene-shot-match'])$(id).disabled=locked;
       $('scene-shot-match').disabled=locked||!shotDraft||!timeline()?.clips.some(c=>c.startFrame<shotDraft.clip.startFrame);
       status.textContent=cameraEdit?(editable?'Drag the framing or corners. Apply numeric edits to this keyframe.':'Add a keyframe at this position to edit the framing.'):
         keys.length?'Camera framing applies in Play, View frame and MP4. Editor zoom remains independent.':'Camera off · Add a keyframe to frame your scene.';
@@ -282,17 +347,17 @@
       for(const button of cameraKeys.querySelectorAll('button'))button.disabled=h.locked()||Boolean(drag||cameraDrag);
     }
     function renderCamera(){
-      const t=timeline(),keys=cameraFrames();
+      const t=timeline(),keys=cameraFrames();syncTimelineView();
       if(!t){cameraEdit=false;cameraKeyId=null;shotDraft=null;}
       if(cameraKeyId&&!cameraKey())cameraKeyId=null;
       cameraKeys.replaceChildren();
       if(t&&h.autoCamera()){
         for(const c of t.clips){
-          const button=el('button','scene-camera-shot',h.scene().elements.find(e=>e.id===c.elementId)?.name||'Shot');
+          const name=h.scene().elements.find(e=>e.id===c.elementId)?.name||'Shot',button=el('button','scene-camera-shot',t.version===2?c.label:name);
           button.type='button';button.dataset.shotClip=clipKey(c);
           button.style.left=c.startFrame/t.durationFrames*100+'%';button.style.width=c.durationFrames/t.durationFrames*100+'%';
-          button.title='Edit the camera framing for this drawing';button.setAttribute('aria-label',button.title);
-          button.onclick=event=>{event.stopPropagation();selectedClipId=clipKey(c);h.select(c.elementId);openShot();};cameraKeys.append(button);
+          button.title='Adjust the viewer frame: '+(t.version===2?name+' / '+c.label:name);button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(clipKey(c)===selectedClipId));
+          button.onclick=event=>{event.stopPropagation();chooseClip(c);openShot();};cameraKeys.append(button);
         }
         if(Shots.hasOverview(h.scene())){
           const p=Shots.overviewPlan(h.scene()),button=el('button','scene-camera-shot scene-camera-overview','Final overview');
@@ -323,7 +388,7 @@
       cameraEdit=false;shotDraft=null;renderCamera();h.repaint();h.fit();
     }
     function selectCameraKey(key){
-      if(h.autoCamera()){const c=timeline()?.clips.find(c=>key&&key.frameIndex>=c.startFrame&&key.frameIndex<c.startFrame+c.durationFrames);if(c){h.select(c.elementId);selectedClipId=clipKey(c);$('scene-shot-frame').click();}return;}
+      if(h.autoCamera()){const c=timeline()?.clips.find(c=>key&&key.frameIndex>=c.startFrame&&key.frameIndex<c.startFrame+c.durationFrames);if(c){chooseClip(c);openShot();}return;}
       shotDraft=null;$("scene-camera-advanced").open=true;clearMedia();closeSplit();closeZonePlan();closeMerge();
       cameraEdit=true;cameraKeyId=key?.id||null;
       if(key)position=key.frameIndex;
@@ -345,25 +410,37 @@
       try{
         const clip=currentClip(),pose=Camera.evaluate(h.scene().camera,clip.startFrame);
         clearMedia();closeSplit();closeZonePlan();closeMerge();
-        shotDraft={clip:{...clip},pose,name:h.scene().elements.find(e=>e.id===clip.elementId).name,fingerprint:h.fingerprint()};
-        cameraEdit=true;cameraKeyId=null;position=clip.startFrame;
-        $('scene-context-camera').click();updatePlayhead();renderCamera();h.repaint();h.fit();
+        const name=h.scene().elements.find(e=>e.id===clip.elementId).name;
+        shotDraft={clip:{...clip},pose,name:timeline().version===2?name+' / '+clip.label:name,fingerprint:h.fingerprint()};
+        cameraEdit=true;cameraKeyId=null;
+        $('scene-context-camera').click();renderCamera();h.repaint();h.fit();
       }catch(error){h.report(error);}
     }
     function saveShot(mode,pose){
       if(!shotDraft||h.locked()||shotDraft.fingerprint!==h.fingerprint()||!currentClip()||clipKey(shotDraft.clip)!==clipKey(currentClip()))return;
       try{
-        const clip=shotDraft.clip,camera=Shots.build(h.scene(),h.scene(),{clip,mode,pose});
+        const clip=shotDraft.clip,nextMode=mode==='custom'&&Shots.modeFor(h.scene(),clip)==='fixed'?'fixed':mode,camera=Shots.build(h.scene(),h.scene(),{clip,mode:nextMode,pose});
         shotDraft=null;
-        if(h.apply({op:'setCamera',camera},h.selection()))h.notice('Camera framing updated automatically.','success');
+        if(h.apply({op:'setCamera',camera},h.selection()))h.notice('Viewer frame updated. Save to keep the project.','success');
         openShot();
       }catch(error){h.report(error);renderCamera();}
     }
-    $('scene-shot-frame').onclick=openShot;
+    function previewShot(){
+      if(shotPreview){clearMedia();return;}
+      const clip=currentClip();if(!clip||!h.autoCamera()||h.locked()||drag||cameraDrag||cameraKeyDrag||audioUI.dragging())return;
+      leaveCameraEdit();clearMedia();
+      // The final drawing frame is meaningful; a clip's start often shows no art.
+      // Keep the original cursor so Back returns to the exact editing position.
+      shotPreview={clipId:clipKey(clip),fingerprint:h.fingerprint(),oldPosition:position,workspace:h.captureWorkspace()};
+      h.fitShotPreview();renderCameraPose();syncCameraControls();
+      requestFrame(clip.startFrame+clip.durationFrames-1,{shot:true});
+    }
+    $('scene-shot-frame').onclick=()=>shotDraft?leaveCameraEdit():openShot();
+    $('scene-shot-preview').onclick=previewShot;
     $('scene-shot-fit').onclick=()=>saveShot('fit');
     $('scene-shot-full').onclick=()=>saveShot('full');
     $('scene-shot-match').onclick=()=>saveShot('same');
-    $('scene-shot-cancel').onclick=()=>leaveCameraEdit();
+    $('scene-overview-preview').onclick=()=>{const p=Shots.overviewPlan(h.scene());if(p.ready&&Shots.hasOverview(h.scene())&&!h.locked()){leaveCameraEdit();requestFrame(p.last);}};
     $('scene-overview-toggle').onchange=()=>{
       if(h.locked()||!h.autoCamera())return;
       try{
@@ -482,7 +559,7 @@
     // render request, or persisted field is needed to play or seek.
     function playbackControls(){
       const button=$('scene-timeline-play');
-      button.textContent=playing?'Pause':pendingPlay?'Cancel preview':!media.hidden&&position<timeline()?.durationFrames-1?'Resume':'Play';
+      button.textContent=playing?'Pause':pendingPlay?'Cancel preview':!shotPreview&&!media.hidden&&position<timeline()?.durationFrames-1?'Resume':'Play';
       button.setAttribute('aria-pressed',String(playing));
       button.title=playing?'Pause interactive preview':pendingPlay?'Cancel preview preparation':(!media.hidden?'Resume interactive preview':'Play an interactive preview');
       media.dataset.playing=String(playing);
@@ -539,6 +616,7 @@
     function releaseScrubPointer(){
       const active=scrubPointer;scrubPointer=null;
       if(active)try{if(active.target.hasPointerCapture(active.id))active.target.releasePointerCapture(active.id);}catch{}
+      syncTimeZoomControls();
     }
     function cancelPrepare(){
       const task=prepareTask;prepareTask=null;
@@ -548,6 +626,8 @@
     function clearMedia({dispose=false}={}){
       generation++;playToken++;pendingPlay=false;rangeScrubbing=false;cancelWarm();cancelScrub();releaseScrubPointer();cancelPrepare();
       pausePlayback();cancelQuality();media.hidden=true;display.hidden=true;$('scene-timeline-edit').hidden=true;renderedFrame=-1;
+      if(shotPreview){const previous=shotPreview;shotPreview=null;position=previous.oldPosition;h.restoreWorkspace(previous.workspace);updatePlayhead();}
+      renderCameraPose();syncCameraControls();
       if(dispose&&player){player.dispose();player=null;playerFingerprint=null;playerRequestedEdge=0;display.width=display.height=1;}
       playbackControls();
     }
@@ -559,8 +639,10 @@
       displayContext.clearRect(0,0,display.width,display.height);
       displayContext.drawImage(source,0,0);
       position=index;renderedFrame=index;display.dataset.frameIndex=String(index);display.dataset.activeClipId=frame.evaluation?.activeClipId||'';updatePlayhead();
-      media.hidden=false;display.hidden=false;$('scene-timeline-edit').hidden=false;
-      $('scene-timeline-media-badge').textContent=(frame.evaluation?.camera?'Camera preview':'Interactive preview')+' · '+source.width+'×'+source.height+' · '+secs(position)+' s';
+      const wasHidden=media.hidden;
+      media.hidden=false;display.hidden=false;$('scene-timeline-edit').hidden=!!shotPreview;
+      $('scene-timeline-media-badge').textContent=(shotPreview?'Shot preview':frame.evaluation?.camera?'Camera preview':'Interactive preview')+' · '+source.width+'×'+source.height+' · '+secs(position)+' s';
+      if(wasHidden){renderCameraPose();syncCameraControls();}
       playbackControls();return true;
     }
     function previewError(error){clearMedia({dispose:true});h.report(error);}
@@ -629,7 +711,7 @@
     async function playPause(){
       if(playing){pausePlayback();return;}
       if(h.locked()||drag||cameraDrag||cameraKeyDrag||audioUI.dragging()||!timeline()?.clips.length)return;
-      leaveCameraEdit();
+      if(shotPreview)clearMedia();leaveCameraEdit();
       if(pendingPlay){pendingPlay=false;playToken++;cancelPrepare();playbackControls();return;}
       cancelScrub();releaseScrubPointer();pendingPlay=true;
       const token=++playToken,version=generation;playbackControls();
@@ -655,15 +737,16 @@
         try{if(latest!==renderedFrame||media.hidden)drawLocal(latest);}catch(error){previewError(error);}
       });
     }
-    function requestFrame(target=position){
+    function requestFrame(target=position,{shot=false}={}){
       if(h.locked()||drag||cameraDrag||cameraKeyDrag||audioUI.dragging()||!timeline())return;
+      if(!shot&&shotPreview){const previous=shotPreview;shotPreview=null;h.restoreWorkspace(previous.workspace);syncCameraControls();$('scene-timeline-edit').hidden=media.hidden;}
       leaveCameraEdit();pendingPlay=false;playToken++;pausePlayback();lastScrubAt=performance.now();position=target;updatePlayhead();scrubTarget=position;scheduleQualityUpgrade();
       if(player&&playerFingerprint===lastFingerprint){scheduleScrub();return;}
       if(scrubWaiting){if(prepareTask){prepareTask.foreground=true;previewStatus('Preparing preview…');}return;}
       scrubWaiting=true;const token=generation;
       void preparePlayer().then(ready=>{
         if(token!==generation)return;
-        scrubWaiting=false;if(ready)scheduleScrub();else scrubTarget=null;
+        scrubWaiting=false;if(ready)scheduleScrub();else{scrubTarget=null;if(shotPreview)clearMedia();}
       });
     }
     function scrubFromPointer(event){
@@ -675,7 +758,7 @@
       if(h.locked()||drag||audioUI.dragging()||scrubPointer||!timeline()||event.button!==0)return;
       event.preventDefault();event.stopPropagation();
       const target=event.currentTarget;scrubPointer={id:event.pointerId,target};
-      target.focus({preventScroll:true});target.setPointerCapture(event.pointerId);scrubFromPointer(event);
+      target.focus({preventScroll:true});target.setPointerCapture(event.pointerId);syncTimeZoomControls();scrubFromPointer(event);
     }
     function moveScrubPointer(event){if(scrubPointer?.id===event.pointerId){event.preventDefault();scrubFromPointer(event);}}
     function finishScrubPointer(event,commit){
@@ -734,7 +817,7 @@
       // Do not disable the actively captured clip; pointerup must still arrive.
       for(const b of clips.querySelectorAll('button'))b.disabled=(h.locked()||Boolean(cameraDrag||cameraKeyDrag))&&!drag;
       for(const b of $('scene-visibility-track').querySelectorAll('button'))b.disabled=locked;
-      syncCameraControls();audioUI.lock();subtitleUI.lock();
+      syncCameraControls();audioUI.lock();subtitleUI.lock();syncTimeZoomControls();
     }
     function renderVisibility(){
       const s=h.scene(),t=s.timeline,e=s.elements.find(e=>e.id===h.selection()),lane=$('scene-visibility-track'),label=$('scene-visibility-label'),grid=lane.closest('.scene-timeline-grid');
@@ -752,16 +835,84 @@
         lane.append(button);
       }
     }
-    function renderRuler(t){
-      ruler.replaceChildren();
-      const seconds=t.durationFrames/FPS,step=seconds>180?30:seconds>60?10:seconds>30?5:seconds>15?2:1;
-      for(let sec=0;sec<seconds;sec+=step){const tick=el('span','scene-timeline-tick',sec+' s');tick.style.left=(sec*FPS/t.durationFrames*100)+'%';ruler.append(tick);}
-      track.style.width='max(100%, '+Math.max(1,Math.ceil(seconds*66))+'px)';
-      track.style.setProperty('--timeline-grid',(step*FPS/t.durationFrames*100)+'%');
+    // Single, transient horizontal scale: all lanes keep their original native
+    // frame-percentage positions. Zoom never enters SceneDocument or seeks.
+    function timeZoomBlocked(){
+      return h.locked()||Boolean(drag||cameraDrag||cameraKeyDrag||audioUI.dragging()||scrubPointer||rangeScrubbing);
     }
+    function syncTimeZoomControls(){
+      const visible=!!timeline()&&expanded,blocked=timeZoomBlocked(),locked=blocked||!timeView;
+      timeZoom.hidden=!visible;
+      zoomIn.disabled=!visible||locked||timeView.atMax;
+      zoomOut.disabled=!visible||locked||timeView.atFit;
+      zoomFit.disabled=!visible||locked;
+      zoomFit.setAttribute('aria-pressed',String(!!timeView?.atFit));
+      if(timeView){
+        zoomReadout.textContent=Number((timeView.pxPerFrame/timeView.fitScale).toFixed(1))+'×';
+        zoomReadout.title='About '+secs(Math.min(timeView.frameCount,timeView.viewport/timeView.pxPerFrame))+' s visible of '+secs(timeView.frameCount)+' s';
+      }
+      if(visible&&!blocked&&timeMeasurePending)scheduleTimeMeasure();
+    }
+    function renderTimeTicks(){
+      if(!timeView||!timeline()||!expanded)return;
+      const {major,minor}=TimeScale.tickSteps(timeView),ticks=TimeScale.ticks(timeView,scroll.scrollLeft);
+      const key=[timeView.frameCount,major,minor,ticks[0]?.frame,ticks.at(-1)?.frame].join(':');
+      if(timeTickKey===key)return;
+      timeTickKey=key;ruler.replaceChildren();
+      for(const row of ticks){
+        const tick=el('span','scene-timeline-tick',row.label);
+        tick.dataset.frame=String(row.frame);tick.style.left=(row.fraction*100)+'%';ruler.append(tick);
+      }
+      // The grid uses the same canonical frame fraction as ticks and clips.
+      track.style.setProperty('--timeline-grid',(minor/timeView.frameCount*100)+'%');
+    }
+    function renderRuler(t){
+      if(!t||!expanded)return;
+      const session=h.workspaceSession(),fresh=session!==timeViewSession;
+      if(fresh){timeViewSession=session;timeScaleRequested=null;timeView=null;timeTickKey=null;}
+      if(timeZoomBlocked()){timeMeasurePending=true;return;}
+      const next=TimeScale.resolve(t.durationFrames,scroll.clientWidth,timeScaleRequested);
+      if(!next){timeMeasurePending=true;return;}
+      timeMeasurePending=false;
+      const previous=timeView,anchor=previous?TimeScale.anchor(previous,scroll.scrollLeft,position):null;
+      const unchanged=previous&&previous.width===next.width&&previous.viewport===next.viewport&&previous.frameCount===next.frameCount;
+      timeView=next;
+      if(!unchanged){
+        // Freeze the pixel width during pointer gestures, even if the outer
+        // viewport resizes. ResizeObserver catches up after release.
+        track.style.minWidth='0px';track.style.width=next.width+'px';
+        scroll.scrollLeft=next.atFit?0:TimeScale.scrollForAnchor(next,anchor);
+        timeTickKey=null;
+      }
+      renderTimeTicks();syncTimeZoomControls();
+    }
+    function scheduleTimeMeasure(){
+      if(timeMeasureRaf!==null||!timeline()||!expanded)return;
+      timeMeasureRaf=requestAnimationFrame(()=>{
+        timeMeasureRaf=null;
+        if(timeZoomBlocked()){timeMeasurePending=true;return;}
+        renderRuler(timeline());
+      });
+    }
+    function setTimeZoom(direction){
+      if(!timeline()||!expanded||timeZoomBlocked())return;
+      // Measure before a command if resize/new scene has not yet rendered.
+      renderRuler(timeline());if(!timeView)return;
+      timeScaleRequested=direction===0?null:TimeScale.nextScale(timeView,direction);
+      renderRuler(timeline());
+    }
+    zoomOut.onclick=()=>setTimeZoom(-1);zoomIn.onclick=()=>setTimeZoom(1);zoomFit.onclick=()=>setTimeZoom(0);
+    scroll.addEventListener('scroll',()=>{
+      if(timeTicksRaf!==null)return;
+      timeTicksRaf=requestAnimationFrame(()=>{timeTicksRaf=null;renderTimeTicks();});
+    },{passive:true});
+    const timeResizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(scheduleTimeMeasure):null;
+    timeResizeObserver?.observe(scroll);
+    if(!timeResizeObserver)window.addEventListener('resize',scheduleTimeMeasure);
     function render(){
       const s=h.scene(),t=s.timeline,fp=h.fingerprint();
       if(shotDraft&&(shotDraft.fingerprint!==fp||shotDraft.clip.elementId!==h.selection()||!currentClip()||clipKey(shotDraft.clip)!==clipKey(currentClip()))){shotDraft=null;cameraEdit=false;h.repaint();}
+      if(shotPreview&&(!expanded||!h.autoCamera()||shotPreview.fingerprint!==fp||!currentClip()||shotPreview.clipId!==clipKey(currentClip())))clearMedia();
       if(lastFingerprint!==fp){clearMedia({dispose:true});lastFingerprint=fp;closeSplit();closeZonePlan();closeMerge();scheduleWarm();}
       panel.dataset.enabled=String(Boolean(t));$('scene-timeline-empty').hidden=!!t;$('scene-timeline-enable').hidden=!!t;$('scene-timeline-toggle').hidden=!t;
       $('scene-timeline-upgrade').hidden=t?.version!==1;
@@ -770,7 +921,7 @@
       if((!t||!expanded)&&(cameraEdit||shotDraft)){cameraEdit=false;shotDraft=null;h.repaint();}
       $('scene-timeline-body').hidden=!t||!expanded;$('scene-timeline-toggle').textContent=expanded?'Collapse':'Expand';$('scene-timeline-toggle').setAttribute('aria-expanded',String(expanded));
       $('scene-timeline-summary').textContent=t?secs(t.durationFrames)+' s · '+t.clips.length+(t.clips.some(c=>!isDraw(c))?(t.version===2?' parts':' elements')+' · drawing and entrances':t.version===2?' parts · stroke direction':' elements · drawing order'):'Drawing order independent of layer order';
-      if(!t){position=0;clips.replaceChildren();renderVisibility();renderCamera();audioUI.render();subtitleUI.render(fp);lock();return;}
+      if(!t){position=0;timeView=null;timeScaleRequested=null;timeViewSession=null;timeTickKey=null;timeMeasurePending=false;ruler.replaceChildren();clips.replaceChildren();renderVisibility();renderCamera();audioUI.render();subtitleUI.render(fp);lock();return;}
       seek.max=String(Math.max(0,t.durationFrames-1));updatePlayhead();renderRuler(t);
       const c=currentClip();selectedClipId=c?clipKey(c):null;setInput('scene-timeline-duration',t.durationFrames);setInput('scene-timeline-start',c?.startFrame);setInput('scene-timeline-clip-duration',c?.durationFrames);
       $('scene-timeline-start').required=Boolean(c);$('scene-timeline-clip-duration').required=Boolean(c);
@@ -895,8 +1046,8 @@
       const next={...t,durationFrames,clips:t.clips.map(clip=>clip===c?{...clip,startFrame:readInput('scene-timeline-start',clip.startFrame),durationFrames:readInput('scene-timeline-clip-duration',clip.durationFrames)}:clip)};
       commitSchedule(next,h.selection());
     };
-    seek.addEventListener('pointerdown',()=>{rangeScrubbing=true;});
-    for(const event of ['pointerup','pointercancel'])window.addEventListener(event,()=>{if(rangeScrubbing){rangeScrubbing=false;scheduleQualityUpgrade();}},true);
+    seek.addEventListener('pointerdown',()=>{rangeScrubbing=true;syncTimeZoomControls();});
+    for(const event of ['pointerup','pointercancel'])window.addEventListener(event,()=>{if(rangeScrubbing){rangeScrubbing=false;syncTimeZoomControls();scheduleQualityUpgrade();}},true);
     seek.oninput=()=>requestFrame(Number(seek.value));
     seek.onchange=()=>requestFrame(Number(seek.value));
     $('scene-timeline-prev-frame').onclick=()=>requestFrame(position-1);
@@ -988,12 +1139,12 @@
       else if(drag){event.preventDefault();event.stopPropagation();finishDrag({pointerId:drag.pointer},false);}
       else if(mergeOpen&&!h.locked()){event.preventDefault();event.stopPropagation();closeMerge();}
       else if(zonePlan&&!h.locked()){event.preventDefault();event.stopPropagation();closeZonePlan();}
-      else if((!media.hidden||pendingPlay||scrubWaiting)&&!h.locked()){event.preventDefault();event.stopPropagation();clearMedia();}
+      else if((shotPreview||!media.hidden||pendingPlay||scrubWaiting)&&!h.locked()){event.preventDefault();event.stopPropagation();clearMedia();}
     },true);
     if(typeof ResizeObserver==='function')new ResizeObserver(scheduleQualityUpgrade).observe($('scene-paper'));
     window.addEventListener('resize',scheduleQualityUpgrade);
-    window.addEventListener('pagehide',()=>{clearMedia({dispose:true});audioUI.dispose();});
-    return Object.freeze({render,lock,dragging:()=>Boolean(drag||cameraDrag||cameraKeyDrag||audioUI.dragging()),cameraEditing:()=>cameraEdit,clearMedia});
+    window.addEventListener('pagehide',()=>{clearMedia({dispose:true});audioUI.dispose();if(captureRaf!==null)cancelAnimationFrame(captureRaf);if(captureFeedbackTimer!==null)clearTimeout(captureFeedbackTimer);if(timeMeasureRaf!==null)cancelAnimationFrame(timeMeasureRaf);if(timeTicksRaf!==null)cancelAnimationFrame(timeTicksRaf);timeResizeObserver?.disconnect();});
+    return Object.freeze({render,lock,dragging:()=>Boolean(drag||cameraDrag||cameraKeyDrag||audioUI.dragging()),cameraEditing:()=>cameraEdit,shotPreviewing:()=>Boolean(shotPreview),previewing:()=>Boolean(!media.hidden||shotPreview||pendingPlay||scrubWaiting||scrubTarget!==null||scrubRaf!==null),workspaceChanged,clearMedia});
   }
   globalThis.SceneTimelineUI=Object.freeze({create});
 })();

@@ -81,3 +81,19 @@ test('native key limit refuses excess automatic parts and overview without mutat
  s.timeline.clips.push({elementId:'a1',clipId:'p128',startFrame:3840,durationFrames:30});
  const before=JSON.stringify(s);assert.throws(()=>S.build(s,s),/128 drawing clips/);assert.equal(JSON.stringify(s),before);
 });
+
+test('Set camera fixed viewport remains absolute while Auto and legacy Custom follow illustration',()=>{
+ const s=make(15);s.timeline.durationFrames=300;
+ // Two consecutive parts of the SAME illustration, independent authored poses.
+ s.timeline.clips=[{...s.timeline.clips[0],clipId:'first',durationFrames:45},{...s.timeline.clips[0],clipId:'second',startFrame:45,durationFrames:45},s.timeline.clips[1]];
+ s.camera=S.build(s,s);const fixed=C.clamp(.32,.43,2.4),clip=s.timeline.clips[1];
+ s.camera=S.build(s,s,{clip,mode:'fixed',pose:fixed});assert.equal(S.owned(s),true);assert.equal(S.modeFor(s,clip),'fixed');
+ const moved=copy(s);moved.elements[0].x+=60;moved.elements[0].scale*=1.2;moved.camera=S.build(s,moved);
+ assert.deepEqual(C.evaluate(moved.camera,45),fixed);assert.deepEqual(C.evaluate(moved.camera,89),fixed);
+ assert.notDeepEqual(C.evaluate(moved.camera,0),C.evaluate(s.camera,0));assert.equal(S.owned(moved),true);
+ assert.equal(S.modeFor(moved,moved.timeline.clips[1]),'fixed');
+ const automatic=S.build(moved,moved,{clip,mode:'fit'});assert.deepEqual(C.evaluate(automatic,45),S.fit(moved,'a1'));
+ const legacy={...s,camera:S.build(s,s,{clip,mode:'custom',pose:fixed})};const legacyMoved={...moved,camera:S.build(legacy,moved)};
+ assert.notDeepEqual(C.evaluate(legacyMoved.camera,45),fixed);assert.equal(S.modeFor(legacyMoved,clip),'custom');
+ assert.deepEqual(C.evaluate(S.manual(moved.camera),45),fixed);
+});

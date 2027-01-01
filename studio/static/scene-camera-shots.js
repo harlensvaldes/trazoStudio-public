@@ -7,7 +7,7 @@ const same=(a,b)=>a.centerX===b.centerX&&a.centerY===b.centerY&&a.zoom===b.zoom;
 const sorted=scene=>[...(scene.timeline?.clips||[])].sort((a,b)=>a.startFrame-b.startFrame);
 const token=c=>Canonical.sha256(JSON.stringify([c.elementId,c.clipId||null])).slice(0,32);
 const keyId=(c,mode,edge)=>'auto_'+mode+'_'+edge+'_'+token(c);
-const match=/^auto_(fit|custom|full|same)_(start|end)_([a-f0-9]{32})$/;
+const match=/^auto_(fit|custom|fixed|full|same)_(start|end)_([a-f0-9]{32})$/;
 function fit(scene,elementId){
   const e=scene.elements.find(x=>x.id===elementId),a=scene.assets.find(x=>x.id===e?.assetId);
   if(!e||!a)fail('Select an illustration to frame.');
@@ -92,9 +92,12 @@ function build(previous,next,override=null,overviewEnabled=hasOverview(previous)
   if(mode==='fit')pose=fit(next,c.elementId);
   else if(mode==='full')pose={...Camera.identity};
   else if(mode==='same')pose=prior.pose;
-  else if(mode==='custom'&&change?.pose)pose=Camera.clamp(change.pose.centerX,change.pose.centerY,change.pose.zoom);
+  else if((mode==='custom'||mode==='fixed')&&change?.pose)pose=Camera.clamp(change.pose.centerX,change.pose.centerY,change.pose.zoom);
+  // Set camera captures an absolute normalized paper viewport. Unlike the
+  // historical Custom mode it must never move when the illustration moves.
+  else if(mode==='fixed'&&record)pose=record.pose;
   else if(mode==='custom'&&record)pose=customPose(previous,next,record,c);
-  else fail('Custom framing requires a finite saved camera pose.');
+  else fail('Custom or fixed framing requires a finite saved camera pose.');
   const gap=prior?c.startFrame-prior.end-1:0,end=c.startFrame+c.durationFrames-1;
   keys.push({id:keyId(c,mode,'start'),frameIndex:c.startFrame,...pose,easing:prior&&gap===0?'cut':'smooth'},{id:keyId(c,mode,'end'),frameIndex:end,...pose,easing:'smooth'});
   prior={pose,end};

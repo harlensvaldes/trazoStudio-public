@@ -49,7 +49,8 @@
  .scene-artist-workspace .scene-workspace-head{height:42px}
  .scene-artist-workspace .scene-workspace-foot{min-height:36px;padding:4px 14px}
  .scene-artist-workspace .scene-stage{--scene-stage-pad:16px}
- .scene-artist-workspace .scene-timeline[data-enabled=true]:has(#scene-timeline-body:not([hidden])){display:flex;flex-direction:column;flex:0 1 var(--artist-timeline-size,316px);min-height:130px;overflow:hidden}
+ .scene-artist-workspace .scene-timeline[data-enabled=true]:has(#scene-timeline-body:not([hidden])){display:flex;flex-direction:column;flex:0 1 var(--artist-timeline-size,var(--artist-default-timeline-size,316px));min-height:130px;overflow:hidden}
+ .scene-artist-workspace #scene-timeline[data-camera-visible=false]{--artist-default-timeline-size:280px}
  .scene-artist-workspace #scene-timeline-body{display:flex;flex-direction:column;min-height:0;flex:1}
  .scene-artist-workspace .scene-timeline-head{min-height:36px;padding-block:3px;flex:none}
  .scene-artist-workspace .scene-timeline-tools{padding-block:3px 5px;flex:none}
@@ -76,3 +77,13 @@
 .scene-artist-workspace .scene-track-rack .scene-timeline-playhead::before,.scene-artist-workspace .scene-track-rack #scene-timeline-playhead-handle{top:var(--artist-track-scroll,0px)}
 .scene-artist-workspace .scene-track-rack .scene-timeline-label::before{content:'Time';grid-row:1;transform:translateY(var(--artist-track-scroll,0px));z-index:2;background:var(--ui-surface);font-size:10px;color:var(--ui-muted);padding:4px 10px;border-bottom:1px solid var(--ui-border)}
 .scene-artist-workspace .scene-context-panel{overflow-wrap:anywhere}
+
+/* Time scale is a separate editor view; one horizontal axis for every lane. */
+.scene-timeline-zoom{display:flex;align-items:center;gap:4px;flex:none;white-space:nowrap;color:var(--ui-muted);font-size:11px}
+.scene-timeline-zoom[hidden]{display:none!important}
+.scene-timeline-zoom .scene-icon-btn{min-width:28px;min-height:28px;padding:2px 6px}
+.scene-timeline-zoom .scene-btn{min-height:28px;padding:2px 8px;font-size:11px}
+.scene-timeline-zoom output{min-width:32px;text-align:center;font-variant-numeric:tabular-nums;color:var(--ui-text)}
+.scene-timeline-zoom button[aria-pressed=true]{border-color:var(--ui-selection-border);background:var(--ui-selected-bg)}
+.scene-timeline-zoom .scene-icon-btn:focus-visible,.scene-timeline-zoom .scene-btn:focus-visible{outline:2px solid var(--ui-focus);outline-offset:1px}
+@media(max-width:600px){.scene-timeline-head:has(.scene-timeline-zoom:not([hidden])){flex-wrap:wrap;gap:5px}}

@@ -6,8 +6,9 @@
   const API='/api/headless/scenes/',MAX_HISTORY=64,MIN_ZOOM=.1,MAX_ZOOM=3,ZOOM_STEP=1.25;
   let scene=D.create(),autoCamera=true,selection=null,past=[],future=[],cache=new Map(),saved=D.fingerprint(scene),busy=null,drag=null,savePending=false,layout={k:1,dx:0,dy:0};
   // Viewport state is editor-only: never passed to SceneDocument or persisted.
-  let timelineUI=null;
-  let viewZoom=1,viewFit=true,viewportFormat='',pan=null,spacePan=false,stageHovered=false,layerDrag=null;
+  let timelineUI=null,wheelScale=null;
+  const WHEEL_SCALE_IDLE_MS=180;
+  let viewZoom=1,viewFit=true,viewportFormat='',pan=null,spacePan=false,stageHovered=false,layerDrag=null,viewSession=0;
   const fingerprint=()=>D.fingerprint(scene);
   let titleRendered=null;
   const titleField=$('scene-title');
@@ -53,7 +54,7 @@
   $('scene-cancel').onclick=()=>{if(busy){busy.controller.abort();notice('Cancelling…','info',{dismiss:false});}};
   function assertActive(job){if(busy!==job||job.controller.signal.aborted)throw new DOMException('Cancelled','AbortError');}
   async function perform(message,work,{loading=false}={}){
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;const job={controller:new AbortController()};busy=job;notice(message,'info',{dismiss:false,cancel:true});syncDisabled();
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging())return;const job={controller:new AbortController()};busy=job;notice(message,'info',{dismiss:false,cancel:true});syncDisabled();
     if(loading){$('scene-loading-spinner').hidden=false;$('scene-layout').setAttribute('aria-busy','true');}
     try{if(loading){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));assertActive(job);}await work(job);}
     catch(error){if(error.name==='AbortError'||job.controller.signal.aborted)notice('Operation cancelled; the scene was not replaced.');else report(error);}
@@ -97,7 +98,7 @@
     if(result.trimmed){const status=$('scene-history-status');status.hidden=false;status.textContent='Older history trimmed: '+result.removedPast+' undo and '+result.removedFuture+' redo entries removed to bound retained resources.';}
   }
   function removeUnusedAsset(asset){
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging())return;
     try{
       const next=D.apply(scene,{op:'removeUnusedAsset',assetId:asset.id},{expected:fingerprint()});
       const projected=HistoryBudget.prune({current:next,past:[...past,{scene,selection}].slice(-MAX_HISTORY),future:[],cache});
@@ -115,7 +116,7 @@
     const camera=Auto.build(scene,next);return camera?D.apply(next,{op:'setCamera',camera}):next;
   }
   function changeAutoCamera(enabled){
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging()||enabled===autoCamera)return false;
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging()||enabled===autoCamera)return false;
     try{
       if(enabled&&scene.camera&&!Auto.owned(scene)&&!window.confirm('Replace existing manual camera framing with automatic shots? Undo restores the original camera.'))return false;
       let next=scene;
@@ -132,20 +133,20 @@
     return changed;
   }
   function apply(operation,nextSelection=selection){
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging())return false;
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging())return false;
     try{const next=autoApply(operation);return setScene(next,nextSelection);}
     catch(error){report(error);render();return false;}
   }
   function restoreHistory(direction){
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging())return;
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging())return;
     const source=direction==='undo'?past:future,target=direction==='undo'?future:past;
     const entry=source.pop();if(!entry)return;
     target.push({scene,selection,autoCamera});scene=entry.scene;autoCamera=entry.autoCamera??Auto.owned(scene);selection=entry.selection;pruneHistory();pruneCache();render();
   }
-  function select(id){if(layerDrag)return;selection=scene.elements.some(e=>e.id===id)?id:null;render();}
+  function select(id){if(layerDrag||wheelScale)return;selection=scene.elements.some(e=>e.id===id)?id:null;render();}
   function replaceScene(next,previewCache,fresh=false){
     for(const [id,entry] of cache)if(previewCache.get(id)!==entry)disposeEntry(entry);
-    scene=next;autoCamera=fresh||(!next.elements.length&&!next.camera)||Auto.owned(next);selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewFit=true;viewportFormat='';$('scene-history-status').hidden=true;$('scene-history-status').textContent='';titleRendered=null;render();
+    scene=next;autoCamera=fresh||(!next.elements.length&&!next.camera)||Auto.owned(next);selection=null;past=[];future=[];cache=previewCache;saved=fingerprint();viewSession++;viewFit=true;viewportFormat='';$('scene-history-status').hidden=true;$('scene-history-status').textContent='';titleRendered=null;render();
   }
   function download(blob,name){
     const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;a.hidden=true;document.body.append(a);
@@ -196,7 +197,7 @@
     if(busy||!tryReplace())return;replaceScene(D.create(),new Map(),true);notice('New scene. Choose the format and add your illustrations.');
   };
   $('scene-save').onclick=async()=>{
-    if(busy||drag||savePending||!commitTitleDraft())return;
+    if(busy||drag||wheelScale||savePending||!commitTitleDraft())return;
     const snapshot=scene,revision=fingerprint();savePending=true;syncDisabled();
     try{
       const result=await globalThis.ProjectSave.save({name:safeName(snapshot.title)+'.scene',extension:'.scene',isCurrent:()=>fingerprint()===revision&&!titleDraft(),
@@ -234,15 +235,56 @@
       titleField.blur();
     }
   };
-  $('scene-format').onchange=()=>{
-    const preset=D.FORMATS.find(f=>f.id===$('scene-format').value);
-    if(preset){$('scene-format-width').value=preset.width;$('scene-format-height').value=preset.height;}
-    formatDeliveryNote();
-  };
+  // Preset tiles use the canonical Scene format catalog, not the
+  // Illustration playback ratio catalog. Custom dimensions still use the same
+  // explicit application form and its native validation.
+  const sceneFormatTiles=new Map();
+  function markSceneFormat(id){
+    for(const [key,button] of sceneFormatTiles)button.setAttribute('aria-pressed',String(key===id));
+  }
+  function chooseSceneFormat(format){
+    if(format.id==='custom'){
+      markSceneFormat('custom');$('scene-format-width').focus();return;
+    }
+    const widthField=$('scene-format-width'),heightField=$('scene-format-height'),colorField=$('scene-background');
+    const backgroundDraft=colorField.value,committedBackground=scene.canvas.background;
+    widthField.value=format.width;heightField.value=format.height;identifyFormat();
+    // A repeat/draft reset is not a document operation. A preset changes only
+    // dimensions: never accidentally apply the separately edited color draft.
+    if(scene.canvas.width===format.width&&scene.canvas.height===format.height)return;
+    const changed=apply({op:'setCanvas',canvas:{width:format.width,height:format.height,background:committedBackground}});
+    if(backgroundDraft.toLowerCase()!==committedBackground.toLowerCase()){
+      colorField.value=backgroundDraft;$('scene-background-value').textContent=backgroundDraft.toUpperCase();
+    }
+    if(changed){const outside=!$('scene-format-outside-note').hidden;notice('Canvas format: '+format.width+' × '+format.height+' px. '+(outside?'Illustration bounds outside the paper; review composition.':'Artwork position and scale are unchanged.'),outside?'info':'success');}
+  }
+  for(const format of [...D.FORMATS,{id:'custom',label:'Custom dimensions',width:1,height:1}]){
+    const button=el('button','scene-format-tile');button.type='button';button.dataset.sceneFormat=format.id;
+    const label=format.id==='custom'?'Custom':ratioText(format.width,format.height);
+    button.title=format.id==='custom'?'Enter custom canvas dimensions':format.label+' · '+format.width+' × '+format.height+' px';
+    button.setAttribute('aria-label',format.id==='custom'?'Custom dimensions':button.title);
+    button.setAttribute('aria-pressed','false');
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),rect=document.createElementNS(svg.namespaceURI,'rect');
+    // Same frame silhouette geometry as Illustration's preview format picker.
+    const ratio=format.width/format.height,w=Math.min(30,24*ratio),h=Math.min(24,30/ratio);
+    svg.setAttribute('viewBox','0 0 36 30');svg.setAttribute('aria-hidden','true');
+    for(const [key,value] of Object.entries({x:(36-w)/2,y:(30-h)/2,width:w,height:h,rx:1.5}))rect.setAttribute(key,String(value));
+    svg.append(rect);button.append(svg,el('span','scene-format-name',label));
+    button.onclick=()=>chooseSceneFormat(format);
+    sceneFormatTiles.set(format.id,button);$('scene-format-choices').append(button);
+  }
+  function formatOutsideNote(w,h){
+    const note=$('scene-format-outside-note');
+    const valid=Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>=64&&h>=64&&w<=D.LIMITS.side&&h<=D.LIMITS.side&&w*h<=D.LIMITS.pixels;
+    const count=valid?scene.elements.filter(e=>e.visible&&C.corners(e,resourceFor(e)).some(p=>p.x< -1e-7||p.y< -1e-7||p.x>w+1e-7||p.y>h+1e-7)).length:0;
+    note.hidden=count===0;
+    const prefix=w!==scene.canvas.width||h!==scene.canvas.height?'If applied, ':'';
+    note.textContent=count?prefix+count+' visible '+(count===1?'illustration has bounds':'illustrations have bounds')+' outside the paper. Review composition; nothing is moved or resized automatically.':'';
+  }
   function identifyFormat(){
     const w=$('scene-format-width').valueAsNumber,h=$('scene-format-height').valueAsNumber;
-    $('scene-format').value=D.FORMATS.find(f=>f.width===w&&f.height===h)?.id||'custom';
-    formatDeliveryNote();
+    markSceneFormat(D.FORMATS.find(f=>f.width===w&&f.height===h)?.id||'custom');
+    formatDeliveryNote();formatOutsideNote(w,h);
   }
   function formatDeliveryNote(){
     const output=$('scene-format-delivery-limit'),status=Delivery.videoStatus({kind:'scene',canvas:{width:$('scene-format-width').valueAsNumber,height:$('scene-format-height').valueAsNumber},frames:1});
@@ -298,7 +340,7 @@
     return {mode,holdFrames,durationFrames};
   }
   function updateExitDraft(){
-    const e=current(),mode=$('scene-element-exit').value,enabled=mode!=='stay',locked=Boolean(busy||drag||pan||timelineUI?.dragging());
+    const e=current(),mode=$('scene-element-exit').value,enabled=mode!=='stay',locked=Boolean(busy||drag||pan||wheelScale||timelineUI?.dragging());
     const note=$('scene-exit-note');$('scene-exit-timing').hidden=!enabled;
     $('scene-exit-hold').disabled=locked||!e||!enabled;$('scene-exit-duration').disabled=locked||!e||!enabled||mode==='instant';
     $('scene-exit-hold').required=enabled;$('scene-exit-duration').required=enabled&&mode!=='instant';
@@ -337,8 +379,8 @@
     notice('Original Illustration download requested. Its strokes were not modified.','success');
   };
   function syncDisabled(){
-    const e=current(),index=e?scene.elements.findIndex(x=>x.id===e.id):-1,locked=Boolean(busy||drag||pan||timelineUI?.dragging());
-    const fixed=['scene-title','scene-new','scene-open','scene-save','scene-preview','scene-import','scene-empty-import','scene-format','scene-format-width','scene-format-height','scene-background'];
+    const e=current(),index=e?scene.elements.findIndex(x=>x.id===e.id):-1,locked=Boolean(busy||drag||pan||wheelScale||timelineUI?.dragging());
+    const fixed=['scene-title','scene-new','scene-open','scene-save','scene-preview','scene-import','scene-empty-import','scene-format-width','scene-format-height','scene-background'];
     for(const id of fixed)$(id).disabled=locked;$('scene-save').disabled=locked||savePending;
     $('scene-undo').disabled=locked||!past.length;$('scene-redo').disabled=locked||!future.length;
     for(const control of document.querySelectorAll('#scene-format-form button'))control.disabled=locked;
@@ -372,7 +414,7 @@
   }
   function startLayerDrag(event){
     const row=event.currentTarget,id=row.dataset.elementId;
-    if(busy||drag||pan||layerDrag||!id||scene.elements.length<2||!event.dataTransfer){event.preventDefault();return;}
+    if(busy||drag||pan||layerDrag||wheelScale||!id||scene.elements.length<2||!event.dataTransfer){event.preventDefault();return;}
     layerDrag={id,before:fingerprint()};
     row.dataset.layerDragging='true';
     event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);
@@ -468,16 +510,16 @@
   function sceneToScreen(){
     const scale=backingToScreen();return {x:scale.x*layout.k,y:scale.y*layout.k};
   }
-  function paint(override=null){
+  function paint(override=wheelScale?.next||null){
     if(canvas.width!==scene.canvas.width||canvas.height!==scene.canvas.height){canvas.width=scene.canvas.width;canvas.height=scene.canvas.height;}
     layout=C.draw(ctx,scene,imageMap(),{selection:timelineUI?.cameraEditing()?null:selection,override,editorScale:backingToScreen()});
   }
   function ratioText(w,h){const gcd=(a,b)=>{while(b){const t=a%b;a=b;b=t;}return a;},v=gcd(w,h);return (w/v)+':'+(h/v);}
   function syncZoomControls(){
-    const locked=Boolean(busy||drag||pan||timelineUI?.dragging());
+    const locked=Boolean(busy||drag||pan||wheelScale||timelineUI?.dragging()||timelineUI?.shotPreviewing());
     $('scene-zoom-value').textContent=Math.round(viewZoom*100)+' %';
     $('scene-fit').dataset.mode=viewFit?'fit':'manual';
-    $('scene-fit').title=(viewFit?'Fit to viewport':'Editor zoom')+' · '+Math.round(viewZoom*100)+' %';
+    $('scene-fit').title=(viewFit?'Fit workspace to viewport':'Workspace zoom')+' · '+Math.round(viewZoom*100)+' %. Does not change the video framing.';
     $('scene-fit-mode').hidden=!viewFit;
     $('scene-zoom-fit').setAttribute('aria-pressed',String(viewFit));
     $('scene-zoom-fit').disabled=locked;
@@ -509,14 +551,34 @@
         y=rect.top+(anchor.world.y*layout.k+layout.dy)*rect.height/canvas.height;
       stage.scrollLeft+=x-anchor.clientX;stage.scrollTop+=y-anchor.clientY;
     }
-    if(repaint&&changed)paint(drag?.next||null);
-    syncZoomControls();
+    if(repaint&&changed)paint(drag?.next||wheelScale?.next||null);
+    syncZoomControls();timelineUI?.workspaceChanged();
+  }
+  function captureWorkspace(){return {session:viewSession,format:viewportFormat,fit:viewFit,zoom:viewZoom,left:stage.scrollLeft,top:stage.scrollTop};}
+  function currentWorkspacePose(){
+    const Camera=globalThis.SceneCamera,box=paper.getBoundingClientRect(),r=stage.getBoundingClientRect();
+    if(box.width<=0||box.height<=0||stage.clientWidth<=0||stage.clientHeight<=0)return null;
+    // The largest output-aspect crop inside the usable stage, not the
+    // browser window, scrollbars, or the full arbitrary workspace rectangle.
+    if(viewFit)return {pose:{...Camera.identity},limited:false,fit:true};
+    const style=getComputedStyle(scrollSpace),left=parseFloat(style.paddingLeft||0),right=parseFloat(style.paddingRight||0),top=parseFloat(style.paddingTop||0),bottom=parseFloat(style.paddingBottom||0);
+    const w=stage.clientWidth-left-right,h=stage.clientHeight-top-bottom;if(w<=0||h<=0)return null;
+    const cx=r.left+stage.clientLeft+left+w/2,cy=r.top+stage.clientTop+top+h/2;
+    const centerX=(cx-box.left)/box.width,centerY=(cy-box.top)/box.height,zoom=Math.max(1,box.width/w,box.height/h);
+    const pose=Camera.clamp(centerX,centerY,zoom),limited=Math.abs(pose.centerX-centerX)>1e-8||Math.abs(pose.centerY-centerY)>1e-8||Math.abs(pose.zoom-zoom)>1e-8;
+    return {pose,limited,fit:false};
+  }
+  function fitShotPreview(){viewFit=true;fit();}
+  function restoreWorkspace(state){
+    if(!state||state.session!==viewSession||state.format!==viewportFormat)return;
+    viewFit=state.fit;viewZoom=state.zoom;fit();
+    if(!viewFit){stage.scrollLeft=state.left;stage.scrollTop=state.top;}
   }
   function viewportCenter(){
     const r=stage.getBoundingClientRect();return {clientX:r.left+stage.clientWidth/2,clientY:r.top+stage.clientHeight/2};
   }
   function zoomBy(factor,location=viewportCenter()){
-    if(busy||drag||pan||!Number.isFinite(factor)||factor<=0)return;
+    if(busy||drag||pan||wheelScale||timelineUI?.dragging()||timelineUI?.shotPreviewing()||!Number.isFinite(factor)||factor<=0)return;
     if((factor<1&&viewZoom<=MIN_ZOOM)||(factor>1&&viewZoom>=MAX_ZOOM))return;
     const target=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,viewZoom*factor));
     if(Math.abs(target-viewZoom)<1e-10)return;
@@ -525,14 +587,40 @@
   }
   $('scene-zoom-out').onclick=()=>zoomBy(1/ZOOM_STEP);
   $('scene-zoom-in').onclick=()=>zoomBy(ZOOM_STEP);
-  $('scene-zoom-fit').onclick=()=>{if(!busy&&!drag&&!pan){viewFit=true;fit();}};
-  stage.addEventListener('wheel',event=>{
-    if(!event.ctrlKey)return;
-    // Only the scene viewport consumes Ctrl+wheel; everywhere else the
-    // browser's own zoom shortcuts remain available.
+  $('scene-zoom-fit').onclick=()=>{if(!busy&&!drag&&!pan&&!wheelScale&&!timelineUI?.dragging()&&!timelineUI?.shotPreviewing()){viewFit=true;fit();}};
+  stage.addEventListener('scroll',()=>timelineUI?.workspaceChanged(),{passive:true});
+  function finishWheelScale(commit){
+    const gesture=wheelScale;if(!gesture)return;
+    clearTimeout(gesture.timer);wheelScale=null;
+    const changed=gesture.next.scale!==gesture.original;
+    // Stale selection/revision is never silently modified.
+    if(commit&&changed&&selection===gesture.id&&fingerprint()===gesture.fingerprint){if(!apply({op:'update',id:gesture.id,changes:{scale:gesture.next.scale}},gesture.id))render();}
+    else render();
+  }
+  function wheelScaleSelection(event,delta){
+    const e=current(),blocked=busy||drag||pan||layerDrag||savePending||spacePan||timelineUI?.dragging()||timelineUI?.cameraEditing()||timelineUI?.previewing()||event.shiftKey||event.altKey||event.metaKey;
+    // Use the ordinary visible hit test; never scale another object, an empty
+    // area, timeline, preview, or camera handles just because an item is selected.
+    const view=wheelScale?{...scene,elements:scene.elements.map(item=>item.id===wheelScale.id?{...item,...wheelScale.next}:item)}:scene;
+    const hit=event.target===canvas&&!blocked&&e?.visible&&Number.isFinite(delta)&&delta!==0?point(event):null;
+    if(!hit||C.hit(view,hit.x,hit.y)!==e.id){if(wheelScale)finishWheelScale(true);return;}
     event.preventDefault();
+    const prior=wheelScale?.next.scale??e.scale;
+    const scale=Math.max(.001,Math.min(100,prior*Math.exp(Math.max(-.35,Math.min(.35,-delta*.0015)))));
+    if(!wheelScale){if(scale===prior)return;wheelScale={id:e.id,original:e.scale,fingerprint:fingerprint(),next:{id:e.id,scale},timer:null};syncDisabled();}
+    else {clearTimeout(wheelScale.timer);wheelScale.next={id:e.id,scale};}
+    // Visual draft only, same drawing layer/centre/geometry. A single native
+    // operation and its automatic camera reconciliation occur after the burst.
+    paint(wheelScale.next);
+    $('scene-selection-meta').textContent=e.name+' · Scale '+displayNumber(scale*100,2)+' %';
+    wheelScale.timer=setTimeout(()=>finishWheelScale(true),WHEEL_SCALE_IDLE_MS);
+  }
+  stage.addEventListener('wheel',event=>{
     const multiplier=event.deltaMode===1?16:event.deltaMode===2?stage.clientHeight:1;
     const delta=event.deltaY*multiplier;
+    if(!event.ctrlKey){wheelScaleSelection(event,delta);return;}
+    // Ctrl+wheel continues to navigate the workspace, never the illustration.
+    event.preventDefault();if(wheelScale)finishWheelScale(true);
     if(delta)zoomBy(Math.exp(Math.max(-2,Math.min(2,-delta*.002))),event);
   },{passive:false});
 
@@ -554,7 +642,7 @@
     return ['ew-resize','nwse-resize','ns-resize','nesw-resize'][((Math.round(angle/(Math.PI/4))%4)+4)%4];
   }
   function hoverCursor(event){
-    if(busy||pan||spacePan){canvas.style.cursor='default';return;}
+    if(busy||pan||wheelScale||spacePan){canvas.style.cursor='default';return;}
     const p=point(event),e=current(),handle=C.hitHandle(scene,selection,p.x,p.y,sceneToScreen());
     canvas.style.cursor=handle&&e?cursorForCorner(e,resourceFor(e),handle):C.hit(scene,p.x,p.y)?'grab':'default';
   }
@@ -580,7 +668,8 @@
     }else render();
   }
   canvas.addEventListener('pointerdown',event=>{
-    if(busy||event.button!==0||drag||pan||spacePan||timelineUI?.dragging())return;
+    if(wheelScale&&event.button===0&&!spacePan)finishWheelScale(true);
+    if(busy||event.button!==0||drag||pan||wheelScale||spacePan||timelineUI?.dragging())return;
     const p=point(event),handle=C.hitHandle(scene,selection,p.x,p.y,sceneToScreen());
     if(handle){
       // Handles belong to the selection, even if another layer is drawn above it.
@@ -619,7 +708,8 @@
   stage.addEventListener('pointerenter',()=>{stageHovered=true;});
   stage.addEventListener('pointerleave',()=>{stageHovered=false;});
   stage.addEventListener('pointerdown',event=>{
-    if(busy||drag||pan||!(event.button===1||(spacePan&&event.button===0)))return;
+    if(wheelScale&&(event.button===1||(spacePan&&event.button===0)))finishWheelScale(true);
+    if(busy||drag||pan||wheelScale||timelineUI?.dragging()||timelineUI?.shotPreviewing()||!(event.button===1||(spacePan&&event.button===0)))return;
     if(event.target instanceof Element&&event.target.closest('button,input,select,textarea,a'))return;
     event.preventDefault();event.stopPropagation();
     pan={pointer:event.pointerId,x:event.clientX,y:event.clientY,left:stage.scrollLeft,top:stage.scrollTop};
@@ -634,8 +724,10 @@
   stage.addEventListener('lostpointercapture',event=>finishPan(event.pointerId));
   stage.addEventListener('auxclick',event=>{if(event.button===1)event.preventDefault();});
   document.addEventListener('keydown',event=>{
+    if(wheelScale&&(event.key==='Escape'||((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'))){event.preventDefault();event.stopImmediatePropagation();finishWheelScale(false);return;}
+    if(wheelScale&&event.code==='Space')finishWheelScale(true);
     if(event.key==='Escape'&&pan){event.preventDefault();event.stopPropagation();finishPan(pan.pointer,true);return;}
-    if(event.code!=='Space'||busy||drag||pan)return;
+    if(event.code!=='Space'||busy||drag||pan||wheelScale)return;
     if(event.target instanceof Element&&event.target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
     if(!stageHovered&&!stage.contains(document.activeElement))return;
     event.preventDefault();spacePan=true;setPanReady();
@@ -644,10 +736,10 @@
     if(event.code!=='Space'||!spacePan)return;
     event.preventDefault();spacePan=false;setPanReady();
   },true);
-  window.addEventListener('blur',()=>{spacePan=false;setPanReady();if(pan)finishPan(pan.pointer);});
+  window.addEventListener('blur',()=>{spacePan=false;setPanReady();if(wheelScale)finishWheelScale(true);if(pan)finishPan(pan.pointer);});
 
   canvas.addEventListener('keydown',event=>{
-    if(busy||timelineUI?.cameraEditing())return;
+    if(busy||wheelScale||timelineUI?.cameraEditing())return;
     if(event.key==='Escape'){event.preventDefault();if(drag)finishDrag({pointerId:drag.pointer},false);else select(null);return;}
     if(drag)return;
     const direction={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key],e=current();
@@ -655,13 +747,13 @@
     event.preventDefault();const step=event.shiftKey?10:1;apply({op:'update',id:e.id,changes:{x:e.x+direction[0]*step,y:e.y+direction[1]*step}});
   });
   document.addEventListener('keydown',event=>{
-    if(busy||drag||pan||layerDrag||timelineUI?.dragging()||event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
+    if(busy||drag||pan||layerDrag||wheelScale||timelineUI?.dragging()||event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
     if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();restoreHistory(event.shiftKey?'redo':'undo');}
     else if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='y'){event.preventDefault();restoreHistory('redo');}
-    else if(event.key==='Delete'&&current()){event.preventDefault();$('scene-remove').click();}
+    else if(event.key==='Delete'&&current()){event.preventDefault();if(!timelineUI?.cameraEditing()&&!timelineUI?.shotPreviewing())$('scene-remove').click();}
   });
-  window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag||savePending){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(dirty()||busy||drag||wheelScale||savePending){event.preventDefault();event.returnValue='';}});
   if(typeof ResizeObserver==='function')new ResizeObserver(()=>fit()).observe(stage);else window.addEventListener('resize',fit);
-  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,autoCamera:()=>autoCamera,changeAutoCamera,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint()});
+  timelineUI=globalThis.SceneTimelineUI.create({scene:()=>scene,autoCamera:()=>autoCamera,changeAutoCamera,selection:()=>selection,select,apply,perform,post,verifiedPng,download,safeName,notice,report,fingerprint,assertActive,canonical:Canonical,entranceLabel,exitLabel,locked:()=>Boolean(busy||drag||pan||layerDrag||wheelScale),syncDisabled,fit:()=>requestAnimationFrame(fit),repaint:()=>paint(),captureWorkspace,currentWorkspacePose,fitShotPreview,restoreWorkspace,workspaceSession:()=>viewSession});
   render();
 })();

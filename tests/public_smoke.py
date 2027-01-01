@@ -239,6 +239,18 @@ with live() as c:
             subprocess.run([executable,test],env=ui_env,check=True)
     if os.environ.get('TRAZO_PUBLIC_CAMERA_UI')=='1':
         subprocess.run([executable,'tests/smoke_scene_camera_auto.py'],env={**os.environ,'TRAZO_SCENE_TEST_URL':c.base},check=True)
+    if os.environ.get('TRAZO_PUBLIC_SCENE_UX_UI')=='1':
+        ux=root/'.work/public-scene-ux';ux.mkdir(parents=True,exist_ok=True)
+        for folder in ('camera','wheel','time-zoom','format'):(ux/folder).mkdir(exist_ok=True)
+        common={**os.environ,'TRAZO_SCENE_TEST_URL':c.base,'TRAZO_CAMERA_VIEWER_EVIDENCE':str(ux/'camera')}
+        subprocess.run(['node','tests/scene-camera-viewer-fixture.cjs',str(ux/'camera')],env=common,check=True)
+        for test in ('tests/smoke_scene_camera_viewer_frame.py','tests/smoke_scene_camera_set_view.py','tests/smoke_scene_camera_viewer_adversarial.py','tests/smoke_scene_camera_basic_advanced.py'):
+            subprocess.run([executable,test],env=common,check=True)
+        subprocess.run([executable,'tests/smoke_scene_wheel_scale.py'],env={**common,'TRAZO_WHEEL_EVIDENCE':str(ux/'wheel')},check=True)
+        subprocess.run(['node','tests/scene-timeline-zoom-fixture.cjs',str(ux/'camera'/'captions-exit.scene'),str(ux/'time-zoom'/'timeline-zoom.scene')],env=common,check=True)
+        subprocess.run([executable,'tests/smoke_scene_timeline_zoom.py'],env={**common,'TRAZO_TIME_ZOOM_EVIDENCE':str(ux/'time-zoom')},check=True)
+        subprocess.run([executable,'tests/smoke_scene_format_picker.py'],env={**common,'TRAZO_FORMAT_QA_URL':c.base,'TRAZO_FORMAT_QA_OUT':str(ux/'format')},check=True)
+        print('PUBLIC SCENE UX VIEWER, WHEEL, TIMELINE ZOOM AND FORMAT PASS')
     print('PUBLIC ENTRANCE ALL MODES + STRICT PREFLIGHT MP4 PASS')
     print('PUBLIC SCENE + CONTRACT SMOKE PASS')
  finally:call('DELETE',sess)

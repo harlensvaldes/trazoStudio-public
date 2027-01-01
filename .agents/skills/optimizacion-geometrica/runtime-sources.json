@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "snapshot": "PUBLIC-SCENE-CAMERA-AUTO-RUNTIME",
+  "snapshot": "PUBLIC-SCENE-ARTIST-UX-RUNTIME",
   "scope": "Installed skill checks current organization and compaction source pins; historical releases remain unchanged",
   "extensions": [
     "TS-ENGINE-GEOMETRIC-DIAGNOSTICS-001",
@@ -299,7 +299,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "e4040ba386d3d93040f824ab84debac05d004a3ea5506e0d7881cb94ae2df295"
+      "sha256Lf": "cef1d79814443887ee9c22a76448ebdcec2775763e9fc827227846de23e4d2a6"
     },
     {
       "path": "studio/static/project-save.js",

@@ -112,6 +112,17 @@
 @media(max-width:1180px){.scene-pan-hint{display:none}}
 @media(max-width:700px){.scene-workspace-foot{padding-inline:8px;gap:6px}.scene-zoom-controls{gap:2px}.scene-zoom-readout{min-width:40px}}
 .scene-form{display:grid;gap:7px;margin:0}
+.scene-format-label{font-size:11px;font-weight:600;color:var(--ui-muted)}
+.scene-format-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:100%;min-width:0}
+.scene-format-tile{min-width:0;min-height:60px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid var(--ui-border);border-radius:7px;background:var(--ui-panel);color:var(--ui-text)}
+.scene-format-tile:hover:not(:disabled){background:var(--ui-surface-hover)}
+.scene-format-tile[aria-pressed=true],.scene-format-tile[aria-pressed=true]:hover:not(:disabled){border:1px solid var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent);background:var(--ui-selected-bg);color:var(--ui-accent-ink)}
+.scene-format-tile:disabled{opacity:.42;cursor:not-allowed}
+.scene-format-tile svg{width:36px;height:30px;max-width:100%;stroke-width:1.8}
+.scene-format-tile[data-scene-format=custom] rect{stroke-dasharray:3 2}
+.scene-format-name{font-size:11px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scene-format-hint{margin:0 0 3px;color:var(--ui-muted);font-size:11px;line-height:1.4}
+.scene-form .scene-format-outside{margin:4px 0;color:var(--ui-warning);background:var(--ui-warning-bg);border:1px solid var(--ui-warning-border);border-radius:5px;padding:6px 8px;overflow-wrap:anywhere}
 .scene-entrance-form{margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid var(--ui-border)}
 .scene-entrance-note{font-size:11px;line-height:1.45;color:var(--ui-muted);margin:0}
 .scene-entrance-note[data-blocked="true"]{font-weight:600}
@@ -252,6 +263,37 @@
 .scene-camera-handle[data-corner=se]{bottom:-2px;right:-2px;cursor:nwse-resize}
 .scene-camera-handle[data-corner=sw]{bottom:-2px;left:-2px;cursor:nesw-resize}
 .scene-camera-overlay[data-editable=false] .scene-camera-handle{display:none}
+/* A selected drawing reveals its actual crop without taking over object gestures. */
+.scene-camera-overlay[data-passive=true],.scene-camera-overlay[data-passive=true] .scene-camera-viewport{pointer-events:none}
+.scene-camera-overlay[data-passive=true] .scene-camera-viewport{border-width:2px;box-shadow:none}
+.scene-camera-overlay[data-passive=true] .scene-camera-cross{display:none}
+.scene-camera-overlay-label{max-width:calc(100% - 6px);overflow:hidden;text-overflow:ellipsis}
+.scene-camera-overlay[data-editable=true] .scene-camera-overlay-label{top:12px;left:8px;max-width:calc(100% - 16px)}
+.scene-shot-tools{display:flex;align-items:center;gap:4px;flex:none}
+.scene-shot-tools[hidden]{display:none}
+.scene-shot-tools .scene-btn{font-size:11px!important;white-space:nowrap;padding-inline:8px}
+.scene-shot-tools .scene-btn[aria-pressed=true]{border-color:#297ba8;background:var(--ui-selected-bg)}
+.scene-shot-tools .scene-capture-btn{color:#185577;border-color:#297ba8;font-weight:650}
+[data-theme=dark] .scene-shot-tools .scene-capture-btn{color:#91d5f6}
+.scene-camera-capture-guide{position:absolute;border:2px dashed #6d7980;box-shadow:0 0 0 1px #fff8;pointer-events:none}
+.scene-camera-capture-guide span{position:absolute;bottom:2px;left:2px;max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;font-weight:600;background:#4b5861;color:#fff;padding:3px 6px;border-radius:4px}
+.scene-camera-feedback{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.scene-timeline-view{display:flex;align-items:center;gap:6px;flex:none;font-size:11px;color:var(--ui-muted);white-space:nowrap;cursor:pointer}
+.scene-timeline-view[hidden],.scene-camera-label[hidden],.scene-camera-track[hidden]{display:none!important}
+.scene-timeline-view input{appearance:none;display:inline-block;width:28px;height:16px;border:1px solid var(--ui-border);background:var(--ui-control-border);border-radius:10px;position:relative;cursor:pointer;margin:0}
+.scene-timeline-view input::after{content:'';position:absolute;inset:2px auto 2px 2px;width:10px;background:white;border-radius:50%;box-shadow:0 1px 3px #0005}
+.scene-timeline-view input:checked{background:#297ba8;border-color:#297ba8}
+.scene-timeline-view input:checked::after{left:14px}
+.scene-timeline-view input:focus-visible{outline:2px solid var(--ui-focus);outline-offset:3px}
+.scene-timeline-view input:disabled{opacity:.5;cursor:default}
+.scene-timeline-view:has(input:not(:checked)) span:first-child,.scene-timeline-view:has(input:checked) span:last-child{font-weight:650;color:var(--ui-text)}
+
+
+.scene-workspace-zoom-label{white-space:nowrap;color:var(--ui-muted);font-size:10px;font-weight:600;margin-right:2px}
+@media(max-width:1180px){.scene-pan-hint{display:none}}
+@media(min-width:701px) and (max-width:1050px){.scene-workspace-head{gap:5px}.scene-workspace-head:has(.scene-shot-tools:not([hidden])) .scene-workspace-meta{display:none}.scene-workspace-head #scene-preview{margin-left:auto}.scene-shot-tools .scene-btn{padding-inline:6px}.scene-workspace-foot{gap:5px}}
+@media(max-width:420px){.scene-workspace-head:has(.scene-shot-tools:not([hidden])) .scene-workspace-meta{display:none}.scene-workspace-head:has(.scene-shot-tools:not([hidden])) #scene-preview span{display:none}}
+
 .scene-timeline-track{height:112px}
 .scene-timeline-clips{bottom:36px}
 .scene-timeline-label{display:grid;grid-template-rows:23px 53px 36px;padding:0;gap:0;align-items:stretch}
@@ -414,10 +456,29 @@
 #scene-camera-advanced{border-top:1px solid var(--ui-border);padding-top:10px;margin-top:8px}
 #scene-camera-advanced summary{cursor:pointer;color:var(--ui-muted);font-size:12px;padding:4px 0 8px}
 #scene-camera-advanced .scene-camera-actions{flex-wrap:wrap}
-#scene-shot-frame{width:100%;margin:5px 0}
+#scene-shot-frame{width:auto;margin:0}
 
 .scene-camera-shot{position:absolute;top:3px;height:26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:3px 7px;border:1px solid #34799d;background:rgba(60,144,184,.18);color:var(--ui-text);border-radius:4px;font-size:11px;cursor:pointer}
 .scene-camera-shot:hover{background:rgba(60,144,184,.3)}
 
 #scene-overview-controls{border-top:1px solid var(--ui-border);margin-top:8px;padding:8px 0 0}
 .scene-camera-overview{background:rgba(235,143,54,.22);border-color:#d98230;font-weight:650}
+
+/* Basic timeline = same native track geometry with the optional camera lane removed. */
+.scene-timeline-grid[data-camera-visible=false] .scene-timeline-track{height:148px}
+.scene-timeline-grid[data-camera-visible=false] .scene-timeline-clips{bottom:72px}
+.scene-timeline-grid[data-camera-visible=false] .scene-timeline-label{grid-template-rows:23px 53px 0px 36px 36px}
+.scene-timeline-grid[data-camera-visible=false] .scene-audio-track{top:76px}
+.scene-timeline-grid[data-camera-visible=false] .scene-music-track{top:112px}
+.scene-timeline-grid[data-camera-visible=false] .scene-subtitles-track{top:148px}
+.scene-timeline-grid[data-camera-visible=false] .scene-visibility-track{top:148px}
+.scene-timeline-grid[data-camera-visible=false][data-visibility=true] .scene-timeline-track{height:178px}
+.scene-timeline-grid[data-camera-visible=false][data-visibility=true] .scene-timeline-clips{bottom:102px}
+.scene-timeline-grid[data-camera-visible=false][data-visibility=true] .scene-timeline-label{grid-template-rows:23px 53px 0px 36px 36px 30px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true] .scene-timeline-track{height:184px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true] .scene-timeline-clips{bottom:108px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true] .scene-timeline-label{grid-template-rows:23px 53px 0px 36px 36px 36px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true][data-visibility=true] .scene-timeline-track{height:214px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true][data-visibility=true] .scene-timeline-clips{bottom:138px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true][data-visibility=true] .scene-timeline-label{grid-template-rows:23px 53px 0px 36px 36px 36px 30px}
+.scene-timeline-grid[data-camera-visible=false][data-subtitles=true] .scene-visibility-track{top:184px}

@@ -147,8 +147,8 @@
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
-      "bytes": 13560,
-      "sha256": "c308806cef0ad9c076c9f3ad2e01018ea311a442ffc774bb6800ddefc34cdd86"
+      "bytes": 13558,
+      "sha256": "912941c21e63c7174354558503588aa48360b0e8bc5e94ba60142c62df862c7b"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -422,8 +422,8 @@
     },
     {
       "path": "studio/headless/OPERATOR.md",
-      "bytes": 34047,
-      "sha256": "33aeb5fe15813fc0bc5f23d9f88e351ce902949db2a71dc4678631520acff329"
+      "bytes": 35198,
+      "sha256": "93de3909a851a831d3cbae7c815d6c65fa623d1767f122a9e91d5dc98dc4ff95"
     }
   ],
   "sharedModuleSource": [
@@ -683,7 +683,7 @@
     },
     {
       "path": "studio/static/scene.css",
-      "sha256Lf": "e4040ba386d3d93040f824ab84debac05d004a3ea5506e0d7881cb94ae2df295"
+      "sha256Lf": "cef1d79814443887ee9c22a76448ebdcec2775763e9fc827227846de23e4d2a6"
     },
     {
       "path": "studio/static/project-save.js",
