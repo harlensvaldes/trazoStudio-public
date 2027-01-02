@@ -16,7 +16,7 @@ namespace TrazoStudio.McpOnboarding {
     public readonly string Package, Bridge, Workspace, Command, Cwd;
     public readonly string[] Args;
     public SetupPaths(string package, string bridge, string workspace, bool disableMedia) {
-      Package=Paths.LocalDirectory(package,"Instalación RC13");
+      Package=Paths.LocalDirectory(package,"Instalación TrazoStudio");
       Bridge=Paths.LocalDirectory(bridge,"Carpeta del puente MCP");
       Workspace=Paths.LocalDirectory(workspace,"Carpeta de proyecto");
       if (Paths.Within(Workspace,Package)||Paths.Within(Package,Workspace)||
@@ -24,14 +24,24 @@ namespace TrazoStudio.McpOnboarding {
         throw new SetupException("La carpeta de proyecto debe estar fuera de la instalación y del puente.");
       Paths.EnsureDedicated(Workspace);
       foreach (string file in new[]{"secure_launcher.py","managed_server.py","local_boundary.py","payload\\runtime\\python\\python.exe"})
-        Paths.RegularFile(Path.Combine(Package,file),"Instalación RC13 incompleta");
-      foreach (string file in new[]{"server.py","native.py","workspace.py","routes.json"})
+        Paths.RegularFile(Path.Combine(Package,file),"Instalación TrazoStudio incompleta");
+      foreach (string file in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py"})
         Paths.RegularFile(Path.Combine(Bridge,file),"Puente MCP incompleto; falta el archivo "+file);
       Command=Path.Combine(Package,"payload\\runtime\\python\\python.exe");
       Cwd=Bridge;
       var args=new List<string>{"-I","-B",Path.Combine(Bridge,"server.py"),"--package",Package,"--workspace",Workspace,"--authorize-local-agent"};
       if(disableMedia) args.Add("--disable-media");
       Args=args.ToArray();
+    }
+    public string CopilotRoot() {
+      // The VS Code workspace root contains its local config; only its selected
+      // project subfolder is passed as --workspace to the TrazoStudio bridge.
+      string root=Paths.LocalDirectory(Path.GetDirectoryName(Workspace),"Carpeta raíz de VS Code");
+      Paths.EnsureDedicated(root);
+      if(Paths.Within(root,Package)||Paths.Within(Package,root)||
+         Paths.Within(root,Bridge)||Paths.Within(Bridge,root))
+        throw new SetupException("La carpeta raíz de VS Code debe estar fuera de la instalación y del puente. Crea una carpeta dedicada con una subcarpeta para los archivos del proyecto.");
+      return root;
     }
   }
   internal sealed class SetupException : Exception { public SetupException(string message):base(message){} }
@@ -111,6 +121,7 @@ namespace TrazoStudio.McpOnboarding {
         catch(Exception){throw new SetupException(message+". Comprueba la carpeta elegida.");}
     }
   }
+  internal enum LocalClient { Codex, ClaudeDesktop, CopilotWorkspace }
   internal static class ConfigText {
     public static string Q(string text) {
       var b=new StringBuilder("\"");
@@ -121,9 +132,16 @@ namespace TrazoStudio.McpOnboarding {
       }
       return b.Append('"').ToString();
     }
-    public static string Make(SetupPaths paths,bool codex) {
+    public static string Make(SetupPaths paths,LocalClient client) {
       string a=String.Join(", ",paths.Args.Select(Q).ToArray());
-      if(codex) return "[mcp_servers.trazostudio]\r\ncommand = "+Q(paths.Command)+"\r\nargs = ["+a+"]\r\ncwd = "+Q(paths.Cwd)+"\r\nstartup_timeout_sec = 120\r\ntool_timeout_sec = 2100\r\n";
+      if(client==LocalClient.Codex) return "[mcp_servers.trazostudio]\r\ncommand = "+Q(paths.Command)+"\r\nargs = ["+a+"]\r\ncwd = "+Q(paths.Cwd)+"\r\nstartup_timeout_sec = 120\r\ntool_timeout_sec = 2100\r\n";
+      if(client==LocalClient.CopilotWorkspace) {
+        paths.CopilotRoot();
+        // Native portable Copilot workspace schema: no cwd, credentials or local
+        // editor-only fields. All TrazoStudio tools remain subject to host approval.
+        return "{\r\n  \"mcpServers\": {\r\n    \"trazostudio\": {\r\n      \"type\": \"stdio\",\r\n      \"command\": "+Q(paths.Command)+",\r\n      \"args\": ["+a+"],\r\n      \"tools\": [\"*\"]\r\n    }\r\n  }\r\n}\r\n";
+      }
+      if(client!=LocalClient.ClaudeDesktop) throw new SetupException("Selecciona un cliente compatible.");
       return "{\r\n  \"mcpServers\": {\r\n    \"trazostudio\": {\r\n      \"command\": "+Q(paths.Command)+",\r\n      \"args\": ["+a+"],\r\n      \"cwd\": "+Q(paths.Cwd)+"\r\n    }\r\n  }\r\n}\r\n";
     }
   }
@@ -133,7 +151,7 @@ namespace TrazoStudio.McpOnboarding {
     private Panel scroll; private TableLayoutPanel content; private TabControl tabs; private readonly List<Panel> scrolls=new List<Panel>();
     internal TextBox PackageBox,BridgeBox,WorkspaceBox,OutputBox;
     internal ComboBox ClientBox; internal CheckBox Consent,DisableMedia;
-    internal Button Check,Generate,Copy; internal Label Status,HowTo,ConsentSummary;
+    internal Button Check,Generate,Copy; internal Label Status,HowTo,ConsentSummary,WorkspaceHelp;
     private string generated; private bool ready, loading=true, evidenceMode;
     public SetupForm(string package,string bridge,string workspace,bool evidence=false) {
       evidenceMode=evidence;
@@ -158,19 +176,21 @@ namespace TrazoStudio.McpOnboarding {
       Add(Body("TRAZOSTUDIO  /  MCP LOCAL  •  Configuración, no conexión en vivo.",true,Accent),6);
       Add(Body("El motor se inicia desde el cliente IA. Esta ventana no arranca servicios, no modifica ajustes ni necesita tokens.",false,Soft),10);
       Add(Heading("01  Verifica la instalación y el puente",13.5f),5);
-      PackageBox=PathRow("Carpeta de TrazoStudio RC13",package,"Examinar instalación");
+      PackageBox=PathRow("Carpeta de TrazoStudio",package,"Examinar instalación");
       BridgeBox=PathRow("Carpeta del puente MCP (server.py)",bridge,"Examinar puente MCP");
       Add(Body("Solo elige un puente y una instalación de confianza: el cliente ejecutará su código.",false,Soft),10);
       Add(Heading("02  Elige una carpeta de proyecto",13.5f),4);
       WorkspaceBox=PathRow("Carpeta de proyecto existente (NTFS local)",workspace,"Examinar carpeta de proyecto");
-      Add(Body("Elige una subcarpeta dedicada con solo los materiales del proyecto. No uses Inicio, Documentos completos ni carpetas de sistema.",false,Soft),8);
+      WorkspaceHelp=Body("Elige una subcarpeta dedicada con solo los materiales del proyecto. No uses Inicio, Documentos completos ni carpetas de sistema.",false,Soft);
+      Add(WorkspaceHelp,8);
       Add(Heading("03  Elige el cliente local",13.5f),4);
       ClientBox=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Top,Height=30,AccessibleName="Cliente MCP local",Margin=new Padding(0,0,0,5)};
       ClientBox.Items.Add("Codex local / ChatGPT desktop local (TOML)");
       ClientBox.Items.Add("Claude Desktop local (JSON)");
+      ClientBox.Items.Add("GitHub Copilot · espacio local de VS Code (.mcp.json)");
       ClientBox.SelectedIndex=0;
       Add(ClientBox,4);
-      Add(Body("Formatos según documentación oficial; no se comprueba la instalación del cliente. No sirve para ChatGPT web ni clientes solo en la nube.",false,Soft),6);
+      Add(Body("Formatos según documentación oficial; no se comprueba la instalación del cliente. El agente debe ejecutarse en este equipo, no en la nube, WSL ni un contenedor.",false,Soft),6);
       DisableMedia=new CheckBox {Text="Desactivar Media Tools (MP4/audio); conservar PNG/GIF.",AutoSize=true,AccessibleName="Desactivar Media Tools",Margin=new Padding(0)};
       Add(DisableMedia,6);
       Check=ActionButton("&Comprobar rutas y continuar",true);
@@ -198,7 +218,7 @@ namespace TrazoStudio.McpOnboarding {
       Copy=ActionButton("C&opiar configuración",true);Copy.Click+=delegate{CopyConfig();};Add(Copy,10);
       HowTo=Body("",false,Ink);Add(HowTo,13);
       Add(Card("Comprueba y desconecta","Tras incorporar la configuración, inicia una sesión local del cliente y pide: «Usa TrazoStudio MCP; ejecuta trazo_status y dime si el motor y Media Tools están disponibles.» El estado real lo devuelve el servidor; esta ventana nunca indica CONECTADO.\r\n\r\nPara revocar el acceso, cierra la sesión y la aplicación cliente por completo (también si queda en la bandeja). Desactiva o elimina solo la entrada trazostudio de su configuración y reinicia. Quitar el texto de configuración sin parar el cliente no garantiza que el proceso actual haya terminado. Tus proyectos se conservan."),12);
-      Add(Body("Candidato privado RC13. No redistribuyas el paquete con FFmpeg incluido. No conecta a cuentas ni modifica archivos de configuración.",false,Soft),4);
+      Add(Body("Candidato privado. No redistribuyas el paquete con FFmpeg incluido. No conecta a cuentas ni modifica archivos de configuración.",false,Soft),4);
       foreach(TextBox box in new[]{PackageBox,BridgeBox,WorkspaceBox}) box.TextChanged+=delegate{InvalidateSetup();};
       ClientBox.SelectedIndexChanged+=delegate {InvalidateSetup();UpdateHowTo();};
       DisableMedia.CheckedChanged+=delegate {InvalidateSetup();};
@@ -281,25 +301,49 @@ namespace TrazoStudio.McpOnboarding {
       }
       }
     }
-    private void UpdateHowTo() {
+    private LocalClient SelectedClient {get{return (LocalClient)ClientBox.SelectedIndex;}}
+    private void UpdateHowTo(SetupPaths paths=null) {
       if(HowTo==null)return;
-      HowTo.Text=ClientBox.SelectedIndex==0?
-        "Codex: abre Ajustes → MCP servers (STDIO) o edita config.toml del cliente local. Añade o sustituye únicamente la tabla [mcp_servers.trazostudio]; conserva el resto del archivo. Si usas un proyecto de confianza, puedes mantenerla en su .codex\\config.toml. Reinicia el cliente y consulta /mcp. No funciona en un hilo de ejecución remoto.":
-        "Claude Desktop: abre Ajustes → Developer → Edit Config (claude_desktop_config.json). El bloque JSON completo solo sirve para una configuración vacía; si ya tienes otros servidores, añade o sustituye únicamente \"trazostudio\" dentro de \"mcpServers\", conservando lo demás. Guarda y reinicia el cliente por completo.";
+      bool copilot=SelectedClient==LocalClient.CopilotWorkspace;
+      WorkspaceHelp.Text=copilot?
+        "Copilot: elige una subcarpeta dedicada (por ejemplo Proyecto\\project), dentro de la carpeta que abrirás en VS Code. El puente solo recibe esa subcarpeta.":
+        "Elige una subcarpeta dedicada con solo los materiales del proyecto. No uses Inicio, Documentos completos ni carpetas de sistema.";
+      switch(SelectedClient) {
+        case LocalClient.Codex:
+          HowTo.Text="Codex: abre Ajustes → MCP servers (STDIO) o edita config.toml del cliente local. Añade o sustituye únicamente la tabla [mcp_servers.trazostudio]; conserva el resto del archivo. Si usas un proyecto de confianza, puedes mantenerla en su .codex\\config.toml. Reinicia el cliente y consulta /mcp. No funciona en un hilo de ejecución remoto.";
+          break;
+        case LocalClient.ClaudeDesktop:
+          HowTo.Text="Claude Desktop: abre Ajustes → Developer → Edit Config (claude_desktop_config.json). El bloque JSON completo solo sirve para una configuración vacía; si ya tienes otros servidores, añade o sustituye únicamente \"trazostudio\" dentro de \"mcpServers\", conservando lo demás. Guarda y reinicia el cliente por completo.";
+          break;
+        case LocalClient.CopilotWorkspace:
+          string root=paths==null?"La carpeta padre dedicada de tu proyecto":paths.CopilotRoot();
+          string config=paths==null?".mcp.json en esa carpeta":Path.Combine(root,".mcp.json");
+          HowTo.Text="GitHub Copilot: abre esta carpeta local en VS Code:\r\n"+root+"\r\nCrea o edita:\r\n"+config+"\r\nPega el JSON completo solo si el archivo está vacío; de lo contrario, añade o sustituye únicamente \"trazostudio\" dentro de \"mcpServers\". Conserva los demás servidores. No uses la configuración global ni .vscode/mcp.json.\r\nSelecciona el agente Copilot (no el modo antiguo Local) en un espacio de trabajo local; habilita TrazoStudio si el cliente lo solicita y respeta sus confirmaciones. Verifica una llamada real; el cliente puede limitar la longitud de respuestas o el tiempo de herramientas.";
+          break;
+      }
     }
     private void InvalidateSetup() {
       if(loading||Consent==null||Status==null)return;
       ready=false;generated=null;Consent.Checked=false;OutputBox.Text="La selección ha cambiado. Comprueba las rutas y vuelve a autorizar.";
       Status.ForeColor=Soft;Status.Text="Sin comprobar • No conectado.";
       ConsentSummary.Text="Carpeta o cliente cambiados. Vuelve al paso 1 y comprueba las rutas.";
+      UpdateHowTo();
       UpdateButtons();
     }
-    private SetupPaths Current() {return new SetupPaths(PackageBox.Text,BridgeBox.Text,WorkspaceBox.Text,DisableMedia.Checked);}
+    private SetupPaths Current() {
+      var paths=new SetupPaths(PackageBox.Text,BridgeBox.Text,WorkspaceBox.Text,DisableMedia.Checked);
+      if(SelectedClient==LocalClient.CopilotWorkspace)paths.CopilotRoot();
+      return paths;
+    }
     internal bool CheckPaths() {
       generated=null;OutputBox.Text="Aún no hay configuración. Autoriza esta carpeta tras comprobar las rutas.";
       try{var selected=Current();ready=true;Status.ForeColor=Green;Status.Text="Archivos presentes y carpeta aceptada • No conectado.";
-        ConsentSummary.Text="Carpeta autorizable: "+selected.Workspace+"\r\nCliente: "+ClientBox.SelectedItem.ToString()+"\r\nMedia Tools: "+(DisableMedia.Checked?"desactivadas":"verificación al iniciar");}
-      catch(SetupException e){ready=false;Consent.Checked=false;Status.ForeColor=Red;Status.Text="No disponible • "+e.Message;ConsentSummary.Text="Sin ruta autorizable. Vuelve al paso 1.";}
+        ConsentSummary.Text="Carpeta autorizable: "+selected.Workspace+"\r\nCliente: "+ClientBox.SelectedItem.ToString()+"\r\nMedia Tools: "+(DisableMedia.Checked?"desactivadas":"verificación al iniciar");
+        if(SelectedClient==LocalClient.CopilotWorkspace)
+          ConsentSummary.Text+="\r\nCarpeta abierta en VS Code: "+selected.CopilotRoot()+"\r\nEl límite de TrazoStudio no limita las herramientas propias de Copilot.";
+        UpdateHowTo(selected);
+      }
+      catch(SetupException e){ready=false;Consent.Checked=false;Status.ForeColor=Red;Status.Text="No disponible • "+e.Message;ConsentSummary.Text="Sin ruta autorizable. Vuelve al paso 1.";UpdateHowTo();}
       UpdateButtons();return ready;
     }
     private void UpdateButtons() {
@@ -312,14 +356,14 @@ namespace TrazoStudio.McpOnboarding {
     internal bool Prepare() {
       if(!ready||!Consent.Checked){UpdateButtons();return false;}
       try{
-        var paths=Current();generated=ConfigText.Make(paths,ClientBox.SelectedIndex==0);OutputBox.Text=generated;
+        var paths=Current();generated=ConfigText.Make(paths,SelectedClient);OutputBox.Text=generated;UpdateHowTo(paths);
         Status.ForeColor=Green;Status.Text="Configuración lista para copiar • No conectado.";
         UpdateButtons();return true;
       }catch(SetupException e){InvalidateSetup();Status.ForeColor=Red;Status.Text="No disponible • "+e.Message;return false;}
     }
     private void CopyConfig() {
       if(generated==null||!ready||!Consent.Checked)return;
-      try{var paths=Current();if(ConfigText.Make(paths,ClientBox.SelectedIndex==0)!=generated)throw new SetupException("Las rutas cambiaron; vuelve a preparar.");
+      try{var paths=Current();if(ConfigText.Make(paths,SelectedClient)!=generated)throw new SetupException("Las rutas cambiaron; vuelve a preparar.");
         Clipboard.SetText(generated);Status.ForeColor=Green;Status.Text="Copiada • Incorpórala en tu cliente; todavía no está conectado.";
       }catch(SetupException e){InvalidateSetup();Status.ForeColor=Red;Status.Text=e.Message;}
       catch(Exception){Status.ForeColor=Red;Status.Text="No se pudo copiar. Selecciona el código y usa Ctrl+C.";}
@@ -374,10 +418,13 @@ namespace TrazoStudio.McpOnboarding {
         string fakePackage=Path.Combine(qa,"package"); Directory.CreateDirectory(fakePackage);
         foreach(string name in new[]{"secure_launcher.py","managed_server.py","local_boundary.py","payload\\runtime\\python\\python.exe"}) Touch(fakePackage,name);
         string fakeBridge=Path.Combine(qa,"bridge");Directory.CreateDirectory(fakeBridge);
-        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json"}) Touch(fakeBridge,name);
+        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py"}) Touch(fakeBridge,name);
         string project=Path.Combine(qa,"Proyecto & café 'test'");Directory.CreateDirectory(project);
+        string legacyBridge=Path.Combine(qa,"legacy-four-file-bridge");Directory.CreateDirectory(legacyBridge);
+        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json"}) Touch(legacyBridge,name);
+        Deny(delegate{new SetupPaths(fakePackage,legacyBridge,project,false);},"RC17 incomplete legacy four-file bridge denied");
         var p=new SetupPaths(fakePackage,fakeBridge,project,true);
-        string j=ConfigText.Make(p,false),t=ConfigText.Make(p,true);
+        string j=ConfigText.Make(p,LocalClient.ClaudeDesktop),t=ConfigText.Make(p,LocalClient.Codex);
         var serializer=new JavaScriptSerializer();
         var decoded=(Dictionary<string,object>)serializer.DeserializeObject(j);
         var m=(Dictionary<string,object>)decoded["mcpServers"];var server=(Dictionary<string,object>)m["trazostudio"];
@@ -385,8 +432,22 @@ namespace TrazoStudio.McpOnboarding {
         Pass((string)server["command"]==p.Command&&av.Select(v=>(string)v).SequenceEqual(p.Args),"JSON exact executable and argv, unicode & apostrophe");
         Pass(j.Contains("--authorize-local-agent")&&!j.Contains("Bearer")&&!j.Contains("token"),"explicit authorization, no credentials");
         Pass(p.Args.Last()=="--disable-media","media disabled flag opt-in");
-        Pass(ConfigText.Make(new SetupPaths(fakePackage,fakeBridge,project,false),true).IndexOf("--disable-media")<0,"media verification default");
+        Pass(ConfigText.Make(new SetupPaths(fakePackage,fakeBridge,project,false),LocalClient.Codex).IndexOf("--disable-media")<0,"media verification default");
         File.WriteAllText(Path.Combine(qa,"QA_ONLY_Claude.json"),j,Utf8);File.WriteAllText(Path.Combine(qa,"QA_ONLY_Codex.toml"),t,Utf8);
+        string cpRoot=Path.Combine(qa,"VSCode test & café");
+        string cpProject=Path.Combine(cpRoot,"project");Directory.CreateDirectory(cpProject);
+        var cp=new SetupPaths(fakePackage,fakeBridge,cpProject,false);
+        string cj=ConfigText.Make(cp,LocalClient.CopilotWorkspace);
+        var root=(Dictionary<string,object>)serializer.DeserializeObject(cj);
+        var cpServers=(Dictionary<string,object>)root["mcpServers"];
+        var cpServer=(Dictionary<string,object>)cpServers["trazostudio"];
+        Pass(root.Count==1&&cpServers.Count==1&&cpServer.Keys.OrderBy(x=>x).SequenceEqual(new[]{"args","command","tools","type"}),"Copilot native workspace schema: only type/command/args/tools");
+        Pass((string)cpServer["type"]=="stdio"&&(string)cpServer["command"]==cp.Command&&((object[])cpServer["args"]).Select(v=>(string)v).SequenceEqual(cp.Args),"Copilot exact command and argv, no cwd");
+        Pass(((object[])cpServer["tools"]).SequenceEqual(new object[]{"*"})&&cj.Contains("--authorize-local-agent")&&!cj.Contains("token")&&!cj.Contains("Bearer"),"Copilot TrazoStudio tools, explicit consent, no credentials");
+        Pass(cp.CopilotRoot()==cpRoot&&cp.Workspace==cpProject&&!cj.Contains("--disable-media"),"Copilot workspace root and authorized project subfolder remain distinct");
+        Pass(ConfigText.Make(new SetupPaths(fakePackage,fakeBridge,cpProject,true),LocalClient.CopilotWorkspace).Contains("--disable-media"),"Copilot media opt-out");
+        Deny(delegate{ConfigText.Make(p,LocalClient.CopilotWorkspace);},"Copilot parent overlapping installation/bridge denied");
+        File.WriteAllText(Path.Combine(qa,"QA_ONLY_Copilot.json"),cj,Utf8);
         Deny(delegate{new SetupPaths(fakePackage,fakeBridge,Path.GetPathRoot(project),false);},"disk root denied");
         Deny(delegate{new SetupPaths(fakePackage,fakeBridge,Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),false);},"home denied");
         Deny(delegate{new SetupPaths(fakePackage,fakeBridge,fakePackage,false);},"package overlap denied");
@@ -404,8 +465,14 @@ namespace TrazoStudio.McpOnboarding {
           f.Consent.Checked=true;Pass(f.Generate.Enabled&&!f.Copy.Enabled,"consent enables prepare only");Pass(f.Prepare()&&f.Copy.Enabled,"ready emits copyable config");
           f.ClientBox.SelectedIndex=1;Pass(!f.Consent.Checked&&!f.Copy.Enabled,"client change revokes cached consent");Pass(f.CheckPaths(),"changed client rechecks");
           f.Consent.Checked=true;Pass(f.Prepare()&&f.OutputBox.Text.Contains("\"mcpServers\""),"Claude config prepared");
-          f.WorkspaceBox.Text=project+"\\missing";Pass(!f.Copy.Enabled&&!f.CheckPaths(),"invalid folder blocks copy");
-          f.WorkspaceBox.Text=project;Pass(f.CheckPaths(),"valid folder restored");
+          f.ClientBox.SelectedIndex=2;Pass(!f.Consent.Checked&&!f.Copy.Enabled&&!f.CheckPaths(),"Copilot profile change revokes consent and rejects shared parent");
+          f.WorkspaceBox.Text=cpProject;Pass(f.CheckPaths(),"Copilot dedicated workspace root accepted");
+          Pass(f.ConsentSummary.Text.Contains(cpProject)&&f.ConsentSummary.Text.Contains(cpRoot)&&f.ConsentSummary.Text.Contains("Copilot"),"Copilot exact scope and host root displayed before consent");
+          f.Consent.Checked=true;Pass(f.Prepare()&&f.Copy.Enabled&&f.OutputBox.Text==cj,"Copilot config prepared after consent");
+          Pass(f.HowTo.Text.Contains(Path.Combine(cpRoot,".mcp.json"))&&f.HowTo.Text.Contains("No uses la configuración global"),"Copilot exact config destination, no global setup");
+          f.Consent.Checked=false;Pass(!f.Copy.Enabled&&!f.OutputBox.Text.Contains("mcpServers"),"Copilot revoke clears cached configuration");
+          f.WorkspaceBox.Text=cpProject+"\\missing";Pass(!f.Copy.Enabled&&!f.CheckPaths(),"invalid folder blocks copy");
+          f.WorkspaceBox.Text=cpProject;Pass(f.CheckPaths(),"valid folder restored");
           Pass(f.PackageBox.AccessibleName.Length>0&&f.WorkspaceBox.AccessibleName.Length>0&&f.ClientBox.AccessibleName.Length>0&&f.OutputBox.AccessibleName.Length>0,"accessible field names");
           Pass(f.PackageBox.TabStop&&f.WorkspaceBox.TabStop&&f.ClientBox.TabStop&&f.Consent.TabStop,"keyboard focusable controls");
           f.ShowStep(0);f.ShowInTaskbar=false;f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-16000,-16000);f.Show();Application.DoEvents();
@@ -418,6 +485,11 @@ namespace TrazoStudio.McpOnboarding {
           }
           using(var f=new SetupForm(actualPackage,actualBridge,actualWorkspace,true)){
             bool files=f.CheckPaths();Console.WriteLine(files?"ACTUAL_PACKAGE_FILE_CHECK_PASS (not native startup)":"ACTUAL_BACKEND_UNAVAILABLE "+f.Status.Text);
+            if(!File.Exists(Path.Combine(actualBridge,"snapshots.py"))) {
+              Pass(!files&&!f.Generate.Enabled&&!f.Copy.Enabled&&f.Status.Text.Contains("snapshots.py"),"actual incomplete four-file bridge denied; no config generated");
+            } else {
+              Pass(files,"actual RC17 required runtime inventory checked");
+            }
             f.ShowStep(0);Draw(f,Path.Combine(qa,"onboarding-start-100.png"),880,730);
             if(files){
               f.ShowStep(1);Draw(f,Path.Combine(qa,"onboarding-consent-100.png"),880,730);
@@ -428,6 +500,13 @@ namespace TrazoStudio.McpOnboarding {
               File.WriteAllText(Path.Combine(qa,"actual-claude.json"),f.OutputBox.Text,Utf8);
               f.ShowStep(2);Draw(f,Path.Combine(qa,"onboarding-claude-100.png"),780,730);
               f.Consent.Checked=false;Pass(!f.Copy.Enabled&&!f.OutputBox.Text.Contains("mcpServers"),"withdraw consent clears cached output");
+              f.ClientBox.SelectedIndex=2;Pass(f.CheckPaths(),"actual Copilot config check");
+              f.ShowStep(0);Draw(f,Path.Combine(qa,"onboarding-copilot-start-100.png"),880,730);
+              f.ShowStep(1);Draw(f,Path.Combine(qa,"onboarding-copilot-consent-100.png"),880,730);
+              f.Consent.Checked=true;Pass(f.Prepare(),"actual Copilot config generated");
+              File.WriteAllText(Path.Combine(qa,"actual-copilot.json"),f.OutputBox.Text,Utf8);
+              f.ShowStep(2);Draw(f,Path.Combine(qa,"onboarding-copilot-ready-100.png"),880,730);
+              Pass(f.HowTo.Text.Contains(Path.Combine(Path.GetDirectoryName(actualWorkspace),".mcp.json")),"actual Copilot file destination visible");
               f.Font=new Font("Segoe UI",13f);f.ShowStep(0);
               Draw(f,Path.Combine(qa,"onboarding-font-scaled-130.png"),700,730);
             }

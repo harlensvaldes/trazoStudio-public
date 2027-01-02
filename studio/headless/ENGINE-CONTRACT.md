@@ -8,6 +8,48 @@ call the result TrazoStudio. Use only author-authorized, local input material
 and operations. Image generation, writing and artistic direction are separate
 creative decisions, not native Headless capabilities.
 
+## MCP Essential v1 (progressive operator profile)
+
+The local MCP bridge may deliver this exact manifest-bound profile instead of the full
+HTTP guide at bootstrap. It verifies all installed reference bytes internally, but this
+is NOT a claim that the agent read them. Read this section, explicitly acknowledge its
+digest and the live manifest digest, and consult the exact relevant contract/manual,
+reference and operation schema pages as needed before specialized work. Full mode
+remains available. Never infer missing facts or bypass the native contract receipt.
+
+- Understand the brief, audience, intended format and readable safety margins. For a
+  whiteboard animation, Draw strokes is the default: omit an instance's optional
+  entrance, never substitute Instant/Fade unless the brief warrants it. Complete
+  meaningful semantic elements/zones in a coherent order, then reveal color; keep
+  camera steady while drawing, prefer purposeful moves and a final overview when
+  suitable. Honor a deliberate entrance/exit or camera override from the artist.
+- Illustration (.trazo): preserve original bytes; calibrate/simulate the mask, inspect
+  effective PNG, apply reviewed mask, then generate native strokes/layers. Check ink
+  and fill contamination, color and visual evidence. Use actual IDs and reviewed
+  semantic ordering simulations, not guesses. Evaluate official adaptive compaction
+  for AI vector production unless Owner excepts it; state 0 is valid. Consult
+  calibration, inspection, organization, geometry and validation skills as relevant
+  before these specialized decisions. Reopen saved project in a fresh session.
+- Scene (.scene): native exact UTF-8 Illustration payload, distinct asset and element
+  IDs; preserve digest and geometry. Use expected current fingerprint for stateless
+  edits. Timeline 30fps, integer frames, non-overlap, each clip >=30 frames; v2
+  partitions each instance's original strokes exactly, without omissions/duplicates.
+  Camera, voice/music and subtitles have native schemas; consult relevant production
+  and manual sections for advanced controls. Story (.story): ordered complete Scenes,
+  same canvas/30fps, 1-24 timed Scenes, <=600 frames per Scene, <=9000 total,
+  <=64 MiB exact UTF-8; do not silently resize or retime.
+- Use only authorized local material and native operations, never overwrite or
+  publish. Describe the live request and relevant variant before invoking; exact
+  schema constraints and fingerprints prevail. Use exact preflight on unchanged
+  snapshot/options, then native export and validate real output, preserve editable
+  files and ask for final human approval. Reconcile uncertain edits; never blindly
+  retry. Verify actual capabilities; image generation and artistic judgment are not
+  supplied by the motor. The host may transmit selected tool data to its provider.
+- Follow the relevant installed artistic, ink, color, production and acceptance
+  references for creation/extraction, semantic ordering, audio and final delivery.
+  If not enough evidence, retrieve exact pages; never represent machine integrity
+  checks as artistic review.
+
 ## 1. Mandatory bootstrap
 
 Use the authorized local service; do not assume compatibility from a product

@@ -18,18 +18,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace import Workspace, BridgeError, fail, pointer, sha, json_bytes, parse_json
 from native import Native, Package, ROUTES, canonical, request_timeout, HOST_TOOL_TIMEOUT
+from snapshots import SnapshotStore, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_ITEMS
 
-SERVER = {"name": "trazostudio-local", "title": "TrazoStudio — Local creative engine", "version": "0.1.0"}
+SERVER = {"name": "trazostudio-local", "title": "TrazoStudio — Local creative engine", "version": "0.2.0"}
 MODERN = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18")
 VERSIONS = (MODERN, *LEGACY)
 CAPABILITIES = {"tools": {"listChanged": False}}
 INSTRUCTIONS = (
     "TrazoStudio operates on the one user-authorized project folder. Use trazo_status first. "
-    "Begin the installed native contract with trazo_begin_contract, read the guide and all installed "
-    "references (including operator-manual), explicitly acknowledge the exact digest, then list/describe "
-    "and invoke native operations by ID. The bridge never invents geometry or artistic choices. "
+    "Begin with trazo_begin_contract (default essential-v1), read essential_guide and acknowledge both digests. "
+    "Retrieve relevant verified reference and exact operation schema pages as needed; full profile preserves the legacy reading workflow. "
+    "Describe the operation and relevant request variant before invoking. The bridge never invents geometry or artistic choices. "
     "To insert an Illustration, use scene_asset_preview then scene_apply; never guess asset identity. "
+    "For Scene/Story edits use retain:{} and the returned bridge_snapshot.reference, with retain:{replace:previous handle} on subsequent edits. Save final editable files with trazo_snapshot; snapshots are transient. "
     "Use relative file references for large project input, save native editable documents and inspect "
     "actual outputs, preflight before video export, and ask the human for final review. "
     "Never overwrite, publish, access files outside the selected folder, or claim a capability that did not verify. "
@@ -38,6 +40,8 @@ INSTRUCTIONS = (
 )
 MAX_LINE = 512 * 1024
 MAX_INLINE = 64 * 1024
+DISCOVERY_BUDGET = 7600
+TARGET_PAGE = 3600
 MAX_PREVIEW = 512 * 1024
 OUT_EXTS = {".json", ".trazo", ".scene", ".story", ".png", ".gif", ".mp4", ".svg", ".jpg", ".jpeg", ".wav", ".mp3", ".txt", ".srt", ".zip"}
 
@@ -63,7 +67,7 @@ JSON_PNG_OPERATIONS = frozenset({"scene_render","scene_asset_preview","scene_tim
 PNG_GUIDE = {"save":{"file":"review.png","pointer":"/data","encoding":"base64"},
              "preview":True, "explanation":"Native PNG is embedded as base64 in JSON /data. Decode and save it; a bare .png filename does not save binary PNG. For JSON metadata use .json instead."}
 WORKFLOW_INDEX = {
-    "read_required": "Index only; cannot replace reading every verified reference/operator-manual or explicit ack.",
+    "read_required": "Index only: acknowledge essential guide or full contract; consult relevant specialized references.",
     "illustration": ["create_session","open_project","session_state","simulate_mask","apply_mask","generate_from_mask","close_session"],
     "scene": ["scene_create","scene_asset_preview","scene_apply","scene_inspect","scene_timeline_preflight","scene_timeline_frame","scene_timeline_video"],
     "story": ["story_create","story_apply","story_inspect","story_timeline_preflight","story_timeline_frame","story_timeline_video"]
@@ -73,12 +77,12 @@ FILE_REF_HELP = ("Types mirror the native schema. For local material use "
                  "File contents are read within the selected folder; no external URLs or absolute paths.")
 DEFINITIONS = {
     "trazo_status": ("Connect or check the authorized local engine; show real format capability and workspace scope.", schema({})),
-    "trazo_begin_contract": ("Read current installed native engine guide, verified manifest/reference inventory, and begin a fresh explicit workflow.", schema({})),
-    "trazo_read_reference": ("Read and verify a single installed reference; also read operator-manual. Read all references before acknowledgement.", schema({"context": CTX, "reference": strarg("Installed reference ID, or operator-manual.")}, ("context", "reference"))),
-    "trazo_ack_contract": ("Explicitly confirm that you have read the live guide/manual and every verified installed reference; acknowledge the exact digest. This is not artistic certification.", schema({"context": CTX, "contract_digest": strarg("Exact digest from trazo_begin_contract.")}, ("context", "contract_digest"))),
-    "trazo_list_operations": ("Discover the allowlisted native operations. Filter an optional category; includes actual installed summaries.", schema({"context": CTX, "category": {"type": "string", "enum": ["project", "prepare", "strokes", "color", "animate", "deliver", "execution"]}}, ("context",))),
-    "trazo_describe_operation": ("Inspect the exact live native operation schema, conditions and recovery advice before executing it.", schema({"context": CTX, "operation": OP}, ("context", "operation"))),
-    "trazo_call": ("Invoke only a previously described native operation in the acknowledged context. To add an Illustration: call scene_asset_preview first and use returned bridge_scene_asset as scene_apply(add) asset, never guess its ID. " + FILE_REF_HELP + " Large native results are saved automatically in the selected folder when they cannot fit inline. Specify save.file and optional JSON pointer for editable or binary output. Select named JSON pointers to return compact metadata. Output never overwrites existing files.", schema({
+    "trazo_begin_contract": ("Begin native contract: essential is compact and manifest-bound; full returns complete legacy guide/inventory.", schema({"profile":{"type":"string","enum":["essential","full"]}})),
+    "trazo_read_reference": ("Read exact verified installed text. Essential mode pages automatically; follow next_offset. Full mode omit offset for legacy complete text.", schema({"context": CTX, "reference": strarg("Installed reference ID, operator-manual or engine-guide."),"offset":{"type":"integer","minimum":0}}, ("context", "reference"))),
+    "trazo_ack_contract": ("Acknowledge exact manifest digest; essential also requires essential_digest after reading essential_guide. Full requires all references and manual. No comprehension or quality guarantee.", schema({"context": CTX, "contract_digest": strarg("Exact manifest digest."),"essential_digest":strarg("Required in essential mode: exact digest of essential_guide.")}, ("context", "contract_digest"))),
+    "trazo_list_operations": ("Discover native operations. Essential mode pages results; filter category or prefix, follow next_offset.", schema({"context": CTX, "category": {"type": "string", "enum": ["project", "prepare", "strokes", "color", "animate", "deliver", "execution"]},"prefix":strarg("Optional operation ID prefix, e.g. scene_."),"offset":{"type":"integer","minimum":0}}, ("context",))),
+    "trazo_describe_operation": ("Inspect live request and recovery guidance. Essential defaults to bounded request view. For scene_apply/story_apply specify variant (native op literal); section=schema with schema_name for exact component, or metadata/condition/full for exact pages. Full profile preserves old descriptor.", schema({"context": CTX, "operation": OP,"section":{"type":"string","enum":["request","schema","metadata","condition","full"]},"condition_index":{"type":"integer","minimum":0},"variant":strarg("Exact native body.operation.op variant from request view."),"schema_name":strarg("Exact returned schema component name."),"offset":{"type":"integer","minimum":0}}, ("context", "operation"))),
+    "trazo_call": ("Invoke only a previously described native operation in the acknowledged context. To add an Illustration: call scene_asset_preview first and use returned bridge_scene_asset as scene_apply(add) asset, never guess its ID. " + FILE_REF_HELP + " Large native results are saved automatically in the selected folder when they cannot fit inline. Specify save.file and optional JSON pointer for editable or binary output. Select named JSON pointers to return compact metadata. Prefer retain:{} for Scene/Story create/apply; return bridge_snapshot.reference to reuse exact document. Replace previous handle only when it is the input document. Output never overwrites existing files.", schema({
         "context": CTX, "operation": OP,
         "path_parameters": {"type": "object", "description": "Exact native path parameters."},
         "query": {"type": "object", "description": "Exact discovered query parameters."},
@@ -89,7 +93,9 @@ DEFINITIONS = {
                         "pointer": strarg("For JSON, optional response pointer, such as /scene or /story. For binary omit."),
                         "encoding": {"type": "string", "enum": ["json", "base64"], "description": "For JSON selected field only; base64 can decode an image data URL."}}, ("file",)),
         "preview": {"type": "boolean", "description": "Explicitly return an inline small PNG or JPEG preview to model (also saved)."},
+        "retain": schema({"replace":strarg("Previous retained handle used as this edit's input; replace only after successful native edit.")}),
     }, ("context", "operation"))),
+    "trazo_snapshot": ("Save an immutable retained native Scene/Story to a new relative .scene/.story file or release its memory. No overwrite. A retained snapshot is transient; save final documents before disconnecting.", schema({"context":CTX,"handle":strarg("Exact bridge_snapshot.handle returned by a successful native edit."),"action":{"type":"string","enum":["save","release"]},"file":strarg("New relative filename, matching .scene/.story. Required only for save.")},("context","handle","action"))),
 }
 
 TOOLS = [{"name": name, "description": description, "inputSchema": inputs,
@@ -98,7 +104,9 @@ TOOLS = [{"name": name, "description": description, "inputSchema": inputs,
          for name, (description, inputs) in DEFINITIONS.items()]
 # trazo_call executes edits in a native document or creates artifacts, including undo/redo
 # and native repair. Do not assert it is idempotent/read-only; host must maintain consent.
-TOOLS[-1]["annotations"]["destructiveHint"] = True
+for t in TOOLS:
+    if t["name"] in ("trazo_call","trazo_snapshot"):
+        t["annotations"]["destructiveHint"] = True  # Release can discard unsaved transient work.
 
 
 def check_args(obj, rule):
@@ -112,6 +120,8 @@ def check_args(obj, rule):
         mode = field.get("type")
         if mode == "string" and (not isinstance(value, str) or len(value) > 1024):
             fail("INVALID_ARGUMENTS", "A string argument is invalid or too long.")
+        if mode == "integer" and (type(value) is not int or not field.get("minimum", -10000000) <= value <= 10000000):
+            fail("INVALID_ARGUMENTS", "Expected a bounded integer argument.")
         if mode == "boolean" and type(value) is not bool:
             fail("INVALID_ARGUMENTS", "Expected a Boolean argument.")
         if mode == "object" and not isinstance(value, dict):
@@ -135,17 +145,167 @@ def safe_headers(headers):
     return result
 
 
+
+def wire_size(value):
+    """Measure nested JSON text as actually returned through MCP."""
+    return len(json_bytes({'content':[{'type':'text','text':json_bytes(value).decode('utf-8')}],
+                           'isError':False,'resultType':'complete'}))
+
+
+def page_text(text, offset, identity, *, budget=TARGET_PAGE):
+    if not 0 <= offset <= len(text):
+        fail('INVALID_OFFSET','Offset must be a returned character offset in this exact text.')
+    digest=sha(text.encode('utf-8'))
+    def result(end):
+        return {**identity,'sha256':digest,'offset':offset,'total_chars':len(text),
+                'next_offset':end if end < len(text) else None,'text':text[offset:end]}
+    lo, hi=offset, len(text)
+    while lo < hi:
+        mid=(lo+hi+1)//2
+        if wire_size(result(mid)) <= budget: lo=mid
+        else: hi=mid-1
+    if lo==offset and offset<len(text):
+        fail('DISCOVERY_PAGE_LIMIT','Page metadata exceeded its transport budget.')
+    return result(lo)
+
+
+def exact_view(value, identity, offset=0):
+    """Structured exact value if it fits; otherwise lossless UTF-8 JSON text pages."""
+    structured={**identity,'value':value,'next_offset':None}
+    if offset==0 and wire_size(structured)<=TARGET_PAGE:
+        return structured
+    return page_text(json_bytes(value).decode('utf-8'),offset,{**identity,'encoding':'json'})
+
+
+def component_refs(value):
+    refs=[]
+    def visit(node):
+        if isinstance(node,dict):
+            for k,v in node.items():
+                if k=='$ref' and isinstance(v,str) and v.startswith('#/components/schemas/'):
+                    name=v.removeprefix('#/components/schemas/')
+                    if name not in refs: refs.append(name)
+                else: visit(v)
+        elif isinstance(node,list):
+            for item in node: visit(item)
+    visit(value)
+    return refs
+
+
+def operation_variants(desc):
+    """Read the actual OpenAPI discriminator, never hardcode variant names."""
+    schemas=desc.get('schemas') or {}
+    for root in component_refs(desc.get('request_body')):
+        field=schemas.get(root,{}).get('properties',{}).get('operation',{})
+        discriminator=field.get('discriminator',{})
+        mapping=discriminator.get('mapping',{})
+        if discriminator.get('propertyName')=='op' and isinstance(mapping,dict):
+            return {key:ref.removeprefix('#/components/schemas/') for key,ref in mapping.items()
+                    if isinstance(ref,str) and ref.startswith('#/components/schemas/') and ref.removeprefix('#/components/schemas/') in schemas}
+    return {}
+
+
+def request_view(desc, variant=None):
+    """Bounded exact request projection. Explicitly label omitted components."""
+    schemas=desc.get('schemas') or {}
+    variants=operation_variants(desc)
+    if variant is not None and variant not in variants:
+        fail('INVALID_VARIANT','Choose an exact native operation variant returned in operation_variants.')
+    roots=component_refs(desc.get('request_body'))
+    view={k:v for k,v in desc.items() if k in ('id','category','summary','contract_access','effect',
+           'writes_document','undoable','asynchronous','identity_fields','replay','prerequisites',
+           'conditions','units','relevant_errors','parameters','request_body')}
+    view['view']='request projection; exact complete metadata/schema available through section'
+    # Wide native condition lists contain separate operation-specific requirements.
+    # Retain exact relevant conditions where possible; expose all omitted entries as
+    # indexed navigation, not fabricated summaries or an assertion of full delivery.
+    conditions=view.pop('conditions',[])
+    if conditions:
+        view['conditions']=[]
+        condition_order=[0]+[i for i in range(1,len(conditions))
+                             if variant is not None and variant.lower() in conditions[i].lower()]
+        if not variants:
+            condition_order=list(range(len(conditions)))
+        delivered=set()
+        for i in condition_order:
+            view['conditions'].append(conditions[i])
+            if wire_size(view)>TARGET_PAGE-1200:
+                view['conditions'].pop()
+            else:
+                delivered.add(i)
+        if len(delivered)!=len(conditions):
+            view['condition_index']=[{'index':i,'preview':text[:90]}
+                                     for i,text in enumerate(conditions) if i not in delivered]
+            view['condition_retrieval']='Preview labels only; for applicable conditions use section=condition and condition_index. Exact metadata remains available.'
+    view['request_schema_names']=roots
+    view['schemas']={}
+    if variants:
+        # Project the exact root's non-variant fields and required names, avoiding
+        # duplication of the discriminator's very wide oneOf expansion.
+        for root in roots:
+            root_schema=schemas.get(root,{})
+            if 'operation' in root_schema.get('properties',{}):
+                view['request_fields']={k:v for k,v in root_schema['properties'].items() if k!='operation'}
+                view['required_fields']=root_schema.get('required',[])
+                break
+        if variant is None:
+            view['operation_variants']=variants
+            view['next']='Describe the relevant variant before invoking.'
+        else:
+            view['selected_variant']=variant
+            view['selected_variant_schema']=variants[variant]
+    pending=([variants[variant]] if variant is not None else [])+roots
+    considered=set()
+    omitted=[]
+    while pending:
+        name=pending.pop(0)
+        if name in considered: continue
+        considered.add(name)
+        if name not in schemas: continue
+        item=schemas[name]
+        refs=component_refs(item)
+        if variants and name in roots:
+            refs=[r for r in refs if r not in variants.values() or r==variants.get(variant)]
+        for ref in refs:
+            if ref not in considered and ref not in pending: pending.append(ref)
+        if variants and name in roots:
+            omitted.append(name)
+            continue
+        view['schemas'][name]=item
+        # Prioritize the requested exact variant. Other components stay on demand.
+        target=DISCOVERY_BUDGET-1000 if variant is not None and name==variants[variant] else TARGET_PAGE
+        if wire_size(view)>target:
+            del view['schemas'][name]
+            omitted.append(name)
+    if omitted:
+        view['additional_schema_names']=omitted
+        view['schema_retrieval']='Use section=schema with exact schema_name; follow next_offset if returned.'
+    for key,value in desc.items():
+        if key.startswith('bridge_'):
+            view[key]=value
+            if wire_size(view)>DISCOVERY_BUDGET-200: del view[key]
+    if wire_size(view)>DISCOVERY_BUDGET:
+        fail('DISCOVERY_PAGE_LIMIT','Request projection too wide; retrieve full descriptor in exact pages.')
+    return view
+
+
 class Bridge:
     def __init__(self, package, workspace):
         self.native = Native(package)
         self.workspace = workspace
         self.preflights = collections.OrderedDict()
+        self.discovery_pages = {}
+        self.described_operations = set()
+        self.described_variants = set()
+        self.snapshots = SnapshotStore()
 
     def close(self):
+        self.snapshots.clear()
         self.native.package.stop()
 
     def cancel(self):
         self.native.cancel()
+        self.snapshots.clear()
 
     def call(self, tool, args):
         if tool not in DEFINITIONS:
@@ -156,15 +316,53 @@ class Bridge:
             return {**n.status(), "workspace": str(self.workspace.root),
                     "security": "Read selected folder only, create new artifacts only, no overwrite or publish. Close this MCP process to disconnect.",
                     "bridge_output_limit_bytes": 128 * 1024 * 1024,
+                    "snapshot_limits":{"bytes":MAX_SNAPSHOT_BYTES,"count":MAX_SNAPSHOT_ITEMS},
                     'trazostudio_account_or_api_key_required': False}
+        if tool == "trazo_snapshot":
+            # Saving already validated local work is recovery, not a new native
+            # productive operation; allow it if the receipt expired but context is live.
+            n.context_check(args["context"])
+            if n.cancelled.is_set(): fail("CONNECTION_CLOSED","Restart the closed MCP session.")
+            ctx, handle, action = args["context"], args["handle"], args["action"]
+            if action == "release":
+                if "file" in args: fail("INVALID_ARGUMENTS","Release does not accept a file.")
+                return {"released":self.snapshots.release(ctx,handle)}
+            if "file" not in args: fail("INVALID_ARGUMENTS","Choose a new relative .scene or .story filename.")
+            document=self.snapshots.resolve(ctx,handle)
+            ext={"trazo-scene":".scene","trazo-story":".story"}[document["format"]]
+            if Path(args["file"]).suffix.lower()!=ext: fail("OUTPUT_EXTENSION","Filename must match the retained native document kind.")
+            if n.cancelled.is_set(): fail("CONNECTION_CLOSED","Restart the closed MCP session.")
+            return {"saved":self.workspace.write(args["file"],json_bytes(document)),"handle":handle,"retained":True}
         if tool == 'trazo_begin_contract':
-            result = n.begin()
+            result = n.begin(args.get('profile','essential'))
+            if n.cancelled.is_set(): fail("CONNECTION_CLOSED","Restart the closed MCP session.")
+            self.snapshots.begin(result['context'])
+            if n.cancelled.is_set():
+                self.snapshots.clear()
+                fail("CONNECTION_CLOSED","Restart the closed MCP session.")
             self.preflights.clear()
-            return {**result, "bridge_workflow_index": {k: [op for op in v if op in ROUTES] if isinstance(v,list) else v for k,v in WORKFLOW_INDEX.items()}}
+            self.discovery_pages.clear()
+            self.described_operations.clear()
+            self.described_variants.clear()
+            answer={**result, "bridge_workflow_index": {k: [op for op in v if op in ROUTES] if isinstance(v,list) else v for k,v in WORKFLOW_INDEX.items()}}
+            if n.profile=='essential' and wire_size(answer)>DISCOVERY_BUDGET:
+                fail('CONTRACT_PROFILE_SIZE','Essential bootstrap exceeds bounded transport.')
+            return answer
         if tool == "trazo_read_reference":
-            return n.reference(args["context"], args["reference"])
+            name=args['reference']
+            if n.profile=='full' and 'offset' not in args: return n.reference(args['context'],name)
+            value=n.reference(args['context'],name,mark=False)
+            offset=args.get('offset',0)
+            key=('reference',name)
+            if offset and self.discovery_pages.get(key)!=offset:
+                fail('INVALID_OFFSET','Read reference pages from offset 0 in sequence.')
+            result=page_text(value['text'],offset,{'reference':name})
+            self.discovery_pages[key]=result['next_offset']
+            if result['next_offset'] is None:
+                n.references_read.add(name)
+            return result
         if tool == "trazo_ack_contract":
-            return n.ack(args["context"], args["contract_digest"])
+            return n.ack(args["context"], args["contract_digest"],args.get('essential_digest'))
         if tool == "trazo_list_operations":
             catalog = n.list_operations(args["context"], args.get("category"))
             for entry in catalog["operations"]:
@@ -172,9 +370,24 @@ class Bridge:
                     entry["bridge_hint"] = "First step to add an Illustration: returns canonical /resource metadata."
                 elif entry["id"] == "scene_apply":
                     entry["bridge_hint"] = "For op add, first obtain canonical asset via scene_asset_preview; separate element ID."
-            return catalog
+            prefix=args.get('prefix')
+            if prefix is not None: catalog['operations']=[e for e in catalog['operations'] if e['id'].startswith(prefix)]
+            if n.profile=='full' and 'offset' not in args: return catalog
+            offset=args.get('offset',0); all_items=catalog['operations']
+            if not 0<=offset<=len(all_items): fail('INVALID_OFFSET','Use a returned catalog next_offset.')
+            end=offset
+            answer={'operations':[],'offset':offset,'total':len(all_items),'next_offset':None}
+            while end<len(all_items):
+                candidate={**answer,'operations':all_items[offset:end+1],'next_offset':end+1 if end+1<len(all_items) else None}
+                if wire_size(candidate)>TARGET_PAGE: break
+                answer=candidate; end+=1
+            if end==offset and offset<len(all_items):
+                fail('DISCOVERY_PAGE_LIMIT','An operation summary exceeded catalog page limit.')
+            return answer
         if tool == 'trazo_describe_operation':
-            result = n.detail(args['context'], args['operation'])
+            op=args['operation']; n.context_check(args['context'])
+            result=n.descriptors.get(op)
+            if result is None: result=n.detail(args['context'],op)
             # This describes bridge ergonomics, not invented native schema fields.
             if args['operation'] in ('scene_asset_preview','scene_apply'):
                 result = {'bridge_guidance': SCENE_ASSET_GUIDE, **result}
@@ -189,7 +402,48 @@ class Bridge:
                 result={"bridge_render_wait":{"max_seconds":request_timeout(method,route),"recommended_host_tool_timeout_seconds":HOST_TOOL_TIMEOUT,"explanation":"Synchronous native export returns only after encode, decode verification and cleanup. This is a maximum wait, not an ETA. Do not retry while active. Cancel via host to stop the owned engine; reconnect and reconcile after cancellation or uncertain failure."},**result}
             if args['operation'] in ('scene_timeline_preflight','story_timeline_preflight','scene_timeline_video','story_timeline_video'):
                 result = {**result, 'bridge_guidance': 'MP4 export binds the canonical sorted-key JSON digest of the parsed native preflight, not raw HTTP response SHA. Submit exact identical snapshot/options; bridge_preflight_receipt compares native export evidence.'}
-            return result
+            if n.profile=='full' and not any(k in args for k in ('section','variant','schema_name','condition_index','offset')):
+                self.described_operations.add(op)
+                self.described_variants.update((op,v) for v in operation_variants(result))
+                return result
+            section=args.get('section','request')
+            variant=args.get('variant'); schema_name=args.get('schema_name'); condition_index=args.get('condition_index'); offset=args.get('offset',0)
+            if (variant is not None and section!='request') or (schema_name is not None and section!='schema') or (condition_index is not None and section!='condition'):
+                fail('INVALID_ARGUMENTS','variant is for request; schema_name is for schema; condition_index is for condition.')
+            variants=operation_variants(result)
+            if section=='request':
+                view=request_view(result,variant)
+                if offset: fail('INVALID_OFFSET','Request view is a complete structured projection.')
+                self.described_operations.add(op)
+                if variant is not None and variants.get(variant) in view['schemas']:
+                    self.described_variants.add((op,variant))
+                return view
+            if section=='schema':
+                if schema_name not in (result.get('schemas') or {}):
+                    fail('UNKNOWN_SCHEMA','Choose a schema name from the live operation descriptor.')
+                value=result['schemas'][schema_name]; identity={'operation':op,'section':'schema','schema_name':schema_name}
+            elif section=='condition':
+                conditions=result.get('conditions',[])
+                if condition_index is None or not 0<=condition_index<len(conditions):
+                    fail('INVALID_ARGUMENTS','Choose an exact condition_index from the request view.')
+                value=conditions[condition_index]; identity={'operation':op,'section':'condition','condition_index':condition_index}
+            elif section=='metadata':
+                value={k:v for k,v in result.items() if k not in ('schemas','responses','request_body')}
+                identity={'operation':op,'section':'metadata'}
+            else:
+                value=result; identity={'operation':op,'section':'full'}
+            key=('descriptor',op,section,schema_name,condition_index)
+            if offset and self.discovery_pages.get(key)!=offset:
+                fail('INVALID_OFFSET','Read descriptor pages from offset 0 in sequence.')
+            answer=exact_view(value,identity,offset)
+            self.discovery_pages[key]=answer['next_offset']
+            if answer['next_offset'] is None:
+                if section=='full':
+                    self.described_operations.add(op)
+                    self.described_variants.update((op,v) for v in variants)
+                elif section=='schema':
+                    self.described_variants.update((op,v) for v,name in variants.items() if name==schema_name)
+            return answer
         return self.native_call(args)
 
     def native_call(self, args):
@@ -198,7 +452,30 @@ class Bridge:
         paths, query = args.get("path_parameters", {}), args.get("query", {})
         # Verify the contract/operation before reading any inputs or touching output.
         method, route, detail = n.prepare_call(ctx, op, paths, query)
-        body = self.workspace.expand(args['body']) if 'body' in args else None
+        if op not in self.described_operations:
+            fail('DISCOVERY_REQUIRED','Read the live request view or complete full descriptor before calling.')
+        retain=args.get("retain")
+        retain_kind={"scene_create":"scene","scene_apply":"scene","story_create":"story","story_apply":"story"}.get(op)
+        caller_body=args.get("body",{})
+        if retain is not None:
+            if retain_kind is None or "save" in args:
+                fail("INVALID_RETENTION","Retain only a validated Scene/Story create/apply response; save it separately with trazo_snapshot.")
+            replace=retain.get("replace")
+            if replace is not None and (not op.endswith("_apply") or SnapshotStore.marker(caller_body.get(retain_kind))!=replace):
+                fail("INVALID_RETENTION","Replace must be the exact retained input document for this edit.")
+        def resolve_snapshot(marker,path,budget):
+            kind=None
+            if path==("scene",) and op.startswith("scene_"): kind="scene"
+            elif path==("story",) and op.startswith("story_"): kind="story"
+            elif path==("operation","scene") and op=="story_apply" and isinstance(caller_body.get("operation"),dict) and caller_body["operation"].get("op") in ("addScene","replaceScene"): kind="scene"
+            if kind is None: fail("INVALID_SNAPSHOT_REFERENCE","Use a snapshot only in a native Scene/Story document slot.")
+            return self.snapshots.resolve_with_size(ctx,SnapshotStore.marker(marker),kind,max_bytes=budget)
+        body = self.workspace.expand(args['body'],snapshot_resolver=resolve_snapshot) if 'body' in args else None
+        variants=operation_variants(detail)
+        if variants and isinstance(body,dict) and isinstance(body.get('operation'),dict):
+            variant=body['operation'].get('op')
+            if isinstance(variant,str) and variant in variants and (op,variant) not in self.described_variants:
+                fail('DISCOVERY_REQUIRED','Describe this exact operation variant before invoking it.')
         audio = None
         if 'binary_input' in args:
             if op != 'scene_audio_import' or body is not None:
@@ -279,6 +556,14 @@ class Bridge:
                     self.preflights[(preflight_ops[op],request_digest)] = receipt
                     while len(self.preflights)>64: self.preflights.popitem(last=False)
                     answer['bridge_preflight_receipt'] = receipt
+                if retain is not None:
+                    # Native success and descriptor/fingerprint gates are mandatory; do
+                    # not retain arbitrary caller data or fields from other operations.
+                    fingerprint=pointer(value,"/inspection/fingerprint")
+                    if not isinstance(fingerprint,str) or not re.fullmatch(r"[0-9a-f]{64}",fingerprint):
+                        fail("INVALID_SNAPSHOT","Native result lacks a verified inspection fingerprint.")
+                    answer["bridge_snapshot"]={**self.snapshots.retain(ctx,retain_kind,pointer(value,"/"+retain_kind),retain.get("replace")),"fingerprint":fingerprint}
+                    answer["result_notice"]="Native validated snapshot retained. Reuse its reference and fingerprint; save final editable document with trazo_snapshot."
                 if save is not None:
                     field = pointer(value, save.get("pointer", ""))
                     if save.get("encoding", "json") == "base64":
@@ -305,24 +590,39 @@ class Bridge:
                         elif data.startswith(b'\xff\xd8\xff'):
                             image = {'type':'image', 'data':base64.b64encode(data).decode('ascii'), 'mimeType':'image/jpeg'}
                     answer["saved"] = self.workspace.write(save["file"], data)
-                if select:
-                    chosen = {name: pointer(value, p) for name, p in select.items()}
-                    if len(json_bytes(chosen)) <= MAX_INLINE:
-                        answer["selected"] = chosen
-                    else:
-                        answer["selection_omitted"] = "Selection too large; use a narrower pointer."
-                elif save and save.get('encoding') == 'base64':
-                    answer['result_notice'] = 'Decoded native artifact saved; use select for specific metadata.'
-                elif len(raw) <= MAX_INLINE and not (isinstance(value, dict) and isinstance(value.get('data'), str) and value['data'].startswith('data:')):
-                    answer['result'] = value
-                elif not save:
+                def save_raw_result():
                     stem = "trazo-result-" + sha(raw)[:16]
                     name = stem + ".json"
                     # Unique name if already exists; preserve existing file.
                     if (self.workspace.root / name).exists():
                         import secrets
                         name = stem + "-" + secrets.token_hex(4) + ".json"
-                    answer["saved"] = self.workspace.write(name, raw)
+                    return self.workspace.write(name, raw)
+                if select:
+                    chosen = {name: pointer(value, p) for name, p in select.items()}
+                    if len(json_bytes(chosen)) <= MAX_INLINE and (n.profile!='essential' or wire_size({**answer,'selected':chosen})<=DISCOVERY_BUDGET):
+                        answer["selected"] = chosen
+                    else:
+                        answer["selection_omitted"] = "Selection too large; use narrower JSON pointers."
+                        # Essential mode's smaller budget must not strand the result of
+                        # a mutation. Preserve exact raw response when no explicit save
+                        # was requested; never silently repeat the native mutation.
+                        if n.profile=='essential':
+                            if retain is not None:
+                                answer["result_notice"]="Snapshot retained; inspect its reference using a narrower selection. Do not repeat the edit."
+                            elif not save:
+                                answer["saved"]=save_raw_result()
+                                answer["result_notice"]="Exact native response saved. Use its scoped JSON file reference with a narrower pointer; do not repeat a mutation."
+                            else:
+                                answer["result_notice"]="Requested artifact saved; selection not delivered. Reconcile from the saved artifact or a read-only inspection; do not repeat a mutation."
+                elif retain is not None:
+                    pass  # The exact validated document lives in the bounded snapshot store, not an extra file.
+                elif save and save.get('encoding') == 'base64':
+                    answer['result_notice'] = 'Decoded native artifact saved; use select for specific metadata.'
+                elif len(raw) <= MAX_INLINE and not (isinstance(value, dict) and isinstance(value.get('data'), str) and value['data'].startswith('data:')) and (n.profile!='essential' or wire_size({**answer,'result':value})<=DISCOVERY_BUDGET):
+                    answer['result'] = value
+                elif not save:
+                    answer["saved"] = save_raw_result()
                     answer["result_notice"] = "Large native JSON saved; use a local JSON file reference or select a smaller response field next time."
                 elif save:
                     answer["result_notice"] = "Large native response omitted; requested field saved."
@@ -348,8 +648,10 @@ class Bridge:
                     answer["preview_notice"] = "Only small PNG/JPEG outputs can be returned inline; artifact was saved."
         except BridgeError as e:
             # Distinguish native operation accepted from artifact/selection failure.
-            return {**answer, "after_success_error": {"code": e.code, "message": str(e)},
-                    "recovery": "Native operation succeeded. Do not repeat a mutation blindly; inspect current native identity and save/recover separately."}
+            recovery="Native operation succeeded. Do not repeat a mutation blindly; inspect current native identity and save/recover separately."
+            if retain is not None and "bridge_snapshot" not in answer:
+                recovery="Stateless Scene/Story result was not retained or saved. The previous input handle/file was not changed. Review exact input and fingerprint, release unused snapshots or choose an explicit new output file, then deliberately rerun that stateless edit if needed; never auto-retry."
+            return {**answer, "after_success_error": {"code": e.code, "message": str(e)},"recovery":recovery}
         if image:
             answer["_preview_image"] = image
         return answer

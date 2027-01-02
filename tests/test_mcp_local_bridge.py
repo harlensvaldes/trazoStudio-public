@@ -18,7 +18,7 @@ SRC = Path(__file__).resolve().parents[1] / "studio" / "mcp"
 sys.path.insert(0, str(SRC))
 from workspace import Workspace, BridgeError, parse_json, pointer, sha, locked_ancestors, locked_input, publish_windows, validate_local_volume
 from native import Native, NoRedirect, Package, ROUTES, safe_validation_issues, schema_location_names, request_timeout, HOST_TOOL_TIMEOUT
-from server import RPC, MODERN, DEFINITIONS, MAX_LINE, safe_headers
+from server import RPC, MODERN, DEFINITIONS, MAX_LINE, safe_headers, Bridge, page_text, wire_size, exact_view, request_view, operation_variants, DISCOVERY_BUDGET, TARGET_PAGE
 
 
 class ValidationDiagnosticTests(unittest.TestCase):
@@ -251,6 +251,176 @@ class NativeTests(unittest.TestCase):
                           "x-story-frames":"330","content-disposition":"foo","x-story-misc":"sneaky-token"})
         self.assertEqual(h,{"x-story-sha256":"f"*64,"x-story-frames":"330"})
 
+
+
+class ProgressiveDiscoveryTests(unittest.TestCase):
+    def manifest_fixture(self):
+        from native import canonical
+        source=Path(__file__).resolve().parents[1]
+        guide=(source/'studio/headless/ENGINE-CONTRACT.md').read_text(encoding='utf-8')
+        manual='operator manual '+('\n"\\\u00e9\U0001f333' * 3000)
+        ref='reference body'
+        api={'paths':{}, 'components':{'schemas':{}}}
+        ops={}
+        for op,(method,route) in ROUTES.items():
+            api['paths'].setdefault(route,{})[method.lower()]={'operationId':op}
+            ops[op]='required'
+        manifest={'mode':'required','guide':guide,'manual_sha256':sha(manual.encode()),
+                  'openapi_sha256':sha(canonical(api)), 'operations':ops,
+                  'references':[{'id':'ink-policy','availability':'installed','sha256':sha(ref.encode()),
+                                 'link':'/api/headless/discovery/contract/references/ink-policy'}]}
+        return manifest,api,manual,ref,sha(canonical(manifest))
+
+    def test_exact_unicode_pages_and_wire_limit(self):
+        body='\u00e9\U0001f333\n"\\' * 9000
+        offset=0; parts=[]
+        while offset is not None:
+            page=page_text(body,offset,{'reference':'guide'})
+            self.assertLessEqual(wire_size(page),TARGET_PAGE)
+            self.assertEqual(page['sha256'],sha(body.encode()))
+            parts.append(page['text']); offset=page['next_offset']
+        self.assertEqual(''.join(parts),body)
+
+    def test_essential_bootstrap_verifies_but_does_not_claim_read(self):
+        manifest,api,manual,ref,digest=self.manifest_fixture()
+        n=Native(SimpleNamespace(supervisor=None,media_state='disabled'))
+        b=Bridge(SimpleNamespace(supervisor=None,media_state='disabled'),SimpleNamespace(root='unused'))
+        b.native=n
+        bootstrap={'manifest':manifest,'contract_digest':digest,'challenge':'private'}
+        def answer(method,path,*args,**kwargs):
+            if path.endswith('/manual'): return manual.encode(),{}
+            if path.endswith('/references/ink-policy'): return ref.encode(),{}
+            if path.endswith('/contract/ack'):
+                return json.dumps({'contract_digest':digest,'receipt':'private','expires_in_seconds':1800}).encode(),{}
+            raise AssertionError(path)
+        with patch.object(n,'get_json',side_effect=lambda path:api if path=='/openapi.json' else bootstrap), patch.object(n,'request',side_effect=answer):
+            begin=b.call('trazo_begin_contract',{})
+            self.assertEqual(begin['profile'],'essential-v1')
+            self.assertEqual(begin['references_integrity_verified'],2)
+            self.assertEqual(n.references_read,set())
+            self.assertLessEqual(wire_size(begin),DISCOVERY_BUDGET)
+            self.assertNotIn('private',json.dumps(begin))
+            ctx=begin['context']
+            with self.assertRaisesRegex(BridgeError,'essential guide'):
+                b.call('trazo_ack_contract',{'context':ctx,'contract_digest':digest})
+            with self.assertRaises(BridgeError):
+                b.call('trazo_ack_contract',{'context':ctx,'contract_digest':digest,'essential_digest':'wrong'})
+            ack=b.call('trazo_ack_contract',{'context':ctx,'contract_digest':digest,'essential_digest':begin['essential_digest']})
+            self.assertTrue(ack['acknowledged'])
+            self.assertEqual(ack['agent_reference_texts_delivered'],[])
+            offset=0; chunks=[]
+            while offset is not None:
+                page=b.call('trazo_read_reference',{'context':ctx,'reference':'operator-manual','offset':offset})
+                self.assertLessEqual(wire_size(page),TARGET_PAGE)
+                chunks.append(page['text']); offset=page['next_offset']
+                if offset is not None: self.assertNotIn('operator-manual',n.references_read)
+            self.assertEqual(''.join(chunks),manual)
+            self.assertIn('operator-manual',n.references_read)
+
+    def test_corrupted_reference_fails_before_context_or_receipt(self):
+        manifest,api,manual,ref,digest=self.manifest_fixture()
+        n=Native(SimpleNamespace(supervisor=None,media_state='disabled'))
+        with patch.object(n,'get_json',side_effect=lambda path:api if path=='/openapi.json' else {'manifest':manifest,'contract_digest':digest}), patch.object(n,'request',return_value=(b'corrupted',{})):
+            with self.assertRaisesRegex(BridgeError,'Reference hash'):
+                n.begin('essential')
+            self.assertIsNone(n.context)
+            self.assertIsNone(n.receipt)
+
+    def test_variant_gate_before_native_mutation(self):
+        from unittest.mock import Mock
+        n=Native(SimpleNamespace(supervisor=None,media_state='disabled'))
+        n.context='ctx-live'; n.profile='essential'; n.receipt='private'
+        n.expires=time.monotonic()+60
+        n.descriptors['scene_apply']=self.descriptor()
+        workspace=SimpleNamespace(expand=lambda body,**kwargs:body)
+        b=Bridge(SimpleNamespace(supervisor=None,media_state='disabled'),workspace)
+        b.native=n
+        b.described_operations.add('scene_apply')
+        with patch.object(n,'call') as command:
+            with self.assertRaisesRegex(BridgeError,'exact operation variant'):
+                b.native_call({'context':'ctx-live','operation':'scene_apply',
+                               'body':{'operation':{'op':'add'}}})
+            command.assert_not_called()
+        view=b.call('trazo_describe_operation',{'context':'ctx-live','operation':'scene_apply','variant':'add'})
+        self.assertIn(('scene_apply','add'),b.described_variants)
+        self.assertIn('Add',view['schemas'])
+
+    def test_essential_oversize_selection_saved_without_claiming_delivery(self):
+        class FakeWorkspace:
+            def __init__(self): self.root=Path.cwd(); self.written=[]
+            def write(self,name,data):
+                self.written.append((name,data)); return {'file':name,'sha256':sha(data)}
+        ws=FakeWorkspace()
+        b=Bridge(SimpleNamespace(supervisor=None,media_state='disabled'),ws)
+        n=b.native; n.context='ctx-live'; n.profile='essential'; n.receipt='private'
+        n.expires=time.monotonic()+60
+        n.sessions.add('owned')
+        n.descriptors['session_state']={'parameters':[],'contract_access':'public','request_body':None}
+        b.described_operations.add('session_state')
+        value={'too_wide':'X'*9000,'small':'ok'}
+        raw=json.dumps(value).encode()
+        with patch.object(n,'call',return_value=(raw,{'content-type':'application/json'})):
+            answer=b.native_call({'context':'ctx-live','operation':'session_state',
+                                  'path_parameters':{'session_id':'owned'},'select':{'all':'/too_wide'}})
+            self.assertNotIn('selected',answer)
+            self.assertIn('selection_omitted',answer)
+            self.assertEqual(ws.written[-1][1],raw)
+            self.assertEqual(answer['native_response_sha256'],sha(raw))
+            self.assertLessEqual(wire_size(answer),DISCOVERY_BUDGET)
+            answer=b.native_call({'context':'ctx-live','operation':'session_state',
+                                  'path_parameters':{'session_id':'owned'},'select':{'small':'/small'}})
+            self.assertEqual(answer['selected'],{'small':'ok'})
+            # Full mode explicitly preserves the legacy inline behavior.
+            n.profile='full'
+            answer=b.native_call({'context':'ctx-live','operation':'session_state',
+                                  'path_parameters':{'session_id':'owned'},'select':{'all':'/too_wide'}})
+            self.assertEqual(answer['selected']['all'],value['too_wide'])
+
+    def descriptor(self):
+        ref=lambda name:{'$ref':'#/components/schemas/'+name}
+        return {'id':'scene_apply','category':'animate','summary':'Edit scene',
+                'contract_access':'required','parameters':[],'request_body':{'content':{'application/json':{'schema':ref('Edit')}}},
+                'schemas':{'Edit':{'properties':{'scene':ref('Scene'),'expected':{'type':'string'},'operation':{'discriminator':{'propertyName':'op','mapping':{'add':'#/components/schemas/Add','other':'#/components/schemas/Other'}},'oneOf':[ref('Add'),ref('Other')]}},'required':['scene','expected','operation']},
+                           'Add':{'properties':{'op':{'const':'add'},'id':{'type':'string'}},'required':['op','id']},
+                           'Other':{'description':'unused '*1500},'Scene':{'description':'large '*1500}}}
+    def test_full_partial_descriptor_is_not_complete_discovery(self):
+        n=Native(SimpleNamespace(supervisor=None,media_state='disabled'))
+        n.context='ctx-live'; n.profile='full'; n.receipt='private'; n.expires=time.monotonic()+60
+        n.descriptors['scene_apply']={**self.descriptor(),'parameters':[]}
+        b=Bridge(SimpleNamespace(supervisor=None,media_state='disabled'),SimpleNamespace(expand=lambda body,**kwargs:body))
+        b.native=n; ctx={'context':'ctx-live','operation':'scene_apply'}
+        b.call('trazo_describe_operation',{**ctx,'section':'metadata'})
+        req={**ctx,'body':{'operation':{'op':'add'}}}
+        with patch.object(n,'call') as command:
+            with self.assertRaisesRegex(BridgeError,'live request view'): b.native_call(req)
+            b.call('trazo_describe_operation',{**ctx,'section':'request'})
+            with self.assertRaisesRegex(BridgeError,'exact operation variant'): b.native_call(req)
+            command.assert_not_called()
+        b.call('trazo_describe_operation',ctx)
+        self.assertIn('scene_apply',b.described_operations)
+        self.assertIn(('scene_apply','add'),b.described_variants)
+        with patch.object(n,'call',return_value=(b'{}',{'content-type':'application/json'})) as command:
+            self.assertTrue(b.native_call(req)['native_http_succeeded']);command.assert_called_once()
+
+    def test_request_variant_exact_and_bounded(self):
+        d=self.descriptor(); base=request_view(d)
+        self.assertEqual(operation_variants(d),{'add':'Add','other':'Other'})
+        self.assertEqual(base['required_fields'],['scene','expected','operation'])
+        self.assertEqual(base['request_fields']['expected'],{'type':'string'})
+        self.assertLessEqual(wire_size(base),DISCOVERY_BUDGET)
+        selected=request_view(d,'add')
+        self.assertEqual(selected['schemas']['Add'],d['schemas']['Add'])
+        self.assertNotIn('Other',selected['schemas'])
+        self.assertLessEqual(wire_size(selected),DISCOVERY_BUDGET)
+        with self.assertRaises(BridgeError): request_view(d,'invented')
+        paged=exact_view(d,{'operation':'scene_apply','section':'full'})
+        self.assertLessEqual(wire_size(paged),TARGET_PAGE)
+        parts=[paged['text']]; offset=paged['next_offset']
+        while offset is not None:
+            paged=exact_view(d,{'operation':'scene_apply','section':'full'},offset)
+            self.assertLessEqual(wire_size(paged),TARGET_PAGE)
+            parts.append(paged['text']); offset=paged['next_offset']
+        self.assertEqual(json.loads(''.join(parts)),d)
 
 class FakeBridge:
     def __init__(self): self.cancelled=False;self.closed=False;self.called=False

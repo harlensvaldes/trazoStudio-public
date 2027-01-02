@@ -216,6 +216,9 @@ class Native:
         self.receipt = None
         self.expires = 0
         self.references_read = set()
+        self.reference_cache = {}
+        self.profile = 'full'
+        self.essential_digest = None
         self.descriptors = {}
         self.validation_names = frozenset({"body","query","path"})
         self.sessions = set()
@@ -376,8 +379,10 @@ class Native:
                 "mp4_capabilities_scope": "Illustration export options only; Scene and Story have independent full-video limits (even dimensions, at most 1920 long edge and Full HD pixel count). Consult each timeline's native preflight.",
                 "formats": sorted(formats), "contract_acknowledged": bool(self.receipt and time.monotonic() < self.expires)}
 
-    def begin(self):
+    def begin(self, profile='full'):
         import secrets
+        if profile not in ('essential', 'full'):
+            fail('INVALID_PROFILE', 'Choose essential or full.')
         if self.sessions:
             fail('OPEN_SESSIONS', 'Close the previous context’s illustration sessions before beginning a new context, or disconnect.')
         bootstrap = self.get_json(DISCOVERY + "/contract")
@@ -401,12 +406,40 @@ class Native:
             entry = api.get("paths", {}).get(route, {}).get(method.lower(), {})
             if entry.get("operationId", "").split("_api_headless_")[0] != op or manifest.get("operations", {}).get(op) not in ("required", "public"):
                 fail("NATIVE_VERSION_MISMATCH", "An allowlisted operation changed. Use a matching bridge version.")
+        # Native guide is included in the live canonical manifest digest. Compile no
+        # detached summary: only the installed contract's explicit normative profile
+        # is eligible. Verify all allowlisted texts before *essential* acknowledgement,
+        # without marking them read by the agent.
+        reference_cache = {}
+        essential = None
+        if profile == 'essential':
+            guide = manifest.get('guide')
+            marker = '## MCP Essential v1 (progressive operator profile)\n'
+            end_marker = '\n## 1. Mandatory bootstrap'
+            if not isinstance(guide, str) or guide.count(marker) != 1 or end_marker not in guide.split(marker,1)[1]:
+                fail('CONTRACT_PROFILE_UNAVAILABLE', 'Installed native contract lacks MCP Essential v1; use explicit full profile.')
+            essential = marker + guide.split(marker,1)[1].split(end_marker,1)[0].rstrip()
+            if len(essential.encode('utf-8')) > 3800:
+                fail('CONTRACT_PROFILE_SIZE', 'Installed essential guide exceeds its bounded transport budget.')
+            for ref in refs:
+                reference_cache[ref['id']] = self._fetch_reference_text(ref['link'], ref['sha256'])
+            reference_cache['operator-manual'] = self._fetch_reference_text(DISCOVERY + '/manual', manifest.get('manual_sha256'))
         self.validation_names = schema_location_names(api)
         self.context = "ctx-" + secrets.token_hex(16)  # App-level context ID, NOT engine authorization.
         self.manifest, self.digest = manifest, digest
         self.receipt, self.expires = None, 0
         self.references_read.clear()
+        self.reference_cache = reference_cache
+        self.profile = profile
+        self.essential_digest = sha(essential.encode('utf-8')) if essential is not None else None
         self.descriptors.clear()
+        if profile == 'essential':
+            return {'context':self.context, 'contract_digest':digest,
+                    'profile':'essential-v1','essential_digest':self.essential_digest,
+                    'essential_guide':essential,
+                    'references_integrity_verified':len(reference_cache),
+                    'reference_ids':[r['id'] for r in refs]+['operator-manual','engine-guide'],
+                    'next':'Read essential_guide; call trazo_ack_contract with context, contract_digest and essential_digest. Consult exact reference or schema pages before specialized work; integrity verification is not a reading claim.'}
         return {"context": self.context, "contract_digest": digest, "manifest": manifest,
                 "next": "Read the guide and every installed reference via trazo_read_reference (including operator-manual), then explicitly acknowledge the same digest. The context ID is a temporary workflow identifier, not a user credential."}
 
@@ -416,26 +449,49 @@ class Native:
         if acknowledged and (not self.receipt or time.monotonic() >= self.expires):
             fail("CONTRACT_ACK_REQUIRED", "Explicit contract acknowledgement required or expired.")
 
-    def reference(self, context, name):
+    def _fetch_reference_text(self, route, expected):
+        if not isinstance(expected,str) or not HEX.fullmatch(expected):
+            fail('CONTRACT_INTEGRITY', 'Reference lacks a valid SHA-256.')
+        raw, _ = self.request("GET", route)
+        if sha(raw) != expected or len(raw) > 65536:
+            fail("CONTRACT_INTEGRITY", "Reference hash or size did not verify.")
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            fail('CONTRACT_INTEGRITY', 'Reference text is not UTF-8.')
+
+    def reference(self, context, name, *, mark=True):
         self.context_check(context)
-        if name == "operator-manual":
+        if name == 'engine-guide':
+            text = self.manifest['guide']
+            expected = sha(text.encode('utf-8'))
+        elif name == "operator-manual":
             route = DISCOVERY + "/manual"
             expected = self.manifest["manual_sha256"]
+            text = self.reference_cache.get(name)
+            if text is None:
+                text = self._fetch_reference_text(route,expected)
         else:
             ref = next((r for r in self.manifest["references"] if r["id"] == name), None)
             if ref is None:
                 fail("UNKNOWN_REFERENCE", "Choose an ID from the installed manifest.")
             route, expected = ref["link"], ref["sha256"]
-        raw, _ = self.request("GET", route)
-        if sha(raw) != expected or len(raw) > 65536:
-            fail("CONTRACT_INTEGRITY", "Reference hash or size did not verify.")
-        self.references_read.add(name)
-        return {"reference": name, "sha256": expected, "text": raw.decode("utf-8")}
+            text = self.reference_cache.get(name)
+            if text is None:
+                text = self._fetch_reference_text(route,expected)
+        if mark:
+            self.references_read.add(name)
+        return {"reference": name, "sha256": expected, "text": text}
 
-    def ack(self, context, digest):
+    def ack(self, context, digest, essential_digest=None):
         self.context_check(context)
+        if digest != self.digest:
+            fail('CONTRACT_NOT_READ', 'Acknowledge the exact returned manifest digest.')
         missing = {r["id"] for r in self.manifest["references"]} | {"operator-manual"}
-        if digest != self.digest or missing - self.references_read:
+        if self.profile == 'essential':
+            if essential_digest != self.essential_digest or missing - set(self.reference_cache):
+                fail('CONTRACT_NOT_READ', 'Read the essential guide and acknowledge its exact digest and manifest digest.')
+        elif essential_digest is not None or missing - self.references_read:
             fail("CONTRACT_NOT_READ", "Read all installed reference IDs and the operator manual, then acknowledge the exact manifest digest.")
         latest = self.get_json(DISCOVERY + "/contract")
         if latest.get("contract_digest") != self.digest or sha(canonical(latest.get("manifest"))) != self.digest:
@@ -450,6 +506,8 @@ class Native:
         self.expires = time.monotonic() + min(int(result["expires_in_seconds"]), 1800) - 5
         return {"context": context, "contract_digest": digest, "acknowledged": True,
                 "expires_in_seconds": int(self.expires - time.monotonic()),
+                "profile": "essential-v1" if self.profile == "essential" else "full",
+                "agent_reference_texts_delivered": sorted(self.references_read),
                 "next": "Discover the required operation's live descriptor, then invoke its documented operation ID."}
 
     def list_operations(self, context, category=None):

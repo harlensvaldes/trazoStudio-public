@@ -507,13 +507,23 @@ class Workspace:
                     pass
         return {"file": name, "bytes": len(data), "sha256": sha(data)}
 
-    def expand(self, obj):
+    def expand(self, obj, *, snapshot_resolver=None):
         count = 0
-        def walk(v, depth=0):
+        def walk(v, depth=0, path=()):
             nonlocal count
             if depth > 64:
                 fail("INPUT_LIMIT", "JSON exceeds bridge nesting limit.")
             if isinstance(v, dict):
+                if "$trazo_snapshot" in v:
+                    if snapshot_resolver is None:
+                        fail("INVALID_SNAPSHOT_REFERENCE", "Snapshot reference unavailable in this operation.")
+                    # Expand caller-authored references exactly once. Never traverse a
+                    # retained native snapshot or data returned by a file reference.
+                    result, size = snapshot_resolver(v, path, MAX_REFERENCE_BYTES-count)
+                    count += size
+                    if count > MAX_REFERENCE_BYTES:
+                        fail("INPUT_LIMIT", "Combined file/snapshot inputs exceed the bridge limit.")
+                    return result
                 if "$trazo_file" in v:
                     if set(v) - {"$trazo_file", "encoding", "pointer"}:
                         fail("INVALID_REFERENCE", "File reference has unsupported fields.")
@@ -535,8 +545,8 @@ class Workspace:
                         except UnicodeError:
                             fail("INVALID_REFERENCE", "The requested file is not UTF-8.")
                     return pointer(parse_json(data), v.get("pointer", ""))
-                return {k: walk(x, depth+1) for k, x in v.items()}
+                return {k: walk(x, depth+1, path+(k,)) for k, x in v.items()}
             if isinstance(v, list):
-                return [walk(x, depth+1) for x in v]
+                return [walk(x, depth+1, path+(i,)) for i,x in enumerate(v)]
             return v
         return walk(obj)
