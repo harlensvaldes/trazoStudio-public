@@ -50,6 +50,14 @@ remains available. Never infer missing facts or bypass the native contract recei
   If not enough evidence, retrieve exact pages; never represent machine integrity
   checks as artistic review.
 
+Optional MCP artist preparation: when a user requests an original image, use the
+verified trazo_artist catalog, exact guidance, resolve and structurally check the
+prompt/record. It does not generate images or authorize provider calls. If the
+host lacks its requested image tool, deliver the prepared prompt only. A supplied
+PNG/JPEG or .trazo uses the ordinary native workflow without this optional step.
+
+MCP-ARTIST-RUNTIME-SHA256: 467bec68baf9507362f0dae5aaee0f9e37b1b325aac94385111d9527b26f4b3e
+
 ## 1. Mandatory bootstrap
 
 Use the authorized local service; do not assume compatibility from a product

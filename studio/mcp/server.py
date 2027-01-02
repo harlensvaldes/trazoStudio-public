@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace import Workspace, BridgeError, fail, pointer, sha, json_bytes, parse_json
 from native import Native, Package, ROUTES, canonical, request_timeout, HOST_TOOL_TIMEOUT
+from artist import Artist, PARAMS as ARTIST_PARAMS, RECORD_SCHEMA as ARTIST_RECORD_SCHEMA
 from snapshots import SnapshotStore, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_ITEMS
 
 SERVER = {"name": "trazostudio-local", "title": "TrazoStudio — Local creative engine", "version": "0.2.0"}
@@ -29,7 +30,7 @@ INSTRUCTIONS = (
     "TrazoStudio operates on the one user-authorized project folder. Use trazo_status first. "
     "Begin with trazo_begin_contract (default essential-v1), read essential_guide and acknowledge both digests. "
     "Retrieve relevant verified reference and exact operation schema pages as needed; full profile preserves the legacy reading workflow. "
-    "Describe the operation and relevant request variant before invoking. The bridge never invents geometry or artistic choices. "
+    "Describe the operation and relevant request variant before invoking. Optional trazo_artist resolves original illustration briefs; it is not an image generator. The bridge never invents geometry or artistic choices. "
     "To insert an Illustration, use scene_asset_preview then scene_apply; never guess asset identity. "
     "For Scene/Story edits use retain:{} and the returned bridge_snapshot.reference, with retain:{replace:previous handle} on subsequent edits. Save final editable files with trazo_snapshot; snapshots are transient. "
     "Use relative file references for large project input, save native editable documents and inspect "
@@ -95,6 +96,16 @@ DEFINITIONS = {
         "preview": {"type": "boolean", "description": "Explicitly return an inline small PNG or JPEG preview to model (also saved)."},
         "retain": schema({"replace":strarg("Previous retained handle used as this edit's input; replace only after successful native edit.")}),
     }, ("context", "operation"))),
+    "trazo_artist": ("Optional verified artist preparation for original illustration briefs; never generates images. Discover catalog and guidance, read references, resolve explicit artistic parameters, compose and structurally check the record; detail pages provide exact outputs. Supplied .trazo or PNG/JPEG can bypass this workflow.", schema({
+        "context":CTX,"action":{"type":"string","enum":["discover","reference","resolve","check","detail","release"]},
+        "reference":strarg("Advertised artist guidance ID, never a path."),
+        "offset":{"type":"integer","minimum":0},
+        "parameters":schema(ARTIST_PARAMS),
+        "handle":strarg("Exact live artist resolution handle."),
+        "section":{"type":"string","enum":["resolution","format_resolution","record","prompt"]},
+        "record":{**ARTIST_RECORD_SCHEMA,"description":"Agent-authored structural record; resolution and prompt are supplied by the bridge from the live handle and exact clause text. Read artist-record guidance first."},
+        "save_record":strarg("Optional new relative .json filename for checked record; never overwrite.")
+    },("context","action"))),
     "trazo_snapshot": ("Save an immutable retained native Scene/Story to a new relative .scene/.story file or release its memory. No overwrite. A retained snapshot is transient; save final documents before disconnecting.", schema({"context":CTX,"handle":strarg("Exact bridge_snapshot.handle returned by a successful native edit."),"action":{"type":"string","enum":["save","release"]},"file":strarg("New relative filename, matching .scene/.story. Required only for save.")},("context","handle","action"))),
 }
 
@@ -105,7 +116,7 @@ TOOLS = [{"name": name, "description": description, "inputSchema": inputs,
 # trazo_call executes edits in a native document or creates artifacts, including undo/redo
 # and native repair. Do not assert it is idempotent/read-only; host must maintain consent.
 for t in TOOLS:
-    if t["name"] in ("trazo_call","trazo_snapshot"):
+    if t["name"] in ("trazo_call","trazo_snapshot","trazo_artist"):
         t["annotations"]["destructiveHint"] = True  # Release can discard unsaved transient work.
 
 
@@ -298,13 +309,16 @@ class Bridge:
         self.described_operations = set()
         self.described_variants = set()
         self.snapshots = SnapshotStore()
+        self.artist = Artist(package)
 
     def close(self):
+        self.artist.clear()
         self.snapshots.clear()
         self.native.package.stop()
 
     def cancel(self):
         self.native.cancel()
+        self.artist.clear()
         self.snapshots.clear()
 
     def call(self, tool, args):
@@ -318,6 +332,8 @@ class Bridge:
                     "bridge_output_limit_bytes": 128 * 1024 * 1024,
                     "snapshot_limits":{"bytes":MAX_SNAPSHOT_BYTES,"count":MAX_SNAPSHOT_ITEMS},
                     'trazostudio_account_or_api_key_required': False}
+        if tool == "trazo_artist":
+            return self.artist.call(n,self.workspace,args)
         if tool == "trazo_snapshot":
             # Saving already validated local work is recovery, not a new native
             # productive operation; allow it if the receipt expired but context is live.
@@ -337,8 +353,10 @@ class Bridge:
             result = n.begin(args.get('profile','essential'))
             if n.cancelled.is_set(): fail("CONNECTION_CLOSED","Restart the closed MCP session.")
             self.snapshots.begin(result['context'])
+            self.artist.begin(result['context'])
             if n.cancelled.is_set():
                 self.snapshots.clear()
+                self.artist.clear()
                 fail("CONNECTION_CLOSED","Restart the closed MCP session.")
             self.preflights.clear()
             self.discovery_pages.clear()

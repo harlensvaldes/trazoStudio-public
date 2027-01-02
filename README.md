@@ -60,7 +60,7 @@ Use the [operator guide](studio/headless/OPERATOR.md), the [autonomous productio
 
 ### Local MCP adapter (source preview)
 
-The [local MCP bridge guide](docs/MCP-LOCAL-AGENT.md) describes the eight discovery-driven tools and reversible, owner-authorized workflow. The bridge source and setup-helper source are included in this repository. A compatible reviewed secure Windows package/launcher is required and is not included in this source edition. An ordinary source checkout cannot be used as that package. No installer is offered here; do not bypass the runtime verification.
+The [local MCP bridge guide](docs/MCP-LOCAL-AGENT.md) describes the nine discovery-driven tools, including verified optional artistic preparation and reversible, owner-authorized workflow. The bridge source and setup-helper source are included in this repository. A compatible reviewed secure Windows package/launcher is required and is not included in this source edition. An ordinary source checkout cannot be used as that package. No installer is offered here; do not bypass the runtime verification.
 
 ## Scope and limitations
 

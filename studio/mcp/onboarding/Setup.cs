@@ -25,8 +25,10 @@ namespace TrazoStudio.McpOnboarding {
       Paths.EnsureDedicated(Workspace);
       foreach (string file in new[]{"secure_launcher.py","managed_server.py","local_boundary.py","payload\\runtime\\python\\python.exe"})
         Paths.RegularFile(Path.Combine(Package,file),"Instalación TrazoStudio incompleta");
-      foreach (string file in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py"})
+      foreach (string file in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py","artist.py"})
         Paths.RegularFile(Path.Combine(Bridge,file),"Puente MCP incompleto; falta el archivo "+file);
+      foreach (string file in new[]{"payload\\app\\agents\\dibujante-bocetos\\runtime.lock.json","payload\\app\\scripts\\artist_runtime_manifest.py","payload\\app\\scripts\\candidate_integration.py","payload\\app\\scripts\\resolve_style_catalogs.py"})
+        Paths.RegularFile(Path.Combine(Package,file),"Protocolo artistico incompleto; utiliza el mismo candidato RC18");
       Command=Path.Combine(Package,"payload\\runtime\\python\\python.exe");
       Cwd=Bridge;
       var args=new List<string>{"-I","-B",Path.Combine(Bridge,"server.py"),"--package",Package,"--workspace",Workspace,"--authorize-local-agent"};
@@ -321,6 +323,7 @@ namespace TrazoStudio.McpOnboarding {
           HowTo.Text="GitHub Copilot: abre esta carpeta local en VS Code:\r\n"+root+"\r\nCrea o edita:\r\n"+config+"\r\nPega el JSON completo solo si el archivo está vacío; de lo contrario, añade o sustituye únicamente \"trazostudio\" dentro de \"mcpServers\". Conserva los demás servidores. No uses la configuración global ni .vscode/mcp.json.\r\nSelecciona el agente Copilot (no el modo antiguo Local) en un espacio de trabajo local; habilita TrazoStudio si el cliente lo solicita y respeta sus confirmaciones. Verifica una llamada real; el cliente puede limitar la longitud de respuestas o el tiempo de herramientas.";
           break;
       }
+      HowTo.Text+="\r\n\r\nPara ilustrar, pide expresamente usar TrazoStudio y su protocolo artistico. Consulta trazo_status y trazo_artist; el cliente debe tener su propio generador de imagen. Sin generador, el puente prepara el encargo sin inventar una imagen. Para tus propios dibujos, importa el original y prepara el .trazo sin solicitar generacion. Para un proyecto nuevo, puedes copiar AGENTS-TRAZOSTUDIO.md (al lado de este asistente) como AGENTS.md en la raiz del espacio de trabajo; no sustituyas instrucciones existentes.";
     }
     private void InvalidateSetup() {
       if(loading||Consent==null||Status==null)return;
@@ -417,12 +420,19 @@ namespace TrazoStudio.McpOnboarding {
         string qa=Path.Combine(stage,"qa-only");Directory.CreateDirectory(qa);
         string fakePackage=Path.Combine(qa,"package"); Directory.CreateDirectory(fakePackage);
         foreach(string name in new[]{"secure_launcher.py","managed_server.py","local_boundary.py","payload\\runtime\\python\\python.exe"}) Touch(fakePackage,name);
+        foreach(string name in new[]{"payload\\app\\agents\\dibujante-bocetos\\runtime.lock.json","payload\\app\\scripts\\artist_runtime_manifest.py","payload\\app\\scripts\\candidate_integration.py","payload\\app\\scripts\\resolve_style_catalogs.py"}) Touch(fakePackage,name);
         string fakeBridge=Path.Combine(qa,"bridge");Directory.CreateDirectory(fakeBridge);
-        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py"}) Touch(fakeBridge,name);
+        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py","artist.py"}) Touch(fakeBridge,name);
         string project=Path.Combine(qa,"Proyecto & café 'test'");Directory.CreateDirectory(project);
         string legacyBridge=Path.Combine(qa,"legacy-four-file-bridge");Directory.CreateDirectory(legacyBridge);
         foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json"}) Touch(legacyBridge,name);
-        Deny(delegate{new SetupPaths(fakePackage,legacyBridge,project,false);},"RC17 incomplete legacy four-file bridge denied");
+        Deny(delegate{new SetupPaths(fakePackage,legacyBridge,project,false);},"RC18 incomplete legacy four-file bridge denied");
+        string rc17Bridge=Path.Combine(qa,"rc17-five-file-bridge");Directory.CreateDirectory(rc17Bridge);
+        foreach(string name in new[]{"server.py","native.py","workspace.py","routes.json","snapshots.py"}) Touch(rc17Bridge,name);
+        Deny(delegate{new SetupPaths(fakePackage,rc17Bridge,project,false);},"RC18 rejects old RC17 bridge");
+        string artLock=Path.Combine(fakePackage,"payload\\app\\agents\\dibujante-bocetos\\runtime.lock.json");File.Delete(artLock);
+        Deny(delegate{new SetupPaths(fakePackage,fakeBridge,project,false);},"RC18 rejects missing artist runtime manifest");
+        Touch(fakePackage,"payload\\app\\agents\\dibujante-bocetos\\runtime.lock.json");
         var p=new SetupPaths(fakePackage,fakeBridge,project,true);
         string j=ConfigText.Make(p,LocalClient.ClaudeDesktop),t=ConfigText.Make(p,LocalClient.Codex);
         var serializer=new JavaScriptSerializer();
@@ -470,6 +480,7 @@ namespace TrazoStudio.McpOnboarding {
           Pass(f.ConsentSummary.Text.Contains(cpProject)&&f.ConsentSummary.Text.Contains(cpRoot)&&f.ConsentSummary.Text.Contains("Copilot"),"Copilot exact scope and host root displayed before consent");
           f.Consent.Checked=true;Pass(f.Prepare()&&f.Copy.Enabled&&f.OutputBox.Text==cj,"Copilot config prepared after consent");
           Pass(f.HowTo.Text.Contains(Path.Combine(cpRoot,".mcp.json"))&&f.HowTo.Text.Contains("No uses la configuración global"),"Copilot exact config destination, no global setup");
+          Pass(f.HowTo.Text.Contains("trazo_artist")&&f.HowTo.Text.Contains("su propio generador"),"Artist workflow and host generator distinction visible");
           f.Consent.Checked=false;Pass(!f.Copy.Enabled&&!f.OutputBox.Text.Contains("mcpServers"),"Copilot revoke clears cached configuration");
           f.WorkspaceBox.Text=cpProject+"\\missing";Pass(!f.Copy.Enabled&&!f.CheckPaths(),"invalid folder blocks copy");
           f.WorkspaceBox.Text=cpProject;Pass(f.CheckPaths(),"valid folder restored");
@@ -485,10 +496,10 @@ namespace TrazoStudio.McpOnboarding {
           }
           using(var f=new SetupForm(actualPackage,actualBridge,actualWorkspace,true)){
             bool files=f.CheckPaths();Console.WriteLine(files?"ACTUAL_PACKAGE_FILE_CHECK_PASS (not native startup)":"ACTUAL_BACKEND_UNAVAILABLE "+f.Status.Text);
-            if(!File.Exists(Path.Combine(actualBridge,"snapshots.py"))) {
-              Pass(!files&&!f.Generate.Enabled&&!f.Copy.Enabled&&f.Status.Text.Contains("snapshots.py"),"actual incomplete four-file bridge denied; no config generated");
+            if(!File.Exists(Path.Combine(actualBridge,"snapshots.py"))||!File.Exists(Path.Combine(actualBridge,"artist.py"))) {
+              Pass(!files&&!f.Generate.Enabled&&!f.Copy.Enabled,"actual incomplete old bridge denied; no config generated");
             } else {
-              Pass(files,"actual RC17 required runtime inventory checked");
+              Pass(files,"actual RC18 required runtime inventory checked");
             }
             f.ShowStep(0);Draw(f,Path.Combine(qa,"onboarding-start-100.png"),880,730);
             if(files){
