@@ -27,7 +27,7 @@
     {
       "path": "INVENTORY.txt",
       "bytes": 353,
-      "sha256": "8bd0f4cc054296705b648e2abb8d16f612a6a059e34f2bcd06007c9aef095d7d"
+      "sha256": "35681406ae6cb3cf144d8f6cccd63c4bb6e052385ebb8f4dd1f0a4f4f8a780fa"
     },
     {
       "path": "LICENSE",
@@ -61,8 +61,8 @@
     },
     {
       "path": "runtime-sources.json",
-      "bytes": 13560,
-      "sha256": "c308806cef0ad9c076c9f3ad2e01018ea311a442ffc774bb6800ddefc34cdd86"
+      "bytes": 13558,
+      "sha256": "7b2e3b1ddd91484938d290176a8e89cdf22548ae2c5c53fcc8677cd42f920346"
     },
     {
       "path": "SKILL.md",

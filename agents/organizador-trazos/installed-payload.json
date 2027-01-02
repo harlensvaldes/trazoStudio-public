@@ -103,7 +103,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/MANIFEST.json",
       "bytes": 2300,
-      "sha256": "8c82b06632846d6c966803975542a94101f75477ecb6d976ea2ffcf824d8b398"
+      "sha256": "22d14df46a17921440bb9e80815166ad65b56aa1a03acd7c31c6144a8ee72de7"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/README.md",
@@ -113,7 +113,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/SHA256SUMS.txt",
       "bytes": 1173,
-      "sha256": "886c28623852f2ff6d5ab343aca6f0961d76340801bb632da0552e7bc9b9d495"
+      "sha256": "b17de928175c2ec11532867c5f22e2b1ff1008cc1d7c32308a7811663bd36ead"
     },
     {
       "path": ".agents/skills/optimizacion-geometrica/SKILL.md",
@@ -148,7 +148,7 @@
     {
       "path": ".agents/skills/optimizacion-geometrica/runtime-sources.json",
       "bytes": 13558,
-      "sha256": "912941c21e63c7174354558503588aa48360b0e8bc5e94ba60142c62df862c7b"
+      "sha256": "7b2e3b1ddd91484938d290176a8e89cdf22548ae2c5c53fcc8677cd42f920346"
     },
     {
       "path": ".agents/skills/organizador-estudio/.gitattributes",
@@ -815,7 +815,7 @@
       },
       {
         "path": "studio/headless/scene_api.py",
-        "sha256Lf": "20170b00d3ef9717fbde8baacf4fc9ad19c26f3c2dd8ff90ccf8a6472f9d0acc"
+        "sha256Lf": "93db087ff78c68aa9e0880f5ffc9f96932662a133485829cd181c3f7a3caaaa7"
       }
     ]
   },

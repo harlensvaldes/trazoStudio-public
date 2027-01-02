@@ -21,6 +21,7 @@ from .api import _error
 SAMPLE_RATE = 48000
 CHANNELS = 2
 MAX_SAMPLES = 180 * SAMPLE_RATE
+MAX_START_SAMPLE = 900 * SAMPLE_RATE
 MAX_INPUT_BYTES = 32 * 1024 * 1024
 MAX_PAYLOAD = ((MAX_SAMPLES * 4 + 2) // 3) * 4
 TIMEOUT = 60
@@ -49,7 +50,20 @@ def _format(raw):
     raise _error(422, 'INVALID_INPUT', 'Choose a WAV, MP3, FLAC, Ogg or M4A audio file.')
 
 
-def import_source(raw: bytes, name: str) -> dict:
+def validated_range(start_sample, sample_count):
+    # Explicit paired integer fields only; default retains the original no-truncation
+    # rule. Keep decoded source scan and output bounded independently.
+    if start_sample is None and sample_count is None:
+        return None
+    if (type(start_sample) is not int or type(sample_count) is not int
+            or not 0 <= start_sample <= MAX_START_SAMPLE
+            or not 1 <= sample_count <= MAX_SAMPLES):
+        raise _error(422, 'INVALID_INPUT', 'Explicit audio range requires both startSample (0..43200000) and sampleCount (1..8640000), at 48000 samples/s.')
+    return start_sample, sample_count
+
+
+def import_source(raw: bytes, name: str, start_sample=None, sample_count=None) -> dict:
+    selection = validated_range(start_sample, sample_count)
     if not raw or len(raw) > MAX_INPUT_BYTES:
         raise _error(413, 'PROJECT_TOO_LARGE', 'Audio input must be nonempty and no larger than 32 MiB.')
     if not isinstance(name, str) or not name.strip() or len(name) > 120 or any(c in name for c in ('/', '\\', '\x00')):
@@ -71,21 +85,39 @@ def import_source(raw: bytes, name: str) -> dict:
             raise _error(422, 'INVALID_INPUT', 'The audio stream could not be inspected.') from exc
         if sum(s.get('codec_type') == 'audio' for s in streams) != 1:
             raise _error(422, 'INVALID_INPUT', 'The file must contain exactly one audio stream.')
+        # Decode to the canonical 48 kHz stereo grid before trimming, so the
+        # requested sample coordinates are in the same grid as persisted clips.
+        # Only validated integers enter a fixed filter; no input-supplied commands.
+        commands = ['-map', '0:a:0', '-vn', '-sn', '-dn']
+        max_samples = MAX_SAMPLES + SAMPLE_RATE
+        if selection is None:
+            commands += ['-t', '181']
+        else:
+            start, count = selection
+            commands += ['-af', f'aresample={SAMPLE_RATE},aformat=sample_fmts=s16:channel_layouts=stereo,atrim=start_sample={start}:end_sample={start+count},asetpts=PTS-STARTPTS']
+            # Stop once the exact bounded range has been emitted. Round up the
+            # output duration in microseconds; atrim enforces exact sample count.
+            micros = (count * 1000000 + SAMPLE_RATE - 1) // SAMPLE_RATE
+            commands += ['-t', f'{micros//1000000}.{micros%1000000:06d}']
+            max_samples = count + SAMPLE_RATE
         _run([ffmpeg, '-hide_banner', '-loglevel', 'error', *opts, '-i', str(input_path),
-              '-map', '0:a:0', '-vn', '-sn', '-dn', '-t', '181', '-ar', str(SAMPLE_RATE),
-              '-ac', str(CHANNELS), '-c:a', 'pcm_s16le', '-f', 's16le', '-fs', str((MAX_SAMPLES+SAMPLE_RATE)*4), '-y', str(output_path)])
+              *commands, '-ar', str(SAMPLE_RATE), '-ac', str(CHANNELS),
+              '-c:a', 'pcm_s16le', '-f', 's16le', '-fs', str(max_samples*4), '-y', str(output_path)])
         size = output_path.stat().st_size
         if size == 0 or size % 4:
             raise _error(422, 'INVALID_INPUT', 'The decoded audio has no complete stereo samples.')
-        if size > MAX_SAMPLES * 4:
-            raise _error(422, 'INVALID_INPUT', 'Audio sources are limited to 180 seconds; no audio was truncated.')
+        if selection is None and size > MAX_SAMPLES * 4:
+            raise _error(422, 'INVALID_INPUT', 'Audio sources are limited to 180 seconds; no audio was truncated. Choose an explicit bounded sample range.')
+        if selection is not None and size != selection[1] * 4:
+            raise _error(422, 'INVALID_INPUT', 'The explicit audio sample range exceeds the decoded source or could not be decoded exactly; no partial range was accepted.')
         pcm = output_path.read_bytes()
     return {'name': name.strip(), 'digest': sha256(pcm).hexdigest(), 'format': 'pcm-s16le',
             'sampleRate': SAMPLE_RATE, 'channels': CHANNELS, 'sampleCount': len(pcm)//4,
             'payload': base64.b64encode(pcm).decode('ascii')}
 
 
-async def import_request(request: Request) -> dict:
+async def import_request(request: Request, start_sample=None, sample_count=None) -> dict:
+    selection = validated_range(start_sample, sample_count)
     if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() != 'application/octet-stream':
         raise _error(422, 'INVALID_INPUT', 'Audio import requires binary application/octet-stream.')
     try:
@@ -103,8 +135,13 @@ async def import_request(request: Request) -> dict:
             if len(raw) + len(chunk) > MAX_INPUT_BYTES:
                 raise _error(413, 'PROJECT_TOO_LARGE', 'Audio input exceeds 32 MiB.')
             raw.extend(chunk)
-        source = await run_in_threadpool(import_source, bytes(raw), name)
-        return {'source': source}
+        source = await run_in_threadpool(import_source, bytes(raw), name, start_sample, sample_count)
+        reply = {'source': source}
+        if selection is not None:
+            reply['importRange'] = {'originalSha256': sha256(raw).hexdigest(),
+                                    'startSample': selection[0], 'sampleCount': selection[1],
+                                    'sampleRate': SAMPLE_RATE}
+        return reply
     finally:
         _slots.release()
 

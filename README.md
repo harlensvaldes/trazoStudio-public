@@ -58,6 +58,10 @@ Read the [engine contract](studio/headless/ENGINE-CONTRACT.md) before every new 
 
 Use the [operator guide](studio/headless/OPERATOR.md), the [autonomous production procedure](docs/produccion-autonoma.md), [acceptance contract](docs/aceptacion-producciones.md), and installed relevant skills before producing or delivering work.
 
+### Local MCP adapter (source preview)
+
+The [local MCP bridge guide](docs/MCP-LOCAL-AGENT.md) describes the seven discovery-driven tools and reversible, owner-authorized workflow. The bridge source and setup-helper source are included in this repository. A compatible reviewed secure Windows package/launcher is required and is not included in this source edition. An ordinary source checkout cannot be used as that package. No installer is offered here; do not bypass the runtime verification.
+
 ## Scope and limitations
 
 Illustration, Scene and a bounded first Story implementation are included. Story accepts up to 24 editable Scenes of identical dimensions at 30 fps, with 600 frames per Scene, 9000 total frames and 64 MiB exact serialized Story bytes. The 9000-frame (five-minute) admission bound is not a measured five-minute production guarantee; no global audio track, audio crossfade or overlapping dissolve. Browser preview may buffer at Scene boundaries. Scene supports a 30 fps editable timeline up to 18,000 frames; native MP4 currently exports at most 600 frames (20 seconds), up to a 1920-pixel long edge and 2,073,600 pixels. Scene audio is optional; no hand animation or regional color in Scene yet. Individual artwork needs visual review. Thin marks may be lost, near-black fills may contaminate black ink, color reconstruction is approximate and geometric topology is not universally certified. The NATURAL-LITE model preserves deterministic motion logic; the four public pointer images are new and intentionally differ from historical private images. Historical examples and verification campaigns are not bundled, and their results are not a certification of this snapshot. No hosted service or public Internet deployment is supported.

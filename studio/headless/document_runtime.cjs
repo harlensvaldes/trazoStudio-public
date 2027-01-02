@@ -333,7 +333,7 @@ function organizationAction(state,request){
       return {state,result:{...count(),response:{...response,requestId:id,reason:proposal.reason,findingIds:proposal.findingIds||[],
         visualVerification:'NOT_VERIFIED',
         reference:apply?referenceStatus(state):undefined,
-        application:!apply?{available:true,reason:null}:undefined}}};
+        application:!apply?(merge&&response.status!=='simulated'?{available:false,reason:'MERGE_REJECTED'}:{available:true,reason:null}):undefined}}};
     });
   }
   if(action==='organization_request')return {state,result:{...count(),response:facade.getRequestStatus(request.request_id),simulation:operational.simulations[request.request_id]||null}};
@@ -501,8 +501,9 @@ async function colorAction(state,request){
   }
   fail('UNKNOWN_OPERATION','Operación cromática desconocida.');
 }
-function compaction(state,selfPort){
-  const fitterFetch=require('./canvas_runtime.cjs').install({port:selfPort});
+function compaction(state,selfPort,authorization){
+  // Credential lives only in this operation's transport closure, never the document.
+  const fitterFetch=require('./canvas_runtime.cjs').install({port:selfPort,authorization});
   const adapter={fitterFetch,read:()=>state.history.present,scope:()=>state.history,documentId:()=>state.documentId,revision:()=>state.revision,
     available:()=>Boolean(state.project.editor&&state.project.result&&state.history.present.strokes.length),
     commit:(next,label)=>{const change=coherence(state).commit(state.history,label,next,{compactionPass:true});
@@ -525,7 +526,7 @@ function compaction(state,selfPort){
 }
 async function compactionAction(state,request){
   const started=performance.now();
-  const {facade,save}=compaction(state,request.selfPort),action=request.action,body=request.body||{};
+  const {facade,save}=compaction(state,request.selfPort,request.fitterAuthorization),action=request.action,body=request.body||{};
   let response;
   if(action==='compaction_status')response=facade.status();
   else if(action==='compaction_calculate'){

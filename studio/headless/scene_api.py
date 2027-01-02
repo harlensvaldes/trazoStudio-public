@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 from .api import HeadlessRoute, ERRORS, _execute
@@ -398,13 +398,22 @@ async def scene_asset_preview(body: SceneResourceInput) -> dict:
 async def scene_render(body: SceneInput) -> dict:
     return await _run("scene_render", scene=body.scene.model_dump(exclude_none=True))
 
+class SceneAudioImportRange(StrictScene):
+    originalSha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    startSample: int = Field(ge=0, le=43200000)
+    sampleCount: int = Field(ge=1, le=8640000)
+    sampleRate: Literal[48000]
+
 class SceneAudioImportResult(StrictScene):
     source: SceneAudioSource
+    importRange: SceneAudioImportRange | None = None
 
-@router.post("/audio/import", responses=ERRORS, response_model=SceneAudioImportResult, openapi_extra={"requestBody":{"required":True,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"parameters":[{"name":"X-Audio-Name","in":"header","required":True,"schema":{"type":"string"},"description":"URL-encoded basename"}]})
-async def scene_audio_import(request: Request) -> dict:
+@router.post("/audio/import", responses=ERRORS, response_model=SceneAudioImportResult, response_model_exclude_none=True, openapi_extra={"requestBody":{"required":True,"content":{"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}},"parameters":[{"name":"X-Audio-Name","in":"header","required":True,"schema":{"type":"string"},"description":"URL-encoded basename"}]})
+async def scene_audio_import(request: Request,
+        startSample: Annotated[int | None, Query(ge=0, le=43200000, description="Optional decoded canonical start sample at 48 kHz; must accompany sampleCount.")] = None,
+        sampleCount: Annotated[int | None, Query(ge=1, le=8640000, description="Optional exact per-channel sample count; must accompany startSample, no partial range.")] = None) -> dict:
     from .scene_audio import import_request
-    return await import_request(request)
+    return await import_request(request, startSample, sampleCount)
 
 class SceneAudioWaveform(StrictScene):
     source: SceneAudioSource

@@ -6,6 +6,7 @@ import base64
 from hashlib import sha256
 import json
 import math
+import re
 from typing import Any, Literal
 from urllib.parse import quote, unquote_to_bytes
 
@@ -86,12 +87,29 @@ def _bound_port(http_request: Request) -> int | None:
     return port if isinstance(port, int) and 1 <= port <= 65535 else None
 
 
+def _fitter_authorization(http_request: Request) -> str | None:
+    """Forward the admitted local request credential only through the private worker pipe.
+
+    Packaged local_boundary already rejects invalid/multiple Authorization headers.
+    Never use a caller-provided URL, Host, forwarded host, query or body credential.
+    A bare source/development server with no bearer preserves prior behavior.
+    """
+    bound = http_request.scope.get('server')
+    if not bound or bound[0] != '127.0.0.1' or _bound_port(http_request) is None:
+        return None
+    credentials = http_request.headers.getlist('authorization')
+    if len(credentials) != 1 or not re.fullmatch(r'Bearer [A-Za-z0-9_-]{1,80}', credentials[0]):
+        return None
+    return credentials[0]
+
+
 @router.post("/sessions/{session_id}/compaction/calculate", response_model=CompactionResult, responses=ERRORS)
 async def calculate_compaction(session_id: str, request: CalculateCompaction, http_request: Request) -> CompactionResult:
     body = {"expected": request.expected.model_dump(), "tolerance": request.tolerance,
             "scope": request.scope, "strokeIds": request.stroke_ids,
             "zoneId": request.zone_id, "groupId": request.group_id, "pass": request.pass_id}
-    return _result(session_id, await _run(session_id, {"action": "compaction_calculate", "body": body, "selfPort": _bound_port(http_request)}))
+    return _result(session_id, await _run(session_id, {"action": "compaction_calculate", "body": body, "selfPort": _bound_port(http_request),
+                                                   "fitterAuthorization": _fitter_authorization(http_request)}))
 
 
 @router.get("/sessions/{session_id}/compaction/states", response_model=CompactionResult, responses=ERRORS)
@@ -124,6 +142,7 @@ async def select_compaction_state(session_id: str, request: SelectCompaction) ->
 async def apply_compaction(session_id: str, request: ApplyCompaction, http_request: Request) -> CompactionResult:
     return _result(session_id, await _run(session_id, {"action": "compaction_apply",
                                                    "selfPort": _bound_port(http_request),
+                                                   "fitterAuthorization": _fitter_authorization(http_request),
                                                    "body": {"expected": request.expected.model_dump(),
                                                             "calculationId": request.calculation_id,
                                                             "index": request.index,

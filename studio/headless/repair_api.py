@@ -76,6 +76,11 @@ class MergeCandidatesRequest(Strict):
     config: MergeConfig = Field(default_factory=MergeConfig)
 
 
+class RepairApplicationAvailability(ApplicationAvailability):
+    # Rejected merge simulations cannot be applied even though the route exists.
+    reason: Literal["COMPACTION_REFERENCE_CONFLICT", "MERGE_REJECTED"] | None = None
+
+
 class RepairResponse(BaseModel):
     model_config = ConfigDict(extra="allow")
     status: str
@@ -96,7 +101,7 @@ class RepairResponse(BaseModel):
     reason: str | None = None
     findingIds: list[str] = Field(default_factory=list)
     visualVerification: Literal["NOT_VERIFIED"] | None = None
-    application: ApplicationAvailability | None = None
+    application: RepairApplicationAvailability | None = None
     referencePlan: ReferencePlan | None = None
     reference: ReferenceStatus | None = None
 

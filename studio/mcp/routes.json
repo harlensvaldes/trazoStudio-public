@@ -1,0 +1,406 @@
+{
+  "capabilities": [
+    "GET",
+    "/api/headless/capabilities"
+  ],
+  "create_session": [
+    "POST",
+    "/api/headless/sessions"
+  ],
+  "close_session": [
+    "DELETE",
+    "/api/headless/sessions/{session_id}"
+  ],
+  "open_project": [
+    "POST",
+    "/api/headless/sessions/{session_id}/projects/open"
+  ],
+  "create_source_project": [
+    "POST",
+    "/api/headless/sessions/{session_id}/projects/create-source"
+  ],
+  "create_blank_project": [
+    "POST",
+    "/api/headless/sessions/{session_id}/projects/create-blank"
+  ],
+  "session_state": [
+    "GET",
+    "/api/headless/sessions/{session_id}/state"
+  ],
+  "export_project": [
+    "GET",
+    "/api/headless/sessions/{session_id}/project"
+  ],
+  "set_stroke_width": [
+    "POST",
+    "/api/headless/sessions/{session_id}/strokes/width"
+  ],
+  "undo": [
+    "POST",
+    "/api/headless/sessions/{session_id}/undo"
+  ],
+  "redo": [
+    "POST",
+    "/api/headless/sessions/{session_id}/redo"
+  ],
+  "inspect_organization": [
+    "GET",
+    "/api/headless/sessions/{session_id}/organization/inspect"
+  ],
+  "query_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/query"
+  ],
+  "select_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/select"
+  ],
+  "simulate_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/simulate"
+  ],
+  "apply_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/apply"
+  ],
+  "organization_request_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/organization/requests/{request_id}"
+  ],
+  "diagnose_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/diagnostics"
+  ],
+  "diagnostic_organization_results": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/diagnostics/results"
+  ],
+  "diagnostic_organization_evidence": [
+    "GET",
+    "/api/headless/sessions/{session_id}/organization/diagnostics/evidence/{finding_id}"
+  ],
+  "compare_organization_geometry": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/compare-geometry"
+  ],
+  "reconcile_organization": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/reconcile"
+  ],
+  "find_merge_candidates": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/repair/merge/candidates"
+  ],
+  "simulate_deletion": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/repair/deletion/simulate"
+  ],
+  "apply_deletion": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/repair/deletion/apply"
+  ],
+  "simulate_merge": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/repair/merge/simulate"
+  ],
+  "apply_merge": [
+    "POST",
+    "/api/headless/sessions/{session_id}/organization/repair/merge/apply"
+  ],
+  "compaction_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/compaction/status"
+  ],
+  "calculate_compaction": [
+    "POST",
+    "/api/headless/sessions/{session_id}/compaction/calculate"
+  ],
+  "list_compaction_states": [
+    "GET",
+    "/api/headless/sessions/{session_id}/compaction/states"
+  ],
+  "get_compaction_state": [
+    "GET",
+    "/api/headless/sessions/{session_id}/compaction/states/{index}"
+  ],
+  "compare_compaction_states": [
+    "GET",
+    "/api/headless/sessions/{session_id}/compaction/compare"
+  ],
+  "select_compaction_state": [
+    "POST",
+    "/api/headless/sessions/{session_id}/compaction/select"
+  ],
+  "apply_compaction": [
+    "POST",
+    "/api/headless/sessions/{session_id}/compaction/apply"
+  ],
+  "compaction_visual": [
+    "GET",
+    "/api/headless/sessions/{session_id}/compaction/visual"
+  ],
+  "mask_options": [
+    "GET",
+    "/api/headless/mask/options"
+  ],
+  "mask_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/mask"
+  ],
+  "simulate_mask": [
+    "POST",
+    "/api/headless/sessions/{session_id}/mask/simulations"
+  ],
+  "list_mask_simulations": [
+    "GET",
+    "/api/headless/sessions/{session_id}/mask/simulations"
+  ],
+  "discard_mask_simulation": [
+    "DELETE",
+    "/api/headless/sessions/{session_id}/mask/simulations/{simulation_id}"
+  ],
+  "mask_visual": [
+    "GET",
+    "/api/headless/sessions/{session_id}/mask/visual/{simulation_id}"
+  ],
+  "apply_mask": [
+    "POST",
+    "/api/headless/sessions/{session_id}/mask/apply"
+  ],
+  "generate_from_mask": [
+    "POST",
+    "/api/headless/sessions/{session_id}/mask/generate"
+  ],
+  "color_options": [
+    "GET",
+    "/api/headless/color/options"
+  ],
+  "color_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/color"
+  ],
+  "configure_color": [
+    "POST",
+    "/api/headless/sessions/{session_id}/color/configuration"
+  ],
+  "simulate_group_color": [
+    "POST",
+    "/api/headless/sessions/{session_id}/color/groups/simulations"
+  ],
+  "simulate_transfer_color": [
+    "POST",
+    "/api/headless/sessions/{session_id}/color/transfer/simulations"
+  ],
+  "list_color_simulations": [
+    "GET",
+    "/api/headless/sessions/{session_id}/color/simulations"
+  ],
+  "get_color_simulation": [
+    "GET",
+    "/api/headless/sessions/{session_id}/color/simulations/{simulation_id}"
+  ],
+  "discard_color_simulation": [
+    "DELETE",
+    "/api/headless/sessions/{session_id}/color/simulations/{simulation_id}"
+  ],
+  "select_color_simulation": [
+    "POST",
+    "/api/headless/sessions/{session_id}/color/simulations/{simulation_id}/select"
+  ],
+  "apply_color": [
+    "POST",
+    "/api/headless/sessions/{session_id}/color/apply"
+  ],
+  "color_visual": [
+    "GET",
+    "/api/headless/sessions/{session_id}/color/visual/{simulation_id}"
+  ],
+  "visual_options": [
+    "GET",
+    "/api/headless/visual/options"
+  ],
+  "visual_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/visual"
+  ],
+  "configure_visual": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/configuration"
+  ],
+  "visual_sequence": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/sequence"
+  ],
+  "visual_evaluate": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/evaluate"
+  ],
+  "visual_frame": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/frame"
+  ],
+  "visual_samples": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/samples"
+  ],
+  "execution_capabilities": [
+    "GET",
+    "/api/headless/execution"
+  ],
+  "create_preparation": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/preparations"
+  ],
+  "evaluate_prepared": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/preparations/{preparation_id}/evaluate"
+  ],
+  "frame_prepared": [
+    "POST",
+    "/api/headless/sessions/{session_id}/visual/preparations/{preparation_id}/frame"
+  ],
+  "release_preparation": [
+    "DELETE",
+    "/api/headless/sessions/{session_id}/visual/preparations/{preparation_id}"
+  ],
+  "create_job": [
+    "POST",
+    "/api/headless/sessions/{session_id}/jobs"
+  ],
+  "job_status": [
+    "GET",
+    "/api/headless/sessions/{session_id}/jobs/{job_id}"
+  ],
+  "release_job": [
+    "DELETE",
+    "/api/headless/sessions/{session_id}/jobs/{job_id}"
+  ],
+  "cancel_job": [
+    "POST",
+    "/api/headless/sessions/{session_id}/jobs/{job_id}/cancel"
+  ],
+  "job_result": [
+    "GET",
+    "/api/headless/sessions/{session_id}/jobs/{job_id}/result"
+  ],
+  "export_options": [
+    "GET",
+    "/api/headless/exports/options"
+  ],
+  "export_preflight": [
+    "POST",
+    "/api/headless/sessions/{session_id}/exports/preflight"
+  ],
+  "create_export": [
+    "POST",
+    "/api/headless/sessions/{session_id}/exports"
+  ],
+  "download_export": [
+    "GET",
+    "/api/headless/sessions/{session_id}/jobs/{job_id}/download"
+  ],
+  "document_readiness": [
+    "GET",
+    "/api/headless/sessions/{session_id}/readiness"
+  ],
+  "scene_create": [
+    "POST",
+    "/api/headless/scenes/create"
+  ],
+  "scene_inspect": [
+    "POST",
+    "/api/headless/scenes/inspect"
+  ],
+  "scene_apply": [
+    "POST",
+    "/api/headless/scenes/apply"
+  ],
+  "scene_asset_preview": [
+    "POST",
+    "/api/headless/scenes/asset-preview"
+  ],
+  "scene_render": [
+    "POST",
+    "/api/headless/scenes/render"
+  ],
+  "scene_audio_import": [
+    "POST",
+    "/api/headless/scenes/audio/import"
+  ],
+  "scene_audio_waveform": [
+    "POST",
+    "/api/headless/scenes/audio/waveform"
+  ],
+  "scene_timeline_preflight": [
+    "POST",
+    "/api/headless/scenes/timeline/preflight"
+  ],
+  "scene_timeline_frame": [
+    "POST",
+    "/api/headless/scenes/timeline/frame"
+  ],
+  "scene_timeline_video": [
+    "POST",
+    "/api/headless/scenes/timeline/video"
+  ],
+  "scene_timeline_gif_preflight": [
+    "POST",
+    "/api/headless/scenes/timeline/gif/preflight"
+  ],
+  "scene_timeline_gif": [
+    "POST",
+    "/api/headless/scenes/timeline/gif"
+  ],
+  "scene_timeline_inventory": [
+    "POST",
+    "/api/headless/scenes/timeline/inventory"
+  ],
+  "scene_timeline_zone_plan": [
+    "POST",
+    "/api/headless/scenes/timeline/zone-plan"
+  ],
+  "scene_timeline_merge_plan": [
+    "POST",
+    "/api/headless/scenes/timeline/merge-plan"
+  ],
+  "scene_timeline_zone_fit_plan": [
+    "POST",
+    "/api/headless/scenes/timeline/zone-fit-plan"
+  ],
+  "scene_timeline_reorder_plan": [
+    "POST",
+    "/api/headless/scenes/timeline/reorder-plan"
+  ],
+  "story_create": [
+    "POST",
+    "/api/headless/stories/create"
+  ],
+  "story_inspect": [
+    "POST",
+    "/api/headless/stories/inspect"
+  ],
+  "story_apply": [
+    "POST",
+    "/api/headless/stories/apply"
+  ],
+  "story_timeline_frame": [
+    "POST",
+    "/api/headless/stories/timeline/frame"
+  ],
+  "story_timeline_preflight": [
+    "POST",
+    "/api/headless/stories/timeline/preflight"
+  ],
+  "story_timeline_video": [
+    "POST",
+    "/api/headless/stories/timeline/video"
+  ],
+  "story_timeline_gif_preflight": [
+    "POST",
+    "/api/headless/stories/timeline/gif/preflight"
+  ],
+  "story_timeline_gif": [
+    "POST",
+    "/api/headless/stories/timeline/gif"
+  ]
+}

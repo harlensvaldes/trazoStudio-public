@@ -90,3 +90,15 @@ The independent public source update was verified with the included public cactu
 - Browser wheel scaling preserved placement timing, source and camera ownership; undo, cancelled gesture and Ctrl-wheel left the expected document state. Timeline Fit and time zoom aligned all six lanes at 900, 1366 and 1920 px, worst observed lane error 0.013 px; exact frame-101 scrub and view-only save byte identity passed at all three sizes. Native preview comparison also passed at 1366 px. Format selector verified square, no-op selection, boundary warning, undo/redo, custom draft, fixed framing and background preservation at all three tested widths; extended exact native comparison and manual keys/MP4 guards ran at 1366 px. No page errors in those tests.
 
 To repeat the browser cases, set TRAZO_PUBLIC_CAMERA_UI=1 and TRAZO_PUBLIC_SCENE_UX_UI=1, use the public required-mode smoke (`python tests/public_smoke.py`), FFmpeg/ffprobe on PATH and Node dependency resolution from this checkout's `studio/headless/node_modules` (NODE_PATH). The generated public fixture and test outputs remain under ignored `.work/`. This bounded verification does not certify every artwork, clean OS installation, packaged application, macOS or production render throughput.
+
+
+## Local MCP adapter source and native fixes
+
+The public source branch includes only the reviewed bridge source, optional setup-helper source, seven affected native modules and portable synthetic regressions; no secure launcher/package, private source history, media, receipts or binaries. The ordinary source edition remains separate from the secure packaged runtime.
+
+- Public locked Node dependencies installed offline. Full Node regression: 190/190 (188 standard test cases plus 2 audio-preview cases). Public Python regression: 142 tests and 49 subtests, plus 8 new synthetic exact sample-range tests, all passed. Two existing FastAPI lifecycle warnings.
+- Organizer integrity: 85/85, with active source pins and nested manifest/SHA256SUMS recomputed from actual public bytes.
+- Required-mode native HTTP smoke: public cactus extraction, exact editable reopen, GIF/MP4, all seven entrance modes and strict preflight; SRT/TXT, native Story and inserted bridge PNG/GIF/MP4 with audio passed. The independent public baseline oracle was included. No new browser UI claim is made for this bridge source update.
+- A separate reviewed Windows package exercised the MCP protocol with 98 successful operations of 101, one expected safety reject, two apply operations not exercised for lack of safe candidates; a native 60-second Story was decoded after an initial transient render stall and retry. This is separate evidence, not proof that the public source checkout can launch that secure runtime. Individual AI desktop hosts and public package distribution remain unverified.
+
+See [MCP guide](docs/MCP-LOCAL-AGENT.md) for limitations and the operator sequence. All generated public regression artifacts remain outside tracked source.
